@@ -1,9 +1,9 @@
 /**
- * FL Studio Clone — Service Worker
+ * BeYou Studio — Service Worker
  * Enables offline caching, background resilience, and desktop PWA installation.
  */
 
-const CACHE_NAME = 'fl-studio-daw-v20261113';
+const CACHE_NAME = 'beyou-studio-daw-v20261113';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

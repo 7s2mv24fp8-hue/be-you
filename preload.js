@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * FL Studio Clone — Electron Preload Context Bridge
+ * BeYou Studio — Electron Preload Context Bridge
  * Exposes native desktop file system and pro audio capabilities to the renderer window.
  */
 

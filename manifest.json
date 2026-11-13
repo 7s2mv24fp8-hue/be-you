@@ -1,6 +1,6 @@
 {
-  "name": "FL Studio Web DAW & AI Studio",
-  "short_name": "FL Studio",
+  "name": "BeYou Studio — AI Music DAW",
+  "short_name": "BeYou Studio",
   "description": "Professional Web Audio & AI Digital Audio Workstation",
   "start_url": "./index.html",
   "display": "standalone",

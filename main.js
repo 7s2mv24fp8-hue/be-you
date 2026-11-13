@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * FL Studio Clone — Native Desktop Application Main Process
+ * BeYou Studio — Native Desktop Application Main Process
  * Electron architecture engineered for high-performance low-latency pro audio.
  */
 
@@ -30,7 +30,7 @@ function createWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 680,
-    title: 'FL Studio Web DAW — Desktop Edition',
+    title: 'BeYou Studio — Desktop Edition',
     backgroundColor: '#121214',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 14, y: 14 },
@@ -76,7 +76,7 @@ function createApplicationMenu() {
   /** @type {Array<Electron.MenuItemConstructorOptions>} */
   const template = [
     ...(isMac ? [{
-      label: 'FL Studio Clone',
+      label: 'BeYou Studio',
       submenu: [
         { role: 'about' },
         { type: 'separator' },
@@ -300,9 +300,9 @@ function createApplicationMenu() {
 async function handleOpenProjectDialog() {
   if (!mainWindow) return;
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Open FL Studio Project',
+    title: 'Open BeYou Studio Project',
     filters: [
-      { name: 'FL Studio Clone Project (*.beyou, *.json)', extensions: ['beyou', 'json'] },
+      { name: 'BeYou Studio Project (*.beyou, *.json)', extensions: ['beyou', 'json'] },
       { name: 'All Files (*.*)', extensions: ['*'] }
     ],
     properties: ['openFile']
@@ -351,7 +351,7 @@ async function handleImportAudioDialog() {
 
 // ── IPC Listeners for Native Desktop Actions ────────────────────────
 ipcMain.handle('app:get-info', () => ({
-  name: 'FL Studio Clone Desktop',
+  name: 'BeYou Studio Desktop',
   version: '2.0.0-desktop',
   platform: process.platform,
   isDesktop: true
@@ -362,7 +362,7 @@ ipcMain.handle('dialog:save-file', async (_event, { defaultName, content, filter
 
   const filters = filterType === 'audio'
     ? [{ name: 'Wave Audio File (*.wav)', extensions: ['wav'] }]
-    : [{ name: 'FL Studio Project (*.beyou)', extensions: ['beyou'] }, { name: 'JSON (*.json)', extensions: ['json'] }];
+    : [{ name: 'BeYou Studio Project (*.beyou)', extensions: ['beyou'] }, { name: 'JSON (*.json)', extensions: ['json'] }];
 
   const result = await dialog.showSaveDialog(mainWindow, {
     title: 'Save File',
