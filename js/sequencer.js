@@ -75,38 +75,8 @@ class Sequencer {
       make('Tom',      '#9b59b6', 'drum',  [10, 15],             'tom'),
       make('Bass',     '#00d2d3', 'synth', [0, 4, 8],            '808'),
       make('Keys',     '#a29bfe', 'synth', [0, 8],               'rhodes'),
-      make('Lead',     '#ff9f43', 'synth', [0, 3, 6, 10, 12],    'supersaw'),
+      make('Lead',     '#ff9f43', 'synth', [0, 2, 5, 9, 12],     'supersaw'),
     ];
-
-    const bassCh = channels.find(c => c.name === 'Bass');
-    if (bassCh) {
-      bassCh.notes = [
-        { step: 0, midi: 36, length: 4, velocity: 0.9 },
-        { step: 4, midi: 39, length: 3, velocity: 0.84 },
-        { step: 8, midi: 43, length: 4, velocity: 0.88 },
-      ];
-    }
-    const keysCh = channels.find(c => c.name === 'Keys');
-    if (keysCh) {
-      keysCh.notes = [
-        { step: 0, midi: 60, length: 6, velocity: 0.72 },
-        { step: 0, midi: 63, length: 6, velocity: 0.70 },
-        { step: 0, midi: 67, length: 6, velocity: 0.70 },
-        { step: 8, midi: 58, length: 6, velocity: 0.72 },
-        { step: 8, midi: 62, length: 6, velocity: 0.70 },
-        { step: 8, midi: 65, length: 6, velocity: 0.70 },
-      ];
-    }
-    const leadCh = channels.find(c => c.name === 'Lead');
-    if (leadCh) {
-      leadCh.notes = [
-        { step: 0,  midi: 72, length: 2, velocity: 0.82 },
-        { step: 3,  midi: 75, length: 2, velocity: 0.76 },
-        { step: 6,  midi: 79, length: 2, velocity: 0.84 },
-        { step: 10, midi: 74, length: 2, velocity: 0.78 },
-        { step: 12, midi: 72, length: 3, velocity: 0.85 },
-      ];
-    }
     return channels;
   }
 
@@ -541,18 +511,34 @@ class Sequencer {
             });
           });
         } else {
-          const defaultFreqs = { 'Bass': 65.41, 'Keys': 261.63, 'Lead': 440 };
-          let freq = (defaultFreqs[ch.name] || 220) * Math.pow(2, stepPitch / 12);
-          const dur = this.stepDuration * (ch.name === 'Keys' ? 2 : 1);
-          this.engine.triggerChannel(ch.name, playTime, vel, {
-            freq,
-            duration: dur,
-            filterFreq: stepCutoff,
-            pan: stepPan,
-            instrument: activeInst,
-            trackId: idx,
-            channelKey: ch.name
-          });
+          if (ch.name === 'Keys' || activeInst === 'rhodes' || activeInst === 'piano') {
+            const triad = (patternStep % 16) < 8 ? [60, 63, 67] : [58, 62, 65];
+            const dur = this.stepDuration * 4;
+            triad.forEach((m, ti) => {
+              const f = this._midiToFreq(m + stepPitch);
+              this.engine.triggerChannel(ch.name, playTime, vel * (ti === 0 ? 0.85 : 0.72), {
+                midi: m + stepPitch, freq: f, duration: dur, filterFreq: stepCutoff, pan: stepPan,
+                instrument: activeInst, trackId: idx, channelKey: ch.name
+              });
+            });
+          } else {
+            const bassCycle = [65.41, 77.78, 98.0];
+            const leadCycle = [523.25, 622.25, 783.99, 587.33];
+            const baseF = ch.name === 'Bass'
+              ? bassCycle[Math.floor(patternStep / 4) % bassCycle.length]
+              : (ch.name === 'Lead' ? leadCycle[Math.floor(patternStep / 4) % leadCycle.length] : 220);
+            let freq = baseF * Math.pow(2, stepPitch / 12);
+            const dur = this.stepDuration;
+            this.engine.triggerChannel(ch.name, playTime, vel, {
+              freq,
+              duration: dur,
+              filterFreq: stepCutoff,
+              pan: stepPan,
+              instrument: activeInst,
+              trackId: idx,
+              channelKey: ch.name
+            });
+          }
         }
       }
     });

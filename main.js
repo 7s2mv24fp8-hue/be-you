@@ -7,6 +7,13 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { spawn: spawnServerProcess } = require('child_process');
+const httpClient = require('http');
+
+/** @type {import('child_process').ChildProcess | null} */
+let pyServerProcess = null;
+const SERVER_PORT = Number(process.env.PORT || 8000);
+const SERVER_URL = `http://127.0.0.1:${SERVER_PORT}`;
 
 // ── Audio & Real-time DAW Chromium Flags ──────────────────────────────
 // Disable throttling when window is backgrounded/minimized so audio never glitches or drops buffers
@@ -401,17 +408,17 @@ ipcMain.handle('dialog:import-audio-dialog', async () => {
   await handleImportAudioDialog();
 });
 
-const { spawn: spawnServerProcess } = require('child_process');
-const httpClient = require('http');
-let pyServerProcess = null;
-const SERVER_PORT = Number(process.env.PORT || 8000);
-const SERVER_URL = `http://127.0.0.1:${SERVER_PORT}`;
-
+/**
+ * Checks whether the local BeYou Studio backend server is responding.
+ * @param {string} [url]
+ * @param {number} [timeoutMs]
+ * @returns {Promise<boolean>}
+ */
 function checkServerReady(url = `${SERVER_URL}/health`, timeoutMs = 800) {
   return new Promise((resolve) => {
     const req = httpClient.get(url, (res) => {
       res.resume();
-      resolve(res.statusCode >= 200 && res.statusCode < 500);
+      resolve((res.statusCode || 0) >= 200 && (res.statusCode || 0) < 500);
     });
     req.setTimeout(timeoutMs, () => {
       req.destroy();
@@ -421,31 +428,36 @@ function checkServerReady(url = `${SERVER_URL}/health`, timeoutMs = 800) {
   });
 }
 
+/**
+ * Ensures the Python FastAPI server is running before loading the window.
+ * @returns {Promise<boolean>}
+ */
 async function ensureBackendServer() {
   if (await checkServerReady()) return true;
   try {
     const pythonCmd = process.platform === 'win32' ? 'python' : 'python3';
-    pyServerProcess = spawnServerProcess(pythonCmd, [require('path').join(__dirname, 'server.py')], {
+    const child = spawnServerProcess(pythonCmd, [path.join(__dirname, 'server.py')], {
       cwd: __dirname,
       env: { ...process.env, PORT: String(SERVER_PORT), PYTHONUNBUFFERED: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    pyServerProcess.stdout?.on('data', (d) => console.log('[BeYou Server]', d.toString().trim()));
-    pyServerProcess.stderr?.on('data', (d) => console.error('[BeYou Server]', d.toString().trim()));
-    pyServerProcess.on('exit', () => { pyServerProcess = null; });
+    pyServerProcess = child;
+    child.stdout?.on('data', (d) => console.log('[BeYou Server]', d.toString().trim()));
+    child.stderr?.on('data', (d) => console.error('[BeYou Server]', d.toString().trim()));
+    child.on('exit', () => { pyServerProcess = null; });
     for (let i = 0; i < 32; i++) {
       await new Promise((r) => setTimeout(r, 250));
       if (await checkServerReady()) return true;
     }
   } catch (err) {
-    console.warn('[Electron] Backend auto-start unavailable:', err.message);
+    console.warn('[Electron] Backend auto-start unavailable:', err instanceof Error ? err.message : String(err));
   }
   return false;
 }
 
 function cleanupBackendServer() {
   if (pyServerProcess && !pyServerProcess.killed) {
-    try { pyServerProcess.kill('SIGTERM'); } catch {}
+    try { pyServerProcess.kill('SIGTERM'); } catch (_) {}
     pyServerProcess = null;
   }
 }

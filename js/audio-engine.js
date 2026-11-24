@@ -168,11 +168,23 @@ class AudioEngine {
     }
   }
 
+  _setParam(param, val, t = 0, tau = 0.01) {
+    if (!param) return;
+    if (typeof param.setTargetAtTime === 'function') {
+      param.setTargetAtTime(val, t, tau);
+    } else if (typeof param.setValueAtTime === 'function') {
+      param.setValueAtTime(val, t);
+    } else {
+      param.value = val;
+    }
+  }
+
   setDelayTempo(bpm) {
     if (!this.ctx || !this.delayNodeL || !this.delayNodeR) return;
     const beat = 60 / Math.max(40, Math.min(260, bpm || 140));
-    this.delayNodeL.delayTime.setTargetAtTime(beat * 0.75, this.ctx.currentTime, 0.05);
-    this.delayNodeR.delayTime.setTargetAtTime(beat * 1.0, this.ctx.currentTime, 0.05);
+    const t = this.ctx.currentTime || 0;
+    this._setParam(this.delayNodeL.delayTime, beat * 0.75, t, 0.05);
+    this._setParam(this.delayNodeR.delayTime, beat * 1.0, t, 0.05);
   }
 
   _getNoiseBuffer(duration = 1.5) {
@@ -218,12 +230,12 @@ class AudioEngine {
     if (kind === 'reverb') {
       track.reverbLevel = clamped;
       if (track.reverbSend && this.ctx) {
-        track.reverbSend.gain.setTargetAtTime(clamped * 0.85, this.ctx.currentTime, 0.02);
+        this._setParam(track.reverbSend.gain, clamped * 0.85, this.ctx.currentTime || 0, 0.02);
       }
     } else if (kind === 'delay') {
       track.delayLevel = clamped;
       if (track.delaySend && this.ctx) {
-        track.delaySend.gain.setTargetAtTime(clamped * 0.75, this.ctx.currentTime, 0.02);
+        this._setParam(track.delaySend.gain, clamped * 0.75, this.ctx.currentTime || 0, 0.02);
       }
     }
   }
@@ -235,7 +247,7 @@ class AudioEngine {
     if (!track || !this.ctx) return;
     const clamped = Math.max(-12, Math.min(12, Number(gainDb) || 0));
     const node = band === 'low' ? track.eqLow : band === 'mid' ? track.eqMid : track.eqHigh;
-    if (node) node.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.02);
+    if (node) this._setParam(node.gain, clamped, this.ctx.currentTime || 0, 0.02);
   }
 
   _initEQChain() {
@@ -702,10 +714,10 @@ class AudioEngine {
       mute: false,
       setVolume: (vol) => {
         track.userVolume = Math.max(0, Math.min(1.5, Number(vol) || 0));
-        gain.gain.setTargetAtTime(track.userVolume, this.ctx.currentTime, 0.01);
+        this._setParam(gain.gain, track.userVolume, this.ctx.currentTime || 0, 0.01);
       },
       setPan: (value) => {
-        if (pan) pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, Number(value) || 0)), this.ctx.currentTime, 0.01);
+        if (pan) this._setParam(pan.pan, Math.max(-1, Math.min(1, Number(value) || 0)), this.ctx.currentTime || 0, 0.01);
       },
       setSolo: (state) => {
         track.solo = !!state;
@@ -735,7 +747,7 @@ class AudioEngine {
       const targetNode = t.muteGate || t.gain;
       if (targetNode) {
         const mult = t.muteGate ? effectiveGain : effectiveGain * (typeof t.userVolume === 'number' ? t.userVolume : 1);
-        targetNode.gain.setTargetAtTime(mult, this.ctx.currentTime, 0.01);
+        this._setParam(targetNode.gain, mult, this.ctx.currentTime || 0, 0.01);
       }
     });
   }
