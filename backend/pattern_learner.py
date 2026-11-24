@@ -498,33 +498,38 @@ def get_best_pattern(
     )
     learned = genre_pats[chosen_idx]
 
-    # 3. Blend rule-based musical intent with sampled human performance
+    # 3. Preserve coherent groove pockets (avoid random per-step bit scrambling)
     result = {}
+    # Pick one coherent Kick+Bass pocket (from learned groove when available & dense enough, else rule-based)
+    learned_kick_hits = sum(learned.get('Kick', [0]*16)) if learned else 0
+    use_learned_pocket = bool(learned and 2 <= learned_kick_hits <= 7 and random.random() < blend)
+
     for ch in CHANNELS:
         r_steps = list(rule_based_pattern.get(ch, [0] * 16))
         l_steps = list(learned.get(ch, [0] * 16)) if learned else []
         if ch in ('Bass', 'Lead') or not l_steps:
             result[ch] = r_steps
-        else:
-            blended = [
-                l_steps[i] if random.random() < blend else r_steps[i]
-                for i in range(16)
-            ]
-            # Musical integrity
-            hits = sum(blended)
+        elif ch in ('Kick', 'Snare', 'Clap'):
+            chosen = list(l_steps if use_learned_pocket else r_steps)
             if ch == 'Kick':
+                hits = sum(chosen)
                 min_k = 2 if target_density < 0.4 else 3
                 max_k = 5 if target_density < 0.4 else 8
                 if hits < min_k or hits > max_k:
-                    blended = r_steps
-                elif r_steps[0] == 1 and random.random() < 0.8:
-                    blended[0] = 1
-            elif ch in ('Snare', 'Clap'):
-                if hits > 8:
-                    blended = r_steps
-            elif ch == 'Tom' and hits > 6:
-                blended = r_steps
-            result[ch] = blended
+                    chosen = list(r_steps)
+                elif r_steps[0] == 1:
+                    chosen[0] = 1
+            elif sum(chosen) > 6:
+                chosen = list(r_steps)
+            result[ch] = chosen
+        else:
+            # Percussion/hats: take full learned groove when close in density, plus occasional bar-end turnaround
+            chosen = list(l_steps if (learned and random.random() < blend) else r_steps)
+            if ch in ('Hi-Hat C', 'Hi-Hat O', 'Tom') and len(l_steps) >= 16 and len(chosen) >= 16 and temperature >= 1.15:
+                chosen[12:16] = list((l_steps if chosen == r_steps else r_steps)[12:16])
+            if ch == 'Tom' and sum(chosen) > 6:
+                chosen = list(r_steps)
+            result[ch] = chosen
 
     return result
 

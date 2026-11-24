@@ -44,8 +44,15 @@ function createWindow() {
     show: false
   });
 
-  // Load the web app
-  mainWindow.loadFile('index.html');
+  // Load the live backend-served BeYou Studio app, with offline file fallback
+  checkServerReady().then((ok) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (ok) {
+      mainWindow.loadURL(SERVER_URL).catch(() => mainWindow.loadFile('index.html'));
+    } else {
+      mainWindow.loadFile('index.html');
+    }
+  });
 
   mainWindow.once('ready-to-show', () => {
     if (mainWindow) {
@@ -394,14 +401,73 @@ ipcMain.handle('dialog:import-audio-dialog', async () => {
   await handleImportAudioDialog();
 });
 
+const { spawn: spawnServerProcess } = require('child_process');
+const httpClient = require('http');
+let pyServerProcess = null;
+const SERVER_PORT = Number(process.env.PORT || 8000);
+const SERVER_URL = `http://127.0.0.1:${SERVER_PORT}`;
+
+function checkServerReady(url = `${SERVER_URL}/health`, timeoutMs = 800) {
+  return new Promise((resolve) => {
+    const req = httpClient.get(url, (res) => {
+      res.resume();
+      resolve(res.statusCode >= 200 && res.statusCode < 500);
+    });
+    req.setTimeout(timeoutMs, () => {
+      req.destroy();
+      resolve(false);
+    });
+    req.on('error', () => resolve(false));
+  });
+}
+
+async function ensureBackendServer() {
+  if (await checkServerReady()) return true;
+  try {
+    const pythonCmd = process.platform === 'win32' ? 'python' : 'python3';
+    pyServerProcess = spawnServerProcess(pythonCmd, [require('path').join(__dirname, 'server.py')], {
+      cwd: __dirname,
+      env: { ...process.env, PORT: String(SERVER_PORT), PYTHONUNBUFFERED: '1' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    pyServerProcess.stdout?.on('data', (d) => console.log('[BeYou Server]', d.toString().trim()));
+    pyServerProcess.stderr?.on('data', (d) => console.error('[BeYou Server]', d.toString().trim()));
+    pyServerProcess.on('exit', () => { pyServerProcess = null; });
+    for (let i = 0; i < 32; i++) {
+      await new Promise((r) => setTimeout(r, 250));
+      if (await checkServerReady()) return true;
+    }
+  } catch (err) {
+    console.warn('[Electron] Backend auto-start unavailable:', err.message);
+  }
+  return false;
+}
+
+function cleanupBackendServer() {
+  if (pyServerProcess && !pyServerProcess.killed) {
+    try { pyServerProcess.kill('SIGTERM'); } catch {}
+    pyServerProcess = null;
+  }
+}
+
 // App Lifecycle
-app.whenReady().then(createWindow);
+app.whenReady().then(async () => {
+  await ensureBackendServer();
+  createWindow();
+});
 
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
 
+app.on('will-quit', () => {
+  cleanupBackendServer();
+});
+
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  if (process.platform !== 'darwin') {
+    cleanupBackendServer();
+    app.quit();
+  }
 });
 

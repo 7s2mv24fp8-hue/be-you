@@ -72,12 +72,170 @@ class AudioEngine {
 
     // Connect into Soundgoodizer
     lastNode.connect(this.sgInput);
-    this.sgOutput.connect(this.masterGain);
+
+    // Brickwall mastering limiter prevents digital clipping while preserving punch
+    this.masterLimiter = this.ctx.createDynamicsCompressor();
+    this.masterLimiter.threshold.value = -1.0;
+    this.masterLimiter.knee.value = 0.0;
+    this.masterLimiter.ratio.value = 20.0;
+    this.masterLimiter.attack.value = 0.001;
+    this.masterLimiter.release.value = 0.06;
+
+    this.sgOutput.connect(this.masterLimiter);
+    this.masterLimiter.connect(this.masterGain);
 
     this.masterGain.connect(this.analyser);
     this.analyser.connect(this.ctx.destination);
-    // Direct destination backup ensuring audio always reaches hardware output
-    this.masterGain.connect(this.ctx.destination);
+
+    this._initNoiseAndSends();
+  }
+
+  _initNoiseAndSends() {
+    if (!this.ctx) return;
+    // Pre-generate shared noise buffer so per-hit drum triggers never allocate GC buffers
+    this._noiseBuffer = null;
+    this._activeOpenHihat = null;
+    this._active808 = null;
+
+    if (!this.reverbSendBus && typeof this.ctx.createConvolver === 'function') {
+      this.reverbSendBus = this.ctx.createGain();
+      this.reverbSendBus.gain.value = 1.0;
+      const irLen = Math.floor((this.ctx.sampleRate || 44100) * 1.9);
+      const irBuf = this.ctx.createBuffer(2, irLen, this.ctx.sampleRate || 44100);
+      for (let ch = 0; ch < 2; ch++) {
+        const data = irBuf.getChannelData(ch);
+        let lp = 0;
+        for (let i = 0; i < irLen; i++) {
+          const decay = Math.pow(1 - i / irLen, 2.4);
+          const raw = (Math.random() * 2 - 1) * decay;
+          lp = lp * 0.45 + raw * 0.55;
+          data[i] = lp;
+        }
+      }
+      this.masterReverbNode = this.ctx.createConvolver();
+      this.masterReverbNode.buffer = irBuf;
+      this.masterReverbTone = this.ctx.createBiquadFilter();
+      this.masterReverbTone.type = 'lowpass';
+      this.masterReverbTone.frequency.value = 4800;
+      this.masterReverbReturn = this.ctx.createGain();
+      this.masterReverbReturn.gain.value = 0.65;
+      this.reverbSendBus.connect(this.masterReverbNode);
+      this.masterReverbNode.connect(this.masterReverbTone);
+      this.masterReverbTone.connect(this.masterReverbReturn);
+      this.masterReverbReturn.connect(this.masterCompressor || this.masterGain);
+    }
+
+    if (!this.delaySendBus && typeof this.ctx.createDelay === 'function' && typeof this.ctx.createChannelMerger === 'function') {
+      this.delaySendBus = this.ctx.createGain();
+      this.delaySendBus.gain.value = 1.0;
+      this.delayNodeL = this.ctx.createDelay(2.0);
+      this.delayNodeR = this.ctx.createDelay(2.0);
+      this.delayNodeL.delayTime.value = 0.321; // Dotted 8th @ 140 BPM feel
+      this.delayNodeR.delayTime.value = 0.428;
+      this.delayFeedback = this.ctx.createGain();
+      this.delayFeedback.gain.value = 0.34;
+      this.delayFilter = this.ctx.createBiquadFilter();
+      this.delayFilter.type = 'lowpass';
+      this.delayFilter.frequency.value = 2800;
+      this.delayMerger = this.ctx.createChannelMerger(2);
+      this.masterDelayReturn = this.ctx.createGain();
+      this.masterDelayReturn.gain.value = 0.55;
+
+      this.delaySendBus.connect(this.delayNodeL);
+      this.delayNodeL.connect(this.delayFilter);
+      this.delayFilter.connect(this.delayNodeR);
+      this.delayNodeR.connect(this.delayFeedback);
+      this.delayFeedback.connect(this.delayNodeL);
+
+      this.delayNodeL.connect(this.delayMerger, 0, 0);
+      this.delayNodeR.connect(this.delayMerger, 0, 1);
+      this.delayMerger.connect(this.masterDelayReturn);
+      this.masterDelayReturn.connect(this.masterCompressor || this.masterGain);
+    }
+
+    // Re-attach any tracks created before AudioContext initialization
+    if (this.tracks && Object.keys(this.tracks).length > 0) {
+      const pending = Object.entries(this.tracks);
+      this.tracks = {};
+      pending.forEach(([id, oldTrack]) => {
+        const t = this.addTrack(id);
+        if (t && oldTrack) {
+          if (typeof oldTrack.userVolume === 'number') t.setVolume(oldTrack.userVolume);
+          if (typeof oldTrack.reverbLevel === 'number') this.setTrackSend(id, 'reverb', oldTrack.reverbLevel);
+          if (typeof oldTrack.delayLevel === 'number') this.setTrackSend(id, 'delay', oldTrack.delayLevel);
+        }
+      });
+    }
+  }
+
+  setDelayTempo(bpm) {
+    if (!this.ctx || !this.delayNodeL || !this.delayNodeR) return;
+    const beat = 60 / Math.max(40, Math.min(260, bpm || 140));
+    this.delayNodeL.delayTime.setTargetAtTime(beat * 0.75, this.ctx.currentTime, 0.05);
+    this.delayNodeR.delayTime.setTargetAtTime(beat * 1.0, this.ctx.currentTime, 0.05);
+  }
+
+  _getNoiseBuffer(duration = 1.5) {
+    if (!this.ctx) return null;
+    if (this._noiseBuffer && this._noiseBuffer.duration >= duration) return this._noiseBuffer;
+    const len = Math.floor(this.ctx.sampleRate * Math.max(1.5, duration));
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    this._noiseBuffer = buf;
+    return buf;
+  }
+
+  getTrackPeak(id) {
+    if (!this.ctx) return 0;
+    const key = (id === undefined || id === null) ? 'master' : String(id);
+    const analyser = key === 'master'
+      ? this.analyser
+      : (this.tracks && this.tracks[key] ? this.tracks[key].analyser : null);
+    if (!analyser || typeof analyser.getFloatTimeDomainData !== 'function') return 0;
+    if (!this._vuScratch || this._vuScratch.length !== analyser.fftSize) {
+      this._vuScratch = new Float32Array(analyser.fftSize);
+    }
+    analyser.getFloatTimeDomainData(this._vuScratch);
+    let sumSq = 0;
+    let peak = 0;
+    for (let i = 0; i < this._vuScratch.length; i++) {
+      const v = Math.abs(this._vuScratch[i]);
+      if (v > peak) peak = v;
+      sumSq += v * v;
+    }
+    const rms = Math.sqrt(sumSq / this._vuScratch.length);
+    const meter = Math.min(1, peak * 0.65 + rms * 1.75);
+    return Math.round(meter * 100);
+  }
+
+  setTrackSend(id, kind, level) {
+    const key = String(id);
+    if (!this.tracks) this.tracks = {};
+    const track = this.tracks[key] || (this.ctx ? this.addTrack(key) : null);
+    if (!track) return;
+    const clamped = Math.max(0, Math.min(1, Number(level) || 0));
+    if (kind === 'reverb') {
+      track.reverbLevel = clamped;
+      if (track.reverbSend && this.ctx) {
+        track.reverbSend.gain.setTargetAtTime(clamped * 0.85, this.ctx.currentTime, 0.02);
+      }
+    } else if (kind === 'delay') {
+      track.delayLevel = clamped;
+      if (track.delaySend && this.ctx) {
+        track.delaySend.gain.setTargetAtTime(clamped * 0.75, this.ctx.currentTime, 0.02);
+      }
+    }
+  }
+
+  setTrackEQ(id, band, gainDb) {
+    const key = String(id);
+    if (!this.tracks) this.tracks = {};
+    const track = this.tracks[key] || (this.ctx ? this.addTrack(key) : null);
+    if (!track || !this.ctx) return;
+    const clamped = Math.max(-12, Math.min(12, Number(gainDb) || 0));
+    const node = band === 'low' ? track.eqLow : band === 'mid' ? track.eqMid : track.eqHigh;
+    if (node) node.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.02);
   }
 
   _initEQChain() {
@@ -397,23 +555,44 @@ class AudioEngine {
 
   // ── Shared util ──────────────────────────────────────────────
   _connectToMaster(node, gainDb = 0, options = {}) {
+    if (!this.ctx || !node) return null;
     const gain = this.ctx.createGain();
     gain.gain.value = Math.pow(10, gainDb / 20);
     node.connect(gain);
 
     let lastNode = gain;
+    if (options && typeof options.cutoff === 'number' && options.cutoff < 19500) {
+      const lpf = this.ctx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.frequency.setValueAtTime(Math.max(80, Math.min(20000, options.cutoff)), this.ctx.currentTime);
+      lpf.Q.value = options.q || 1.1;
+      lastNode.connect(lpf);
+      lastNode = lpf;
+    }
+
     const panVal = typeof options === 'number' ? options : (options && options.pan !== undefined ? options.pan : 0);
     let panner = null;
     if (panVal !== 0 && this.ctx.createStereoPanner) {
       try {
         panner = this.ctx.createStereoPanner();
         panner.pan.setValueAtTime(Math.max(-1, Math.min(1, panVal)), this.ctx.currentTime);
-        gain.connect(panner);
+        lastNode.connect(panner);
         lastNode = panner;
       } catch (_) {}
     }
 
-    lastNode.connect(this.masterCompressor || this.masterGain || this.ctx.destination);
+    const rawTrackId = options && (options.trackId !== undefined ? options.trackId : options.channelId);
+    let routed = false;
+    if (rawTrackId !== undefined && rawTrackId !== null) {
+      const track = this.addTrack(String(rawTrackId));
+      if (track && (track.input || track.gain)) {
+        lastNode.connect(track.input || track.gain);
+        routed = true;
+      }
+    }
+    if (!routed) {
+      lastNode.connect(this.masterCompressor || this.masterGain || this.ctx.destination);
+    }
 
     // Auto-disconnect ephemeral nodes after sound ends to prevent Web Audio memory leak and audio crashes
     const durSec = (options && typeof options.duration === 'number') ? options.duration : 0.6;
@@ -421,6 +600,7 @@ class AudioEngine {
     setTimeout(() => {
       try {
         gain.disconnect();
+        if (lastNode !== gain) lastNode.disconnect();
         if (panner) panner.disconnect();
         if (typeof node.disconnect === 'function') node.disconnect();
       } catch (_) {}
@@ -431,58 +611,132 @@ class AudioEngine {
 
   // ── Track Management ────────────────────────────────────────
   /**
-   * Creates or returns an existing track object.
-   * Each track has its own gain and optional pan node that feeds the master bus.
+   * Creates or returns a full mixer channel strip:
+   * input -> 3-band EQ -> user fader gain -> mute gate -> pan -> AnalyserNode -> (master + reverb + delay sends).
    */
   addTrack(id) {
-    if (this.tracks[id]) return this.tracks[id];
+    const key = String(id);
+    if (!this.tracks) this.tracks = {};
+    if (this.tracks[key]) return this.tracks[key];
+    if (!this.ctx) return null;
+
+    const input = this.ctx.createGain();
+    input.gain.value = 1.0;
+
+    const eqLow = this.ctx.createBiquadFilter();
+    eqLow.type = 'lowshelf';
+    eqLow.frequency.value = 160;
+    eqLow.gain.value = 0;
+
+    const eqMid = this.ctx.createBiquadFilter();
+    eqMid.type = 'peaking';
+    eqMid.frequency.value = 1200;
+    eqMid.Q.value = 1.0;
+    eqMid.gain.value = 0;
+
+    const eqHigh = this.ctx.createBiquadFilter();
+    eqHigh.type = 'highshelf';
+    eqHigh.frequency.value = 6500;
+    eqHigh.gain.value = 0;
+
     const gain = this.ctx.createGain();
     gain.gain.value = 1.0;
+
+    const muteGate = this.ctx.createGain();
+    muteGate.gain.value = 1.0;
+
     let pan = null;
     if (this.ctx.createStereoPanner) {
       pan = this.ctx.createStereoPanner();
       pan.pan.value = 0;
     }
-    // Connect gain -> pan (if any) -> masterCompressor
-    const afterGain = pan ? gain.connect(pan) : gain;
-    (pan || gain).connect(this.masterCompressor);
+
+    const analyser = (typeof this.ctx.createAnalyser === 'function') ? this.ctx.createAnalyser() : null;
+    if (analyser) {
+      analyser.fftSize = 128;
+      analyser.smoothingTimeConstant = 0.72;
+    }
+
+    input.connect(eqLow);
+    eqLow.connect(eqMid);
+    eqMid.connect(eqHigh);
+    eqHigh.connect(gain);
+    gain.connect(muteGate);
+
+    const postPan = pan || muteGate;
+    if (pan) muteGate.connect(pan);
+    const tapNode = analyser || postPan;
+    if (analyser) postPan.connect(analyser);
+    tapNode.connect(this.masterCompressor || this.masterGain || this.ctx.destination);
+
+    const reverbSend = this.ctx.createGain();
+    reverbSend.gain.value = 0;
+    if (this.reverbSendBus) {
+      tapNode.connect(reverbSend);
+      reverbSend.connect(this.reverbSendBus);
+    }
+
+    const delaySend = this.ctx.createGain();
+    delaySend.gain.value = 0;
+    if (this.delaySendBus) {
+      tapNode.connect(delaySend);
+      delaySend.connect(this.delaySendBus);
+    }
+
     const track = {
-      id,
+      id: key,
+      input,
+      eqLow,
+      eqMid,
+      eqHigh,
       gain,
+      muteGate,
       pan,
+      analyser,
+      reverbSend,
+      delaySend,
+      reverbLevel: 0,
+      delayLevel: 0,
+      userVolume: 1.0,
       solo: false,
       mute: false,
       setVolume: (vol) => {
-        gain.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.01);
+        track.userVolume = Math.max(0, Math.min(1.5, Number(vol) || 0));
+        gain.gain.setTargetAtTime(track.userVolume, this.ctx.currentTime, 0.01);
       },
       setPan: (value) => {
-        if (pan) pan.pan.setTargetAtTime(value, this.ctx.currentTime, 0.01);
+        if (pan) pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, Number(value) || 0)), this.ctx.currentTime, 0.01);
       },
       setSolo: (state) => {
-        track.solo = state;
+        track.solo = !!state;
         this._updateSoloMute();
       },
       setMute: (state) => {
-        track.mute = state;
+        track.mute = !!state;
         this._updateSoloMute();
       },
       connect: (node) => {
-        node.connect(gain);
+        node.connect(input);
       },
     };
-    this.tracks[id] = track;
+    this.tracks[key] = track;
     this._updateSoloMute();
     return track;
   }
 
   /**
-   * Internal helper to enforce solo/mute logic across all tracks.
+   * Internal helper to enforce solo/mute logic across all tracks without overwriting fader volume.
    */
   _updateSoloMute() {
+    if (!this.ctx || !this.tracks) return;
     const anySolo = Object.values(this.tracks).some(t => t.solo);
     Object.values(this.tracks).forEach(t => {
       const effectiveGain = anySolo ? (t.solo ? 1 : 0) : (t.mute ? 0 : 1);
-      t.gain.gain.setTargetAtTime(effectiveGain, this.ctx.currentTime, 0.01);
+      const targetNode = t.muteGate || t.gain;
+      if (targetNode) {
+        const mult = t.muteGate ? effectiveGain : effectiveGain * (typeof t.userVolume === 'number' ? t.userVolume : 1);
+        targetNode.gain.setTargetAtTime(mult, this.ctx.currentTime, 0.01);
+      }
     });
   }
 
@@ -490,8 +744,8 @@ class AudioEngine {
    * Connect a source node to a named track, creating the track if needed.
    */
   connectTrack(sourceNode, trackId = 'main') {
-    const track = this.addTrack(trackId);
-    sourceNode.connect(track.gain);
+    const track = this.addTrack(String(trackId));
+    if (track) sourceNode.connect(track.input || track.gain);
     return track;
   }
 
@@ -682,35 +936,30 @@ class AudioEngine {
 
   // ── Snare ────────────────────────────────────────────────────
   playSnare(time, options = {}) {
-    const { gain = 0.7, channelKey = 'snare' } = options;
+    const { gain = 0.7, channelKey = 'snare', pitchOffset = 0 } = options;
     const t = time || this.ctx.currentTime;
 
-    // Noise component
-    const bufferSize = this.ctx.sampleRate * 0.3;
-    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1);
-
     const noise = this._trackNode(this.ctx.createBufferSource(), channelKey);
-    noise.buffer = buffer;
+    noise.buffer = this._getNoiseBuffer(0.35);
 
+    const pitchScale = Math.pow(2, (pitchOffset || 0) / 12);
     const noiseFilter = this.ctx.createBiquadFilter();
     noiseFilter.type = 'bandpass';
-    noiseFilter.frequency.value = 3200;
-    noiseFilter.Q.value = 0.5;
+    noiseFilter.frequency.value = 3200 * pitchScale;
+    noiseFilter.Q.value = 0.65;
 
     const noiseGain = this.ctx.createGain();
     noiseGain.gain.setValueAtTime(gain, t);
-    noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
 
-    // Tone component
+    // Body tone component
     const osc = this._trackNode(this.ctx.createOscillator(), channelKey);
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(220, t);
-    osc.frequency.exponentialRampToValueAtTime(160, t + 0.1);
+    osc.frequency.setValueAtTime(215 * pitchScale, t);
+    osc.frequency.exponentialRampToValueAtTime(145 * pitchScale, t + 0.09);
 
     const toneGain = this.ctx.createGain();
-    toneGain.gain.setValueAtTime(gain * 0.6, t);
+    toneGain.gain.setValueAtTime(gain * 0.62, t);
     toneGain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
 
     noise.connect(noiseFilter);
@@ -721,9 +970,9 @@ class AudioEngine {
     this._connectToMaster(toneGain, 0, { ...options, duration: 0.2 });
 
     noise.start(t);
-    noise.stop(t + 0.25);
+    noise.stop(t + 0.24);
     osc.start(t);
-    osc.stop(t + 0.15);
+    osc.stop(t + 0.14);
 
     setTimeout(() => {
       try {
@@ -733,45 +982,72 @@ class AudioEngine {
         osc.disconnect();
         toneGain.disconnect();
       } catch (_) {}
-    }, 350);
+    }, 340);
   }
 
-  // ── Hi-Hat ───────────────────────────────────────────────────
+  // ── Hi-Hat (Crisp noise + metallic partials + Closed chokes Open) ──
   playHihat(time, options = {}) {
     const { open = false, gain = 0.5 } = options;
     const t = time || this.ctx.currentTime;
-    const duration = open ? 0.5 : 0.08;
+    const duration = open ? 0.48 : 0.07;
 
-    // Metal oscillators (6 overtones for metallic sound)
-    const freqs = [40, 74, 164, 220, 163, 349].map(f => f * 20);
+    // Classic drum machine choke group: closed hat cleanly mutes sounding open hat
+    if (!open && this._activeOpenHihat && this._activeOpenHihat.endAt > t) {
+      try {
+        const g = this._activeOpenHihat.gainNode.gain;
+        g.cancelScheduledValues(t);
+        g.setValueAtTime(Math.max(0.0001, g.value || 0.2), t);
+        g.exponentialRampToValueAtTime(0.0001, t + 0.012);
+      } catch (_) {}
+      this._activeOpenHihat = null;
+    }
+
     const gainNode = this.ctx.createGain();
-    gainNode.gain.setValueAtTime(gain, t);
-    gainNode.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    gainNode.gain.setValueAtTime(Math.max(0.001, gain), t);
+    gainNode.gain.exponentialRampToValueAtTime(0.0008, t + duration);
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'highpass';
-    filter.frequency.value = open ? 7000 : 9000;
+    filter.frequency.value = open ? 6800 : 8800;
 
+    // Crisp filtered noise layer
+    const noise = this._trackNode(this.ctx.createBufferSource(), options.channelKey || 'hihat');
+    noise.buffer = this._getNoiseBuffer(0.6);
+    const noiseMix = this.ctx.createGain();
+    noiseMix.gain.value = 0.7;
+    noise.connect(noiseMix);
+    noiseMix.connect(filter);
+    noise.start(t);
+    noise.stop(t + duration + 0.03);
+
+    // 3 tuned metallic partials for authentic 808/909 shimmer with half the oscillator overhead
+    const freqs = [3180, 4920, 7420];
     freqs.forEach(freq => {
       const osc = this._trackNode(this.ctx.createOscillator(), options.channelKey || 'hihat');
       osc.type = 'square';
       osc.frequency.value = freq;
       const g = this.ctx.createGain();
-      g.gain.value = 1 / freqs.length;
+      g.gain.value = 0.14;
       osc.connect(g);
       g.connect(filter);
       osc.start(t);
       osc.stop(t + duration + 0.02);
     });
 
+    if (open) {
+      this._activeOpenHihat = { gainNode, endAt: t + duration };
+    }
+
     filter.connect(gainNode);
-    this._connectToMaster(gainNode, -3, { ...options, duration: duration + 0.05 });
+    this._connectToMaster(gainNode, -2, { ...options, duration: duration + 0.05 });
     setTimeout(() => {
       try {
+        noise.disconnect();
+        noiseMix.disconnect();
         filter.disconnect();
         gainNode.disconnect();
       } catch (_) {}
-    }, Math.floor((duration + 0.15) * 1000));
+    }, Math.floor((duration + 0.16) * 1000));
   }
 
   // ── Clap ─────────────────────────────────────────────────────
@@ -844,71 +1120,93 @@ class AudioEngine {
     }, 450);
   }
 
-  // ── Synth Note ───────────────────────────────────────────────
+  // ── Multi-Voice Synth Engine ──────────────────────────────────
   playSynth(time, options = {}) {
+    const voice = (options.instrument || options.voice || '').toLowerCase();
+    const presets = {
+      rhodes:   { type: 'sine',     type2: 'triangle', ratio2: 2.0, mix1: 0.72, mix2: 0.28, detune2: 4,  attack: 0.006, decay: 0.28, sustain: 0.42, release: 0.35, filterFreq: 3200, filterPeak: 5400, filterRes: 0.7 },
+      keys:     { type: 'triangle', type2: 'sine',     ratio2: 2.0, mix1: 0.65, mix2: 0.35, detune2: 3,  attack: 0.005, decay: 0.22, sustain: 0.48, release: 0.32, filterFreq: 3600, filterPeak: 6200, filterRes: 0.8 },
+      piano:    { type: 'triangle', type2: 'sawtooth', ratio2: 1.0, mix1: 0.75, mix2: 0.18, detune2: 5,  attack: 0.004, decay: 0.26, sustain: 0.36, release: 0.38, filterFreq: 2600, filterPeak: 5200, filterRes: 0.6 },
+      pad:      { type: 'sawtooth', type2: 'triangle', ratio2: 0.5, mix1: 0.52, mix2: 0.48, detune2: 11, attack: 0.09,  decay: 0.25, sustain: 0.82, release: 0.55, filterFreq: 1650, filterPeak: 2400, filterRes: 1.2 },
+      strings:  { type: 'sawtooth', type2: 'sawtooth', ratio2: 1.0, mix1: 0.5,  mix2: 0.5,  detune2: 14, attack: 0.11,  decay: 0.2,  sustain: 0.85, release: 0.55, filterFreq: 2200, filterPeak: 3000, filterRes: 1.0 },
+      pluck:    { type: 'triangle', type2: 'square',   ratio2: 1.0, mix1: 0.65, mix2: 0.35, detune2: 6,  attack: 0.003, decay: 0.11, sustain: 0.15, release: 0.18, filterFreq: 900,  filterPeak: 5800, filterRes: 2.2 },
+      bell:     { type: 'sine',     type2: 'sine',     ratio2: 3.0, mix1: 0.7,  mix2: 0.3,  detune2: 2,  attack: 0.003, decay: 0.32, sustain: 0.12, release: 0.45, filterFreq: 5500, filterPeak: 7500, filterRes: 0.7 },
+      supersaw: { type: 'sawtooth', type2: 'sawtooth', ratio2: 1.0, mix1: 0.5,  mix2: 0.5,  detune2: 16, attack: 0.008, decay: 0.12, sustain: 0.78, release: 0.28, filterFreq: 4200, filterPeak: 6800, filterRes: 1.3 },
+    };
+    const p = presets[voice] || {};
+
     const {
       freq = 220,
-      type = 'sawtooth',
+      type = p.type || 'sawtooth',
+      type2 = p.type2 || type,
+      ratio2 = p.ratio2 || 1.0,
+      mix1 = p.mix1 || 0.6,
+      mix2 = p.mix2 || 0.4,
+      detune2 = p.detune2 !== undefined ? p.detune2 : 7,
       gain = 0.3,
-      attack = 0.01,
-      decay = 0.1,
-      sustain = 0.7,
-      release = 0.3,
+      attack = p.attack !== undefined ? p.attack : 0.01,
+      decay = p.decay !== undefined ? p.decay : 0.1,
+      sustain = p.sustain !== undefined ? p.sustain : 0.7,
+      release = p.release !== undefined ? p.release : 0.3,
       duration = 0.5,
-      filterFreq = 2000,
-      filterRes = 1,
+      filterFreq = p.filterFreq || 2400,
+      filterPeak = p.filterPeak || (filterFreq * 1.7),
+      filterRes = p.filterRes !== undefined ? p.filterRes : 1,
       detune = 0,
     } = options;
 
     const t = time || this.ctx.currentTime;
-    const noteEnd = t + duration;
+    // Clamp ADSR segments safely so short 16th/32nd notes never overlap backwards in time
+    const safeDur = Math.max(0.03, duration);
+    const effAttack = Math.min(attack, safeDur * 0.45);
+    const effDecay = Math.min(decay, Math.max(0.015, safeDur - effAttack));
+    const decayEnd = t + effAttack + effDecay;
+    const noteEnd = Math.max(decayEnd + 0.002, t + safeDur);
+    const stopAt = noteEnd + release;
     const channelKey = options.channelKey || 'synth';
 
-    // Oscillator 1
     const osc1 = this._trackNode(this.ctx.createOscillator(), channelKey);
     osc1.type = type;
-    osc1.frequency.value = freq;
-    osc1.detune.value = detune;
+    osc1.frequency.setValueAtTime(freq, t);
+    osc1.detune.value = detune - (detune2 * 0.35);
 
-    // Oscillator 2 (slight detune for fatness)
     const osc2 = this._trackNode(this.ctx.createOscillator(), channelKey);
-    osc2.type = type;
-    osc2.frequency.value = freq;
-    osc2.detune.value = detune + 7;
+    osc2.type = type2;
+    osc2.frequency.setValueAtTime(freq * ratio2, t);
+    osc2.detune.value = detune + detune2;
 
-    // Filter
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(filterFreq * 1.5, t);
-    filter.frequency.exponentialRampToValueAtTime(filterFreq, t + attack + decay);
+    filter.frequency.setValueAtTime(Math.min(18000, Math.max(120, filterPeak)), t);
+    filter.frequency.exponentialRampToValueAtTime(Math.min(18000, Math.max(120, filterFreq)), decayEnd);
     filter.Q.value = filterRes;
 
-    // ADSR gain
+    const sustainLevel = Math.max(0.0005, gain * sustain);
     const gainNode = this.ctx.createGain();
-    gainNode.gain.setValueAtTime(0, t);
-    gainNode.gain.linearRampToValueAtTime(gain, t + attack);
-    gainNode.gain.linearRampToValueAtTime(gain * sustain, t + attack + decay);
-    gainNode.gain.setValueAtTime(gain * sustain, noteEnd);
-    gainNode.gain.linearRampToValueAtTime(0, noteEnd + release);
+    gainNode.gain.setValueAtTime(0.0001, t);
+    gainNode.gain.linearRampToValueAtTime(Math.max(0.001, gain), t + effAttack);
+    gainNode.gain.linearRampToValueAtTime(sustainLevel, decayEnd);
+    gainNode.gain.setValueAtTime(sustainLevel, noteEnd);
+    gainNode.gain.linearRampToValueAtTime(0.0001, stopAt);
 
     const oscGain1 = this.ctx.createGain();
     const oscGain2 = this.ctx.createGain();
-    oscGain1.gain.value = 0.6;
-    oscGain2.gain.value = 0.4;
+    oscGain1.gain.value = mix1;
+    oscGain2.gain.value = mix2;
 
     osc1.connect(oscGain1);
     osc2.connect(oscGain2);
     oscGain1.connect(filter);
     oscGain2.connect(filter);
     filter.connect(gainNode);
-    this._connectToMaster(gainNode, 0, { ...options, duration: duration + release });
+    this._connectToMaster(gainNode, 0, { ...options, duration: (stopAt - t) });
 
     osc1.start(t);
     osc2.start(t);
-    osc1.stop(noteEnd + release + 0.05);
-    osc2.stop(noteEnd + release + 0.05);
+    osc1.stop(stopAt + 0.04);
+    osc2.stop(stopAt + 0.04);
 
-    const totalMs = Math.floor((duration + release + 0.2) * 1000);
+    const totalMs = Math.floor(((stopAt - t) + 0.2) * 1000);
     setTimeout(() => {
       try {
         osc1.disconnect();
@@ -923,16 +1221,91 @@ class AudioEngine {
     return { osc1, osc2, gainNode };
   }
 
+  // ── Monophonic 808 Sub Bass with Pitch Drop, Saturation & Glide ──
+  play808(time, options = {}) {
+    if (!this.ctx) return null;
+    const {
+      freq = 55,
+      gain = 0.72,
+      duration = 0.55,
+      slide = false,
+      channelKey = '808',
+    } = options;
+    const t = time || this.ctx.currentTime;
+    const stopAt = t + Math.max(0.18, duration) + 0.12;
+
+    // Monophonic choke so overlapping 808s stay tight and punchy
+    if (this._active808 && this._active808.endAt > t) {
+      try {
+        const pg = this._active808.gainNode.gain;
+        pg.cancelScheduledValues(t);
+        pg.setValueAtTime(Math.max(0.0001, pg.value || 0.2), t);
+        pg.linearRampToValueAtTime(0.0001, t + 0.01);
+      } catch (_) {}
+    }
+
+    const osc = this._trackNode(this.ctx.createOscillator(), channelKey);
+    osc.type = 'sine';
+    const targetFreq = Math.max(28, Math.min(220, freq));
+    if (slide && this._last808Freq) {
+      osc.frequency.setValueAtTime(this._last808Freq, t);
+      osc.frequency.exponentialRampToValueAtTime(targetFreq, t + 0.075);
+    } else {
+      osc.frequency.setValueAtTime(targetFreq * 2.2, t);
+      osc.frequency.exponentialRampToValueAtTime(targetFreq, t + 0.032);
+    }
+    this._last808Freq = targetFreq;
+
+    const shaper = this.ctx.createWaveShaper();
+    shaper.curve = this._makeDistortionCurve(14);
+    shaper.oversample = '2x';
+
+    const lpf = this.ctx.createBiquadFilter();
+    lpf.type = 'lowpass';
+    lpf.frequency.value = 340;
+
+    const gainNode = this.ctx.createGain();
+    gainNode.gain.setValueAtTime(0.0001, t);
+    gainNode.gain.linearRampToValueAtTime(Math.min(0.95, gain), t + 0.005);
+    gainNode.gain.exponentialRampToValueAtTime(0.0008, stopAt);
+
+    osc.connect(shaper);
+    shaper.connect(lpf);
+    lpf.connect(gainNode);
+    this._connectToMaster(gainNode, 0, { ...options, duration: stopAt - t });
+
+    this._active808 = { gainNode, endAt: stopAt };
+
+    osc.start(t);
+    osc.stop(stopAt + 0.03);
+    setTimeout(() => {
+      try {
+        osc.disconnect();
+        shaper.disconnect();
+        lpf.disconnect();
+        gainNode.disconnect();
+      } catch (_) {}
+    }, Math.floor((stopAt - t + 0.2) * 1000));
+
+    return { osc, gainNode };
+  }
+
   // ── Bass ─────────────────────────────────────────────────────
   playBass(time, options = {}) {
+    if (options.instrument === '808' || (options.channelKey || '').toLowerCase().includes('808')) {
+      return this.play808(time, options);
+    }
     return this.playSynth(time, {
-      type: 'square',
+      type: 'sawtooth',
+      type2: 'triangle',
+      ratio2: 0.5,
       attack: 0.005,
-      decay: 0.08,
-      sustain: 0.6,
-      release: 0.15,
-      filterFreq: 800,
-      filterRes: 3,
+      decay: 0.09,
+      sustain: 0.62,
+      release: 0.14,
+      filterFreq: 720,
+      filterPeak: 1500,
+      filterRes: 2.6,
       gain: 0.5,
       ...options,
     });
@@ -949,31 +1322,69 @@ class AudioEngine {
     return curve;
   }
 
-  // ── Map channel name to play function ────────────────────────
+  // ── Map channel name & instrument to synthesis engine ─────────
   triggerChannel(channelName, time, velocity = 1, config = {}) {
     if (!this.initialized) this.init();
     if (!this.ctx) return null;
     const vol = velocity;
     const n = (channelName || '').toLowerCase();
-    const opts = { ...config, channelKey: channelName };
-    if (n.includes('kick') || n.includes('808') || n.includes('bd')) {
-      this.playKick(time, { gain: 0.9 * vol, ...opts });
+    const inst = (config.instrument || '').toLowerCase();
+    const trackId = config.trackId !== undefined ? config.trackId : config.channelIdx;
+    const opts = { ...config, trackId, channelKey: channelName };
+
+    if (inst === '808' || n.includes('808') || (n.includes('bass') && opts.freq && opts.freq < 130 && opts.slide)) {
+      return this.play808(time, { freq: config.freq || 55, gain: 0.72 * vol, duration: config.duration || 0.48, ...opts });
+    } else if (n.includes('kick') || n.includes('bd')) {
+      return this.playKick(time, { gain: 0.9 * vol, ...opts });
     } else if (n.includes('snare') || n.includes('sd')) {
-      this.playSnare(time, { gain: 0.7 * vol, ...opts });
+      return this.playSnare(time, { gain: 0.7 * vol, ...opts });
     } else if (n.includes('clap') || n.includes('cp')) {
-      this.playClap(time, { gain: 0.7 * vol, ...opts });
+      return this.playClap(time, { gain: 0.7 * vol, ...opts });
     } else if (n.includes('hihat o') || n.includes('hi-hat o') || n.includes('open') || n.includes('oh')) {
-      this.playHihat(time, { open: true, gain: 0.4 * vol, ...opts });
+      return this.playHihat(time, { open: true, gain: 0.42 * vol, ...opts });
     } else if (n.includes('hihat') || n.includes('hi-hat') || n.includes('hh') || n.includes('hat')) {
-      this.playHihat(time, { open: false, gain: 0.5 * vol, ...opts });
+      return this.playHihat(time, { open: false, gain: 0.5 * vol, ...opts });
     } else if (n.includes('tom')) {
-      this.playTom(time, { gain: 0.75 * vol, ...opts });
-    } else if (n.includes('bass') || n.includes('sub')) {
-      this.playBass(time, { freq: config.freq || 110, gain: 0.5 * vol, duration: config.duration || 0.25, ...opts });
-    } else if (n.includes('lead') || n.includes('synth') || n.includes('pad') || n.includes('chord')) {
-      this.playSynth(time, { freq: config.freq || 440, type: 'sawtooth', gain: 0.35 * vol, duration: config.duration || 0.25, ...opts });
+      return this.playTom(time, { gain: 0.75 * vol, ...opts });
+    } else if (n.includes('bass') || n.includes('sub') || inst === 'bass') {
+      return this.playBass(time, { freq: config.freq || 110, gain: 0.5 * vol, duration: config.duration || 0.25, ...opts });
+    } else if (
+      inst === 'rhodes' || inst === 'keys' || inst === 'piano' ||
+      n.includes('key') || n.includes('rhodes') || n.includes('piano') || n.includes('chord')
+    ) {
+      return this.playSynth(time, {
+        freq: config.freq || 261.63,
+        instrument: inst || (n.includes('piano') ? 'piano' : 'rhodes'),
+        gain: 0.34 * vol,
+        duration: config.duration || 0.45,
+        ...opts,
+      });
+    } else if (inst === 'pad' || inst === 'strings' || n.includes('pad') || n.includes('string')) {
+      return this.playSynth(time, {
+        freq: config.freq || 261.63,
+        instrument: inst || 'pad',
+        gain: 0.3 * vol,
+        duration: config.duration || 0.6,
+        ...opts,
+      });
+    } else if (inst === 'pluck' || inst === 'bell' || n.includes('pluck') || n.includes('bell') || n.includes('arp')) {
+      return this.playSynth(time, {
+        freq: config.freq || 440,
+        instrument: inst || (n.includes('bell') ? 'bell' : 'pluck'),
+        gain: 0.36 * vol,
+        duration: config.duration || 0.25,
+        ...opts,
+      });
+    } else if (inst === 'supersaw' || inst === 'lead' || n.includes('lead') || n.includes('synth') || n.includes('brass')) {
+      return this.playSynth(time, {
+        freq: config.freq || 440,
+        instrument: inst || 'supersaw',
+        gain: 0.34 * vol,
+        duration: config.duration || 0.25,
+        ...opts,
+      });
     } else {
-      this.playKick(time, { gain: 0.6 * vol, ...opts });
+      return this.playKick(time, { gain: 0.6 * vol, ...opts });
     }
   }
 

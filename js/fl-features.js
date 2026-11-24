@@ -614,7 +614,14 @@ class KeyboardShortcuts {
       if (['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
 
       switch (true) {
-        case (e.ctrlKey && e.code === 'KeyZ'): {
+        case ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyZ'): {
+          e.preventDefault();
+          if (this.seq && typeof this.seq.redo === 'function') {
+            this.seq.redo();
+          }
+          break;
+        }
+        case ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ'): {
           e.preventDefault();
           this._undo();
           break;
@@ -680,6 +687,9 @@ class KeyboardShortcuts {
   }
 
   _undo() {
+    if (this.seq && typeof this.seq.undo === 'function' && this.seq.undo()) {
+      return;
+    }
     const action = this._undoStack.pop();
     if (!action) { if (window.showToast) showToast('Nothing to undo'); return; }
     if (action.type === 'clearChannel') {
@@ -688,7 +698,7 @@ class KeyboardShortcuts {
         ch.steps = action.steps;
         ch.notes = action.notes;
         if (window.app) window.app._refreshChannelRack();
-        if (window.showToast) showToast('↩ Undo');
+        if (window.showToast) showToast('Undo applied');
       }
     }
   }

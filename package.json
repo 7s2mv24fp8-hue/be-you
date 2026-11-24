@@ -4,9 +4,9 @@
   "description": "BeYou Studio — Standalone Pro Audio & AI DAW Desktop App",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "app": "electron .",
-    "desktop": "electron .",
+    "start": "env -u ELECTRON_RUN_AS_NODE electron .",
+    "app": "env -u ELECTRON_RUN_AS_NODE electron .",
+    "desktop": "env -u ELECTRON_RUN_AS_NODE electron .",
     "test": "node scratch/test_user_requirements.js"
   },
   "dependencies": {

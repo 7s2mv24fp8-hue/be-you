@@ -221,6 +221,52 @@ class Mixer {
       }
     });
 
+    // Compact Send FX Controls (Reverb & Delay) for channel strips
+    if (!ch.isMaster && ch.seqIdx >= 0) {
+      if (typeof ch.reverbSend !== 'number') ch.reverbSend = 0;
+      if (typeof ch.delaySend !== 'number') ch.delaySend = 0;
+      if (this.engine && typeof this.engine.addTrack === 'function' && this.engine.ctx) {
+        this.engine.addTrack(String(ch.seqIdx));
+      }
+
+      const sendBox = document.createElement('div');
+      sendBox.className = 'mixer-sends';
+      sendBox.style.cssText = 'display:flex;flex-direction:column;gap:3px;width:100%;padding:2px 4px;margin-top:2px;';
+
+      const makeSendRow = (label, prop, sendKey) => {
+        const row = document.createElement('label');
+        row.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:9px;color:var(--text-muted);cursor:pointer;';
+        row.title = `${label} Send Amount`;
+        const tag = document.createElement('span');
+        tag.textContent = label;
+        tag.style.cssText = 'min-width:22px;font-family:var(--font-mono);letter-spacing:0.4px;';
+        const slider = document.createElement('input');
+        slider.type = 'range';
+        slider.min = '0';
+        slider.max = '100';
+        slider.value = String(ch[prop]);
+        slider.style.cssText = 'width:100%;height:3px;accent-color:var(--accent-coral,#ff6e40);cursor:pointer;';
+        slider.addEventListener('input', () => {
+          ch[prop] = Number(slider.value);
+          const seqCh = this.sequencer.channels[ch.seqIdx];
+          if (seqCh) seqCh[prop] = ch[prop];
+          if (this.engine && typeof this.engine.init === 'function' && !this.engine.initialized) {
+            this.engine.init();
+          }
+          if (this.engine && typeof this.engine.setTrackSend === 'function') {
+            this.engine.setTrackSend(String(ch.seqIdx), sendKey, ch[prop] / 100);
+          }
+        });
+        row.appendChild(tag);
+        row.appendChild(slider);
+        return row;
+      };
+
+      sendBox.appendChild(makeSendRow('REV', 'reverbSend', 'reverb'));
+      sendBox.appendChild(makeSendRow('DLY', 'delaySend', 'delay'));
+      strip.appendChild(sendBox);
+    }
+
     btns.appendChild(muteBtn);
     btns.appendChild(soloBtn);
     strip.appendChild(btns);
@@ -437,37 +483,29 @@ class Mixer {
     if (valEl) valEl.textContent = `${ch.volume}%`;
   }
 
-  // ── VU meter animation ─────────────────────────────────────────
+  // ── VU meter animation (Real AnalyserNode metering) ─────────────
   _startVUAnimation() {
+    this.stopVU();
     const update = () => {
       this.channels.forEach((ch, idx) => {
         let target = 0;
-        if (!ch.muted && this.sequencer.isPlaying) {
-          // Simulate VU activity based on channel activity
-          const seqCh = ch.isMaster ? null : this.sequencer.channels[ch.seqIdx];
-          const isActive = ch.isMaster || (seqCh && seqCh.steps.some(s => s));
-          if (isActive) {
-            const base = ch.isMaster ? 60 : 40;
-            const vol = ch.volume / 100;
-            target = (base + Math.random() * 30) * vol;
-            // Spike on beats
-            const step = this.sequencer.currentStep;
-            if (seqCh && seqCh.steps[step]) {
-              target = Math.min(95, target + 25);
-            }
+        if (this.engine && typeof this.engine.getTrackPeak === 'function' && this.engine.ctx && (!ch.muted || ch.isMaster)) {
+          const trackKey = ch.isMaster ? 'master' : String(ch.seqIdx);
+          target = this.engine.getTrackPeak(trackKey);
+          if (ch.isMaster) {
+            target = Math.min(100, Math.round(target * ((ch.volume || 100) / 100)));
           }
         }
         this._vuTargets[idx] = target;
-        this._vuLevels[idx] += (target - this._vuLevels[idx]) * 0.25;
-        if (!this.sequencer.isPlaying) {
-          this._vuLevels[idx] *= 0.88; // Decay
-        }
+        const prev = this._vuLevels[idx] || 0;
+        // Fast attack, smooth ballistics decay
+        this._vuLevels[idx] = target >= prev ? target : Math.max(0, prev * 0.84);
 
         const lvl = Math.max(0, Math.min(100, this._vuLevels[idx]));
         const lEl = document.getElementById(`vu-${idx}-l`);
         const rEl = document.getElementById(`vu-${idx}-r`);
         if (lEl) lEl.style.height = `${lvl}%`;
-        if (rEl) rEl.style.height = `${Math.min(100, lvl * (0.85 + Math.random() * 0.15))}%`;
+        if (rEl) rEl.style.height = `${lvl}%`;
       });
 
       this._vuAnimId = requestAnimationFrame(update);

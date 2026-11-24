@@ -416,94 +416,68 @@ class MaxStudioBuddy {
       responseMsg += `Activated Soundgoodizer at 65% on Master Bus! `;
     }
 
-    // 4. Genre Beat Generation
-    // Detect genre from command and use intelligent AI drums
-    const genreMap = {
-      'drill': 'drill', 'trap': 'trap', 'lofi': 'lofi', 'lo-fi': 'lofi', 'chill': 'lofi',
-      'house': 'house', 'techno': 'house', 'four on the floor': 'house', '4/4': 'house',
-      'afro': 'afrobeats', 'afrobeats': 'afrobeats', 'phonk': 'phonk',
-      'boom bap': 'boombap', 'boombap': 'boombap', 'boom-bap': 'boombap',
-      'hip hop': 'hip-hop', 'hip-hop': 'hip-hop',
-    };
-    let detectedGenre = null;
-    for (const [keyword, genre] of Object.entries(genreMap)) {
-      if (lower.includes(keyword)) { detectedGenre = genre; break; }
+    // 4. Unified AI Studio Producer Delegation (Real Chords + 808s + Melody + Arrangement + Analysis)
+    if (lower.includes('analyze') || lower.includes('audit') || lower.includes('feedback') || lower.includes('diagnose')) {
+      if (app?.aiProducer?.analyzeSession) {
+        const audit = app.aiProducer.analyzeSession(seq);
+        responseMsg = audit.message + (audit.suggestions?.length ? ` Next: ${audit.suggestions.join('; ')}.` : '');
+        this.logPortalMessage('Max', responseMsg);
+        this.speak(audit.message, 5000);
+        return;
+      }
     }
 
-    if (detectedGenre && app && typeof app.generateAIDrums === 'function') {
-      app.generateAIDrums(detectedGenre);
-      responseMsg += `Generated ${detectedGenre.toUpperCase()} beat with AI — kick, snare, hats & 808 programmed. `;
-    } else if (lower.includes('drill')) {
-      seq.bpm = 142;
-      seq.channels[0].steps = [true, false, false, false, false, false, true, false, true, false, false, false, false, false, true, false]; // Kick
-      seq.channels[1].steps = [false, false, false, false, true, false, false, false, false, false, false, false, true, false, false, false]; // Clap
-      seq.channels[2].steps = [true, false, true, true, false, true, true, false, true, false, true, true, false, true, true, false]; // Sliding hats
-      seq.channels[6].steps = [true, false, false, true, false, false, true, false, false, true, false, false, true, false, false, false]; // 808
-      responseMsg += `Generated UK/NY Drill beat at 142 BPM with sliding 808s and syncopated snare. `;
-    } else if (lower.includes('trap')) {
-      seq.bpm = 140;
-      seq.channels[0].steps = [true, false, false, false, false, false, true, false, false, false, true, false, false, false, false, false];
-      seq.channels[1].steps = [false, false, false, false, true, false, false, false, false, false, false, false, true, false, false, false];
-      seq.channels[2].steps = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
-      seq.channels[6].steps = [true, false, false, false, true, false, false, false, false, false, true, false, false, false, true, false];
-      responseMsg += `Injected Hard Trap beat at 140 BPM with rolling hi-hats & heavy 808 sub. `;
-    } else if (lower.includes('lofi') || lower.includes('chill') || lower.includes('lo-fi')) {
-      seq.bpm = 84;
-      seq.channels[0].steps = [true, false, false, false, false, false, true, false, false, false, false, false, false, false, true, false];
-      seq.channels[4].steps = [false, false, false, false, true, false, false, false, false, false, false, false, true, false, false, false];
-      seq.channels[2].steps = [true, false, true, false, true, false, true, false, true, false, true, false, true, false, true, false];
-      seq.channels[6].steps = [true, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false];
-      responseMsg += `Created relaxed Lo-Fi groove at 84 BPM with swung hats and warm sub bass. `;
-    } else if (lower.includes('house') || lower.includes('techno') || lower.includes('4/4') || lower.includes('four on the floor')) {
-      seq.bpm = 126;
-      seq.channels[0].steps = [true, false, false, false, true, false, false, false, true, false, false, false, true, false, false, false];
-      seq.channels[1].steps = [false, false, false, false, true, false, false, false, false, false, false, false, true, false, false, false];
-      seq.channels[3].steps = [false, false, true, false, false, false, true, false, false, false, true, false, false, false, true, false];
-      seq.channels[6].steps = [false, false, true, false, false, false, true, false, false, false, true, false, false, false, true, false];
-      responseMsg += `Created driving 4/4 Club House groove at 126 BPM with offbeat open hats. `;
-    } else if (lower.includes('afro') || lower.includes('afrobeats')) {
-      seq.bpm = 104;
-      seq.channels[0].steps = [true, false, false, true, false, false, true, false, false, true, false, false, true, false, false, false];
-      seq.channels[1].steps = [false, false, false, false, true, false, false, false, false, false, false, false, true, false, false, false];
-      seq.channels[5].steps = [false, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false];
-      responseMsg += `Generated rhythmic Afrobeats polyrhythm at 104 BPM with percussion bounce. `;
-    } else if (lower.includes('chord') || lower.includes('piano') || lower.includes('strum')) {
+    if (lower.includes('arrange') || lower.includes('full song') || lower.includes('song structure')) {
+      if (app && typeof app.autoArrangeSong === 'function') {
+        app.autoArrangeSong();
+        responseMsg += 'Built multi-pattern Song Arrangement across Patterns A-D in Playlist. ';
+      }
+    } else if (lower.includes('counter') || (lower.includes('melody') && !lower.includes('beat'))) {
+      if (app && typeof app.generateCounterMelody === 'function') {
+        app.generateCounterMelody();
+        responseMsg += 'Composed harmonically locked counter-melody over current chords. ';
+      }
+    } else if (lower.includes('chord') || lower.includes('strum')) {
       if (window.flPianoExtras) window.flPianoExtras.openStrummerModal();
-      responseMsg += `Applied Piano Roll Chord Strummer with natural humanized velocity! `;
-    } else if (lower.includes('bass') || lower.includes('808')) {
-      const bassCh = seq.channels.find(c => (c.name || '').toLowerCase().includes('808') || (c.name || '').toLowerCase().includes('bass')) || seq.channels[0];
-      bassCh.steps = [true, false, false, true, false, false, true, false, true, false, false, true, false, false, true, false];
-      responseMsg += `Programmed heavy sub bassline on ${bassCh.name}! `;
+      responseMsg += `Opened Piano Roll Chord Tool. `;
     } else if (lower.includes('roll') || lower.includes('hat roll')) {
       if (window.flPianoExtras) window.flPianoExtras.openRollModal();
-      responseMsg += `Generated trap 1/32 hi-hat rolls! `;
-    } else if (lower.includes('automix') || lower.includes('mix')) {
-      seq.channels.forEach((ch, idx) => {
-        ch.volume = 0.75 + (idx % 3) * 0.08;
-        ch.pan = (idx % 2 === 0 ? -0.15 : 0.15);
-      });
-      responseMsg += `Auto-mixed session: Balanced levels, stereo panned channels, and optimized headroom. `;
+      responseMsg += `Applied 1/32 hi-hat rolls. `;
     } else if (lower.includes('humanize')) {
       seq.channels.forEach(ch => {
         if (ch.velocity) {
           ch.velocity = ch.velocity.map(v => Math.max(0.35, Math.min(1.0, v + (Math.random() * 0.2 - 0.1))));
         }
       });
-      responseMsg += `Humanized groove: injected subtle velocity dynamics across all channels. `;
+      responseMsg += `Humanized velocity dynamics across all channels. `;
     } else if (lower.includes('clear') || lower.includes('reset')) {
-      seq.channels.forEach(ch => { ch.steps = Array(16).fill(false); });
-      responseMsg += `Cleared all channel patterns. Ready for new composition. `;
-    } else {
-      // General beat generation — use AI drums with auto-detected genre
+      seq.pushUndo?.('Clear Pattern');
+      seq.clearPattern?.();
+      responseMsg += `Cleared pattern steps and notes cleanly. `;
+    } else if (!responseMsg) {
+      // Delegate all creative production & mix prompts directly to unified AIProducer
+      if (app?.aiProducer && typeof app.aiProducer.produce === 'function') {
+        if (app.audioEngine && !app.audioEngine.initialized) app.audioEngine.init();
+        this.speak('Composing with AI Studio...', 3000);
+        app.aiProducer.produce(cmdText, seq, app.audioEngine, { onStatus: () => {} })
+          .then((res) => {
+            app._refreshChannelRack?.();
+            app.pianoRoll?.render?.();
+            app.mixer?.syncChannels?.();
+            app.mixer?.render?.();
+            const bpmEl = document.getElementById('bpm-display');
+            if (bpmEl) bpmEl.value = seq.bpm;
+            this.logPortalMessage('Max', res.message || 'Production applied!');
+            this.speak(res.message || 'Beat ready!', 5000);
+          })
+          .catch((err) => {
+            this.logPortalMessage('Max', `AI error: ${err.message}`);
+          });
+        return;
+      }
       if (app && typeof app.generateAIDrums === 'function') {
         app.generateAIDrums('trap');
-        responseMsg += `Generated fresh trap beat for your session. `;
-      } else if (typeof window.sequencerRandomizeAll === 'function') {
-        window.sequencerRandomizeAll();
-        responseMsg += `Injected custom groove & rhythm pattern into your Channel Rack. `;
-      } else {
-        seq.channels.forEach((_, i) => seq.randomizeChannel(i));
-        responseMsg += `Injected custom groove & rhythm pattern into your Channel Rack. `;
+        responseMsg += `Generated beat for your session. `;
       }
     }
 
@@ -582,12 +556,8 @@ class MaxStudioBuddy {
   }
 
   _startTipRotation() {
-    setInterval(() => {
-      if (!this.portalOpen) {
-        this.tipIndex = (this.tipIndex + 1) % this.tips.length;
-        this.speak(this.tips[this.tipIndex], 5000);
-      }
-    }, 25000);
+    // Keep floating UI quiet unless the user clicks Max or sends a prompt.
+    this._tipInterval = null;
   }
 }
 

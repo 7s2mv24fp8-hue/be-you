@@ -34,7 +34,10 @@ class Sequencer {
     this.channels = this._buildDefaultChannels();
 
     // Pattern name
-    this.patternName = 'Pattern 1';
+    this.patternName = 'Pattern A';
+    this.patterns = {};
+    this._undoStack = [];
+    this._redoStack = [];
     this.metronomeEnabled = false;
 
     // Callbacks
@@ -49,23 +52,62 @@ class Sequencer {
   }
 
   _buildDefaultChannels() {
-    const make = (name, color, type = 'drum', defaults = []) => {
-      const steps = Array(this.steps || 16).fill(false);
-      const velocity = Array(this.steps || 16).fill(0.8);
+    const numSteps = this.steps || 16;
+    const make = (name, color, type = 'drum', defaults = [], instrument = 'kick') => {
+      const steps = Array(numSteps).fill(false);
+      const velocity = Array(numSteps).fill(0.82);
       defaults.forEach(i => { if (i < steps.length) steps[i] = true; });
-      return { name, color, steps, velocity, volume: 1, pan: 0, muted: false, solo: false, isPaused: false, type, notes: [], filterFreq: 2000, filterRes: 1 };
+      const reverbSend = instrument === 'rhodes' ? 0.24 : (instrument === 'supersaw' ? 0.18 : 0);
+      const delaySend = instrument === 'supersaw' ? 0.14 : (instrument === 'rhodes' ? 0.08 : 0);
+      return {
+        name, color, instrument, steps, velocity, volume: 0.85, pan: 0,
+        reverbSend, delaySend, muted: false, solo: false, isPaused: false,
+        type, notes: [], filterFreq: 2000, filterRes: 1, audioBuffer: null
+      };
     };
 
-    return [
-      make('Kick',     '#ff4757', 'drum',  [0, 4, 8, 12]),
-      make('Clap',     '#ffa502', 'drum',  [4, 12]),
-      make('Hi-Hat C', '#2ed573', 'drum',  [0,2,4,6,8,10,12,14]),
-      make('Hi-Hat O', '#1e90ff', 'drum',  [6, 14]),
-      make('Snare',    '#ff6b81', 'drum',  [4, 12]),
-      make('Tom',      '#9b59b6', 'drum',  [10, 15]),
-      make('Bass',     '#00d2d3', 'synth', [0, 4, 8]),
-      make('Lead',     '#ff9f43', 'synth', [0, 2, 5, 9, 12]),
+    const channels = [
+      make('Kick',     '#ff4757', 'drum',  [0, 4, 8, 12],        'kick'),
+      make('Clap',     '#ffa502', 'drum',  [4, 12],              'clap'),
+      make('Hi-Hat C', '#2ed573', 'drum',  [0,2,4,6,8,10,12,14], 'hihat'),
+      make('Hi-Hat O', '#1e90ff', 'drum',  [6, 14],              'hihat_open'),
+      make('Snare',    '#ff6b81', 'drum',  [4, 12],              'snare'),
+      make('Tom',      '#9b59b6', 'drum',  [10, 15],             'tom'),
+      make('Bass',     '#00d2d3', 'synth', [0, 4, 8],            '808'),
+      make('Keys',     '#a29bfe', 'synth', [0, 8],               'rhodes'),
+      make('Lead',     '#ff9f43', 'synth', [0, 3, 6, 10, 12],    'supersaw'),
     ];
+
+    const bassCh = channels.find(c => c.name === 'Bass');
+    if (bassCh) {
+      bassCh.notes = [
+        { step: 0, midi: 36, length: 4, velocity: 0.9 },
+        { step: 4, midi: 39, length: 3, velocity: 0.84 },
+        { step: 8, midi: 43, length: 4, velocity: 0.88 },
+      ];
+    }
+    const keysCh = channels.find(c => c.name === 'Keys');
+    if (keysCh) {
+      keysCh.notes = [
+        { step: 0, midi: 60, length: 6, velocity: 0.72 },
+        { step: 0, midi: 63, length: 6, velocity: 0.70 },
+        { step: 0, midi: 67, length: 6, velocity: 0.70 },
+        { step: 8, midi: 58, length: 6, velocity: 0.72 },
+        { step: 8, midi: 62, length: 6, velocity: 0.70 },
+        { step: 8, midi: 65, length: 6, velocity: 0.70 },
+      ];
+    }
+    const leadCh = channels.find(c => c.name === 'Lead');
+    if (leadCh) {
+      leadCh.notes = [
+        { step: 0,  midi: 72, length: 2, velocity: 0.82 },
+        { step: 3,  midi: 75, length: 2, velocity: 0.76 },
+        { step: 6,  midi: 79, length: 2, velocity: 0.84 },
+        { step: 10, midi: 74, length: 2, velocity: 0.78 },
+        { step: 12, midi: 72, length: 3, velocity: 0.85 },
+      ];
+    }
+    return channels;
   }
 
   // ── Step time calculation ──────────────────────────────────────
@@ -364,25 +406,52 @@ class Sequencer {
       if (ch.isPaused) return; // Individual rack paused
       if (hasSolo && !ch.solo) return;
 
-      // In Song Mode, check if channel has an active block on this bar in the playlist arrangement
+      // Resolve live pattern or block-specific pattern when playing Song Mode
+      let patCh = ch;
       if (isSongMode && this.playlist && this.playlist.tracks) {
         const track = this.playlist.tracks[idx] || this.playlist.tracks.find(t => t.name === ch.name);
-        const hasBlock = track && track.blocks && track.blocks.some(b => currentBar >= b.bar && currentBar < (b.bar + b.length));
-        if (!hasBlock) return; // Muted for this bar in the song arrangement
+        const activeBlock = track && track.blocks && track.blocks.find(b => currentBar >= b.bar && currentBar < (b.bar + b.length));
+        if (!activeBlock) return; // Muted for this bar in the song arrangement
+        if (activeBlock.patternName && activeBlock.patternName !== this.patternName) {
+          const patData = this.getPatternData?.(activeBlock.patternName);
+          const matched = patData?.channels?.[idx] || patData?.channels?.find(c => c.name === ch.name);
+          if (matched) patCh = matched;
+        }
+      }
+
+      const patSteps = patCh.steps || ch.steps;
+      const patVel = patCh.velocity || ch.velocity;
+      const patNotes = patCh.notes || [];
+      const patPitch = patCh.stepPitch || ch.stepPitch;
+      const patPan = patCh.stepPan || ch.stepPan;
+      const patCutoff = patCh.stepCutoff || ch.stepCutoff;
+      const activeInst = patCh.instrument || ch.instrument;
+
+      // Sync channel mixer bus sends
+      if (this.engine && typeof this.engine.setTrackSend === 'function') {
+        const track = this.engine.tracks?.[String(idx)];
+        if (track) {
+          if (typeof ch.reverbSend === 'number' && Math.abs((track.reverbLevel || 0) - ch.reverbSend) > 0.01) {
+            this.engine.setTrackSend(String(idx), 'reverb', ch.reverbSend);
+          }
+          if (typeof ch.delaySend === 'number' && Math.abs((track.delayLevel || 0) - ch.delaySend) > 0.01) {
+            this.engine.setTrackSend(String(idx), 'delay', ch.delaySend);
+          }
+        }
       }
 
       // Check if channel has piano roll notes starting on this step
-      const stepNotes = (ch.notes && ch.notes.length > 0)
-        ? ch.notes.filter(n => Math.floor(n.step) === patternStep)
+      const stepNotes = (patNotes && patNotes.length > 0)
+        ? patNotes.filter(n => Math.floor(n.step) === patternStep)
         : [];
 
       // If channel has no piano roll notes on this step AND channel step is not active, skip
-      if (!ch.steps[patternStep] && stepNotes.length === 0) return;
+      if (!patSteps[patternStep] && stepNotes.length === 0) return;
 
-      const vel = (ch.velocity[patternStep] !== undefined ? ch.velocity[patternStep] : 0.8) * ch.volume;
-      const stepPitch = (ch.stepPitch && ch.stepPitch[patternStep] !== undefined) ? ch.stepPitch[patternStep] : 0;
-      const stepPan   = (ch.stepPan && ch.stepPan[patternStep] !== undefined) ? ch.stepPan[patternStep] : (ch.pan || 0);
-      const stepCutoff = (ch.stepCutoff && ch.stepCutoff[patternStep] !== undefined) ? ch.stepCutoff[patternStep] : (ch.filterFreq || 2000);
+      const vel = (patVel[patternStep] !== undefined ? patVel[patternStep] : 0.8) * ch.volume;
+      const stepPitch = (patPitch && patPitch[patternStep] !== undefined) ? patPitch[patternStep] : 0;
+      const stepPan   = (patPan && patPan[patternStep] !== undefined) ? patPan[patternStep] : (ch.pan || 0);
+      const stepCutoff = (patCutoff && patCutoff[patternStep] !== undefined) ? patCutoff[patternStep] : (ch.filterFreq || 2000);
 
       const nameLow = (ch.name || '').toLowerCase();
       let defaultBaseMidi = 60;
@@ -403,6 +472,8 @@ class Sequencer {
               pitch: Math.pow(2, notePitchOffset / 12),
               pan: stepPan,
               cutoff: stepCutoff,
+              instrument: activeInst,
+              trackId: idx,
               channelKey: ch.name
             });
           });
@@ -412,11 +483,13 @@ class Sequencer {
             pitch: Math.pow(2, stepPitch / 12),
             pan: stepPan,
             cutoff: stepCutoff,
+            instrument: activeInst,
+            trackId: idx,
             channelKey: ch.name
           });
         }
       } else if (ch.type === 'audio' && ch.audioBuffer) {
-        // Play recorded vocal / audio clip with pitch & pan
+        // Play recorded vocal / audio clip with pitch & pan routed through track bus
         const notesToPlay = stepNotes.length > 0 ? stepNotes : [{ midi: defaultBaseMidi, velocity: (vel / (ch.volume || 1)) }];
         notesToPlay.forEach(n => {
           try {
@@ -431,45 +504,55 @@ class Sequencer {
             const nVel = (n.velocity !== undefined ? n.velocity : (vel / (ch.volume || 1))) * (ch.volume || 1);
             gainNode.gain.setValueAtTime(nVel, playTime);
 
-            let lastNode = gainNode;
-            if (stepPan !== 0 && this.engine.ctx.createStereoPanner) {
-              const panner = this.engine.ctx.createStereoPanner();
-              panner.pan.value = stepPan;
-              gainNode.connect(panner);
-              lastNode = panner;
-            }
-
             src.connect(gainNode);
-            lastNode.connect(this.engine.masterCompressor || this.engine.ctx.destination);
+            if (typeof this.engine._connectToMaster === 'function') {
+              this.engine._connectToMaster(gainNode, 0, {
+                pan: stepPan,
+                cutoff: stepCutoff,
+                trackId: idx,
+                duration: Math.min(2.5, ch.audioBuffer.duration || 1.2)
+              });
+            } else {
+              gainNode.connect(this.engine.masterCompressor || this.engine.ctx.destination);
+            }
             src.start(playTime);
           } catch (e) {
             console.warn('Audio clip playback failed:', e);
           }
         });
       } else {
-        // Synth: find notes for this step from piano roll
+        // Synth / Keys / 808 / Lead: route full polyphonic notes through instrument voice & mixer bus
         if (stepNotes.length > 0) {
           stepNotes.forEach(n => {
             let freq = this._midiToFreq(n.midi);
             if (stepPitch !== 0) freq *= Math.pow(2, stepPitch / 12);
             const dur = (n.length || 1) * this.stepDuration;
             const nVel = (n.velocity !== undefined ? n.velocity : 0.8) * ch.volume;
-            if (ch.name === 'Bass' || nameLow.includes('bass') || nameLow.includes('sub')) {
-              this.engine.playBass(playTime, { freq, gain: nVel * 0.5, duration: dur, filterFreq: stepCutoff, pan: stepPan, channelKey: ch.name });
-            } else {
-              this.engine.playSynth(playTime, { freq, gain: nVel * 0.35, duration: dur, filterFreq: stepCutoff, pan: stepPan, channelKey: ch.name });
-            }
+            this.engine.triggerChannel(ch.name, playTime, nVel, {
+              midi: n.midi,
+              freq,
+              duration: dur,
+              filterFreq: stepCutoff,
+              pan: stepPan,
+              slide: !!n.slide,
+              instrument: activeInst,
+              trackId: idx,
+              channelKey: ch.name
+            });
           });
         } else {
-          // Default synth note if no piano roll notes
-          const defaultFreqs = { 'Bass': 110, 'Lead': 440 };
+          const defaultFreqs = { 'Bass': 65.41, 'Keys': 261.63, 'Lead': 440 };
           let freq = (defaultFreqs[ch.name] || 220) * Math.pow(2, stepPitch / 12);
-          const dur = this.stepDuration;
-          if (ch.name === 'Bass' || nameLow.includes('bass') || nameLow.includes('sub')) {
-            this.engine.playBass(playTime, { freq, gain: vel * 0.4, duration: dur, filterFreq: stepCutoff, pan: stepPan, channelKey: ch.name });
-          } else {
-            this.engine.playSynth(playTime, { freq, gain: vel * 0.25, duration: dur, filterFreq: stepCutoff, pan: stepPan, channelKey: ch.name });
-          }
+          const dur = this.stepDuration * (ch.name === 'Keys' ? 2 : 1);
+          this.engine.triggerChannel(ch.name, playTime, vel, {
+            freq,
+            duration: dur,
+            filterFreq: stepCutoff,
+            pan: stepPan,
+            instrument: activeInst,
+            trackId: idx,
+            channelKey: ch.name
+          });
         }
       }
     });
@@ -527,7 +610,10 @@ class Sequencer {
 
   setChannelVolume(idx, vol) {
     if (this.channels[idx]) {
-      this.channels[idx].volume = Math.max(0, Math.min(1.5, vol));
+      const clamped = Math.max(0, Math.min(1.5, vol));
+      this.channels[idx].volume = clamped;
+      const track = this.engine?.tracks?.[String(idx)];
+      if (track && typeof track.setVolume === 'function') track.setVolume(clamped);
     }
   }
 
@@ -535,17 +621,28 @@ class Sequencer {
     if (this.channels[idx]) {
       // Normalize pan from -100..100 or -1..1
       const p = typeof pan === 'number' && Math.abs(pan) > 1 ? pan / 100 : pan;
-      this.channels[idx].pan = Math.max(-1, Math.min(1, p || 0));
+      const clamped = Math.max(-1, Math.min(1, p || 0));
+      this.channels[idx].pan = clamped;
+      const track = this.engine?.tracks?.[String(idx)];
+      if (track && typeof track.setPan === 'function') track.setPan(clamped);
     }
   }
 
   setChannelMute(idx, val) {
-    this.channels[idx].muted = val;
+    if (this.channels[idx]) {
+      this.channels[idx].muted = !!val;
+      const track = this.engine?.tracks?.[String(idx)];
+      if (track && typeof track.setMute === 'function') track.setMute(!!val);
+    }
   }
 
   setChannelSolo(idx, val) {
     // Toggle solo — only one channel soloed at a time
-    this.channels.forEach((c, i) => { c.solo = i === idx ? val : false; });
+    this.channels.forEach((c, i) => {
+      c.solo = i === idx ? !!val : false;
+      const track = this.engine?.tracks?.[String(i)];
+      if (track && typeof track.setSolo === 'function') track.setSolo(c.solo);
+    });
   }
 
   setChannelPause(idx, val) {
@@ -558,6 +655,9 @@ class Sequencer {
 
   setBPM(bpm) {
     this.bpm = Math.max(20, Math.min(300, bpm));
+    if (this.engine && typeof this.engine.setDelayTempo === 'function') {
+      this.engine.setDelayTempo(this.bpm);
+    }
   }
 
   setBpm(bpm) {
@@ -636,20 +736,217 @@ class Sequencer {
     if (this.onPatternChange) this.onPatternChange();
   }
 
+  // ── Multi-Pattern Bank (Pattern A..D+) ─────────────────────────
+  _snapshotActivePattern() {
+    return {
+      steps: this.steps,
+      patternName: this.patternName,
+      channels: this.channels.map(c => ({
+        name: c.name,
+        instrument: c.instrument || c.type,
+        steps: [...c.steps],
+        velocity: [...c.velocity],
+        notes: JSON.parse(JSON.stringify(c.notes || [])),
+        stepPitch: c.stepPitch ? [...c.stepPitch] : null,
+        stepPan: c.stepPan ? [...c.stepPan] : null,
+        stepCutoff: c.stepCutoff ? [...c.stepCutoff] : null,
+      })),
+    };
+  }
+
+  _applyPatternSnapshot(snap) {
+    if (!snap || !Array.isArray(snap.channels)) return;
+    if (snap.steps && snap.steps !== this.steps) {
+      this.steps = snap.steps;
+    }
+    this.channels.forEach((ch, idx) => {
+      const src = snap.channels[idx] || snap.channels.find(c => c.name === ch.name);
+      if (src) {
+        ch.steps = Array.from({ length: this.steps }, (_, i) => !!src.steps?.[i]);
+        ch.velocity = Array.from({ length: this.steps }, (_, i) => src.velocity?.[i] !== undefined ? src.velocity[i] : 0.8);
+        ch.notes = JSON.parse(JSON.stringify(src.notes || []));
+        if (src.instrument) ch.instrument = src.instrument;
+        ch.stepPitch = src.stepPitch ? [...src.stepPitch] : undefined;
+        ch.stepPan = src.stepPan ? [...src.stepPan] : undefined;
+        ch.stepCutoff = src.stepCutoff ? [...src.stepCutoff] : undefined;
+      } else {
+        ch.steps = Array(this.steps).fill(false);
+        ch.velocity = Array(this.steps).fill(0.8);
+        ch.notes = [];
+      }
+    });
+  }
+
+  getPatternData(name) {
+    if (!name || name === this.patternName) {
+      return this._snapshotActivePattern();
+    }
+    return this.patterns?.[name] || null;
+  }
+
+  switchPattern(targetName) {
+    if (!targetName || targetName === this.patternName) return this.patternName;
+    if (!this.patterns) this.patterns = {};
+    // Save current pattern state before switching
+    this.patterns[this.patternName] = this._snapshotActivePattern();
+
+    if (this.patterns[targetName]) {
+      this._applyPatternSnapshot(this.patterns[targetName]);
+    } else {
+      // Fresh blank pattern ready for programming
+      this.channels.forEach(ch => {
+        ch.steps = Array(this.steps).fill(false);
+        ch.velocity = Array(this.steps).fill(0.8);
+        ch.notes = [];
+        if (ch.stepPitch) ch.stepPitch.fill(0);
+        if (ch.stepPan) ch.stepPan.fill(0);
+        if (ch.stepCutoff) ch.stepCutoff.fill(2000);
+      });
+      this.patterns[targetName] = this._snapshotActivePattern();
+    }
+    this.patternName = targetName;
+    const sel = document.getElementById('rack-pattern-select');
+    if (sel) {
+      if (!Array.from(sel.options).some(o => o.value === targetName)) {
+        const opt = document.createElement('option');
+        opt.value = targetName;
+        opt.textContent = targetName;
+        sel.appendChild(opt);
+      }
+      sel.value = targetName;
+    }
+    if (this.onPatternChange) this.onPatternChange();
+    return targetName;
+  }
+
+  clonePattern(sourceName = this.patternName, destName = null) {
+    if (!this.patterns) this.patterns = {};
+    this.patterns[this.patternName] = this._snapshotActivePattern();
+    const srcSnap = this.getPatternData(sourceName);
+    if (!srcSnap) return null;
+
+    let nextName = destName;
+    if (!nextName) {
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+      for (const l of letters) {
+        const candidate = `Pattern ${l}`;
+        if (candidate !== this.patternName && !this.patterns[candidate]) {
+          nextName = candidate;
+          break;
+        }
+      }
+      if (!nextName) nextName = `${sourceName} Copy`;
+    }
+    this.patterns[nextName] = JSON.parse(JSON.stringify(srcSnap));
+    this.patterns[nextName].patternName = nextName;
+    this.switchPattern(nextName);
+    return nextName;
+  }
+
+  // ── Full DAW Undo / Redo History ───────────────────────────────
+  _captureFullHistorySnapshot(label) {
+    if (!this.patterns) this.patterns = {};
+    this.patterns[this.patternName] = this._snapshotActivePattern();
+    return {
+      label,
+      bpm: this.bpm,
+      steps: this.steps,
+      patternName: this.patternName,
+      patterns: JSON.parse(JSON.stringify(this.patterns)),
+      channelsMeta: this.channels.map(c => ({
+        name: c.name, color: c.color, type: c.type, instrument: c.instrument,
+        volume: c.volume, pan: c.pan, reverbSend: c.reverbSend || 0, delaySend: c.delaySend || 0,
+        muted: c.muted, solo: c.solo, isPaused: c.isPaused, filterFreq: c.filterFreq || 2000,
+      })),
+      playlistBlocks: this.playlist?.tracks
+        ? this.playlist.tracks.map(t => JSON.parse(JSON.stringify(t.blocks || [])))
+        : null,
+    };
+  }
+
+  _restoreHistorySnapshot(snap) {
+    if (!snap) return;
+    this.bpm = snap.bpm || this.bpm;
+    this.steps = snap.steps || this.steps;
+    this.patternName = snap.patternName || 'Pattern A';
+    this.patterns = JSON.parse(JSON.stringify(snap.patterns || {}));
+    if (Array.isArray(snap.channelsMeta)) {
+      snap.channelsMeta.forEach((m, i) => {
+        if (this.channels[i]) Object.assign(this.channels[i], m);
+      });
+    }
+    if (this.patterns[this.patternName]) {
+      this._applyPatternSnapshot(this.patterns[this.patternName]);
+    }
+    if (snap.playlistBlocks && this.playlist?.tracks) {
+      snap.playlistBlocks.forEach((blocks, i) => {
+        if (this.playlist.tracks[i]) this.playlist.tracks[i].blocks = JSON.parse(JSON.stringify(blocks));
+      });
+      this.playlist.render?.();
+    }
+    const sel = document.getElementById('rack-pattern-select');
+    if (sel) sel.value = this.patternName;
+    if (window.app) {
+      window.app._refreshChannelRack?.();
+      window.app.pianoRoll?.render?.();
+      window.app.mixer?.syncChannels?.();
+    }
+    if (this.onPatternChange) this.onPatternChange();
+  }
+
+  pushUndo(label = 'Edit') {
+    if (!this._undoStack) this._undoStack = [];
+    if (!this._redoStack) this._redoStack = [];
+    this._undoStack.push(this._captureFullHistorySnapshot(label));
+    if (this._undoStack.length > 35) this._undoStack.shift();
+    this._redoStack = [];
+  }
+
+  undo() {
+    if (!this._undoStack || this._undoStack.length === 0) {
+      if (window.showToast) window.showToast('Nothing to undo');
+      return false;
+    }
+    const prev = this._undoStack.pop();
+    this._redoStack.push(this._captureFullHistorySnapshot(prev.label || 'Undo'));
+    this._restoreHistorySnapshot(prev);
+    if (window.showToast) window.showToast(`Undo: ${prev.label || 'Edit'}`);
+    return true;
+  }
+
+  redo() {
+    if (!this._redoStack || this._redoStack.length === 0) {
+      if (window.showToast) window.showToast('Nothing to redo');
+      return false;
+    }
+    const next = this._redoStack.pop();
+    this._undoStack.push(this._captureFullHistorySnapshot(next.label || 'Redo'));
+    this._restoreHistorySnapshot(next);
+    if (window.showToast) window.showToast(`Redo: ${next.label || 'Edit'}`);
+    return true;
+  }
+
   // ── Serialize / restore ────────────────────────────────────────
   toJSON() {
+    if (!this.patterns) this.patterns = {};
+    this.patterns[this.patternName] = this._snapshotActivePattern();
     return {
       bpm: this.bpm,
       steps: this.steps,
+      patternName: this.patternName,
+      patterns: JSON.parse(JSON.stringify(this.patterns)),
       channels: this.channels.map(c => ({
         name: c.name,
         color: c.color,
+        type: c.type,
+        instrument: c.instrument,
         steps: [...c.steps],
         velocity: [...c.velocity],
         volume: c.volume,
         pan: c.pan,
+        reverbSend: c.reverbSend || 0,
+        delaySend: c.delaySend || 0,
         muted: c.muted,
-        type: c.type,
         notes: [...c.notes],
       })),
     };
@@ -658,8 +955,13 @@ class Sequencer {
   fromJSON(data) {
     this.bpm = data.bpm || 140;
     this.steps = data.steps || 16;
+    this.patternName = data.patternName || 'Pattern A';
+    this.patterns = data.patterns ? JSON.parse(JSON.stringify(data.patterns)) : {};
     this.channels = data.channels.map(c => ({
       ...c,
+      instrument: c.instrument || c.type,
+      reverbSend: c.reverbSend || 0,
+      delaySend: c.delaySend || 0,
       steps: [...c.steps],
       velocity: [...c.velocity],
       notes: [...(c.notes || [])],
@@ -668,16 +970,19 @@ class Sequencer {
     if (this.onPatternChange) this.onPatternChange();
   }
 
-  // ── Add a new channel (e.g. imported audio) ────────────────────
+  // ── Add a new channel (instrument or imported audio) ───────────
   addChannel(channelData) {
     const defaults = {
       name: 'New Track',
       color: '#ffffff',
       type: 'audio',
+      instrument: 'sample',
       steps: new Array(this.steps).fill(false),
       velocity: new Array(this.steps).fill(1.0),
       volume: 0.9,
       pan: 0,
+      reverbSend: 0,
+      delaySend: 0,
       muted: false,
       solo: false,
       notes: [],
@@ -691,6 +996,9 @@ class Sequencer {
     while (ch.steps.length < this.steps)    ch.steps.push(false);
     while (ch.velocity.length < this.steps) ch.velocity.push(1.0);
     this.channels.push(ch);
+    if (this.engine && this.engine.ctx) {
+      this.engine.addTrack(String(this.channels.length - 1));
+    }
     if (this.onPatternChange) this.onPatternChange();
     return this.channels.length - 1;
   }

@@ -379,42 +379,81 @@ class RecorderEngine {
     }
   }
 
-  // ── Full project WAV export ───────────────────────────────────────────────
+  // ── Full project WAV export (Piano Roll MIDI + Song Mode + Multi-Voice Synthesis) ──
   async exportMix(sequencer, durationBars = 8) {
     if (!this.engine.initialized) this.engine.init();
     const sampleRate = this.engine.ctx.sampleRate;
-    const bpm        = sequencer.bpm;
+    const bpm        = sequencer.bpm || 140;
     const stepDur    = (60 / bpm) / 4;          // 16th note
-    const barDur     = stepDur * 16;             // 1 bar = 16 steps
-    const totalDur   = barDur * durationBars;
+    const stepsPerPat = sequencer.steps || 16;
+    const barDur     = stepDur * stepsPerPat;
+    const isSongMode = sequencer.playbackMode === 'song' && sequencer.playlist?.tracks?.some(t => t.blocks?.length);
+    const barsToRender = isSongMode
+      ? Math.max(durationBars, ...sequencer.playlist.tracks.flatMap(t => (t.blocks || []).map(b => b.bar + b.length)))
+      : durationBars;
+    const totalDur   = Math.max(1, barDur * barsToRender + 1.0);
 
-    // Offline context for rendering
     const offlineCtx = new OfflineAudioContext(2, Math.ceil(totalDur * sampleRate), sampleRate);
 
+    const limiter = offlineCtx.createDynamicsCompressor();
+    limiter.threshold.value = -1.5;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 18;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.08;
+
     const masterGain = offlineCtx.createGain();
-    masterGain.gain.value = 0.85;
+    masterGain.gain.value = 0.88;
+    limiter.connect(masterGain);
     masterGain.connect(offlineCtx.destination);
 
-    const compressor = offlineCtx.createDynamicsCompressor();
-    compressor.threshold.value = -6;
-    compressor.knee.value = 6;
-    compressor.ratio.value = 3;
-    compressor.connect(masterGain);
+    // Offline shared ambient reverb send
+    const reverbBus = offlineCtx.createGain();
+    reverbBus.gain.value = 0.7;
+    const irLen = Math.floor(sampleRate * 1.4);
+    const irBuf = offlineCtx.createBuffer(2, irLen, sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = irBuf.getChannelData(ch);
+      for (let i = 0; i < irLen; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 2.5);
+    }
+    const convolver = offlineCtx.createConvolver();
+    convolver.buffer = irBuf;
+    const revReturn = offlineCtx.createGain();
+    revReturn.gain.value = 0.45;
+    reverbBus.connect(convolver);
+    convolver.connect(revReturn);
+    revReturn.connect(limiter);
 
-    // Schedule sequencer events
     const hasSolo = sequencer.channels.some(c => c.solo);
 
-    for (let bar = 0; bar < durationBars; bar++) {
-      for (let step = 0; step < sequencer.steps; step++) {
-        const time = bar * barDur + step * stepDur;
+    for (let bar = 0; bar < barsToRender; bar++) {
+      for (let step = 0; step < stepsPerPat; step++) {
+        const swingDelay = (step % 2 === 1) ? ((sequencer.swing || 0) * stepDur * 0.55) : 0;
+        const time = bar * barDur + step * stepDur + swingDelay;
 
-        sequencer.channels.forEach(ch => {
-          if (ch.muted) return;
+        sequencer.channels.forEach((ch, ci) => {
+          if (ch.muted || ch.isPaused) return;
           if (hasSolo && !ch.solo) return;
-          if (!ch.steps[step]) return;
 
-          const vel = ch.velocity[step] * ch.volume;
-          this._scheduleOfflineDrum(offlineCtx, compressor, ch.name, time, vel, sampleRate);
+          let patCh = ch;
+          if (isSongMode && sequencer.playlist?.tracks) {
+            const tr = sequencer.playlist.tracks[ci] || sequencer.playlist.tracks.find(t => t.name === ch.name);
+            const activeBlock = tr?.blocks?.find(b => bar >= b.bar && bar < b.bar + b.length);
+            if (!activeBlock) return;
+            if (activeBlock.patternName && typeof sequencer.getPatternData === 'function') {
+              const patSnap = sequencer.getPatternData(activeBlock.patternName);
+              const matched = patSnap?.channels?.[ci] || patSnap?.channels?.find(c => c.name === ch.name);
+              if (matched) patCh = matched;
+            }
+          }
+
+          const stepsArr = patCh.steps || ch.steps || [];
+          const velArr = patCh.velocity || ch.velocity || [];
+          const stepNotes = (patCh.notes || []).filter(n => Math.floor(n.step) === step);
+          if (!stepsArr[step] && stepNotes.length === 0) return;
+
+          const baseVel = (velArr[step] !== undefined ? velArr[step] : 0.82) * (ch.volume !== undefined ? ch.volume : 0.85);
+          this._scheduleOfflineChannel(offlineCtx, limiter, reverbBus, ch, stepNotes, time, baseVel, sampleRate, stepDur);
         });
       }
     }
@@ -423,17 +462,15 @@ class RecorderEngine {
     this.clips.forEach(clip => {
       const buf = clip.processedBuffer || clip.rawBuffer;
       if (!buf) return;
-      // Place each clip at t=0 for simplicity (user can record in sync)
       const src = offlineCtx.createBufferSource();
       src.buffer = buf;
       const g = offlineCtx.createGain();
       g.gain.value = 0.85;
       src.connect(g);
-      g.connect(compressor);
+      g.connect(limiter);
       src.start(0);
     });
 
-    // Render
     let rendered;
     try {
       rendered = await offlineCtx.startRendering();
@@ -442,22 +479,24 @@ class RecorderEngine {
       throw e;
     }
 
-    // Encode to WAV and download
     const wavBuffer = this._encodeWAV(rendered);
     this._downloadWAV(wavBuffer, 'studio-mix.wav');
     return rendered;
   }
 
   /**
-   * Export all active channels as individual stem WAV files
+   * Export all active channels as individual stem WAV files (respecting MIDI notes, pitch, and Song Mode)
    */
   async exportStems(sequencer, durationBars = 4) {
     const bpm = sequencer.bpm || 140;
     const stepDur = 60 / bpm / 4;
-    const barDur = stepDur * sequencer.steps;
-    const totalDuration = durationBars * barDur;
+    const stepsPerPat = sequencer.steps || 16;
+    const barDur = stepDur * stepsPerPat;
+    const totalDuration = Math.max(1, durationBars * barDur + 0.8);
     const sampleRate = 44100;
-    const channelsToExport = sequencer.channels.filter(ch => (ch.steps && ch.steps.some(Boolean)) || ch.audioBuffer || (ch.notes && ch.notes.length));
+    const channelsToExport = sequencer.channels.filter(ch =>
+      (ch.steps && ch.steps.some(Boolean)) || ch.audioBuffer || (ch.notes && ch.notes.length)
+    );
 
     if (channelsToExport.length === 0) {
       throw new Error('No active channels with notes or audio found to export as stems.');
@@ -477,15 +516,17 @@ class RecorderEngine {
       trackGain.connect(offlineCtx.destination);
 
       for (let bar = 0; bar < durationBars; bar++) {
-        for (let step = 0; step < sequencer.steps; step++) {
-          if (!ch.steps[step]) continue;
-          const time = bar * barDur + step * stepDur;
-          const vel = (ch.velocity[step] !== undefined ? ch.velocity[step] : 0.8) * (ch.volume !== undefined ? ch.volume : 0.85);
-          this._scheduleOfflineDrum(offlineCtx, trackGain, ch.name, time, vel, sampleRate);
+        for (let step = 0; step < stepsPerPat; step++) {
+          const stepNotes = (ch.notes || []).filter(n => Math.floor(n.step) === step);
+          if (!ch.steps[step] && stepNotes.length === 0) continue;
+          const swingDelay = (step % 2 === 1) ? ((sequencer.swing || 0) * stepDur * 0.55) : 0;
+          const time = bar * barDur + step * stepDur + swingDelay;
+          const vel = (ch.velocity[step] !== undefined ? ch.velocity[step] : 0.82) * (ch.volume !== undefined ? ch.volume : 0.85);
+          this._scheduleOfflineChannel(offlineCtx, trackGain, null, ch, stepNotes, time, vel, sampleRate, stepDur);
         }
       }
 
-      if (ch.type === 'audio' && ch.audioBuffer) {
+      if (ch.type === 'audio' && ch.audioBuffer && (!ch.steps || !ch.steps.some(Boolean))) {
         const src = offlineCtx.createBufferSource();
         src.buffer = ch.audioBuffer;
         src.connect(trackGain);
@@ -495,8 +536,8 @@ class RecorderEngine {
       try {
         const rendered = await offlineCtx.startRendering();
         const wav = this._encodeWAV(rendered);
-        const safeName = (ch.name || `track_${i+1}`).toLowerCase().replace(/[^a-z0-9]/g, '_');
-        this._downloadWAV(wav, `stem_${i + 1}_${safeName}.wav`);
+        const safeName = (ch.name || 'track').toLowerCase().replace(/[^a-z0-9]/g, '_');
+        this._downloadWAV(wav, `stem_${safeName}.wav`);
         exported++;
         await new Promise(r => setTimeout(r, 220));
       } catch (err) {
@@ -504,6 +545,111 @@ class RecorderEngine {
       }
     }
     return exported;
+  }
+
+  _scheduleOfflineChannel(ctx, dest, reverbBus, ch, stepNotes, time, vel, sampleRate, stepDur) {
+    const channelGain = ctx.createGain();
+    channelGain.gain.value = 1.0;
+
+    let outNode = channelGain;
+    if (ch.pan && Math.abs(ch.pan) > 0.01 && typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = Math.max(-1, Math.min(1, ch.pan));
+      channelGain.connect(panner);
+      outNode = panner;
+    }
+    outNode.connect(dest);
+    if (reverbBus && ch.reverbSend > 0) {
+      const rs = ctx.createGain();
+      rs.gain.value = ch.reverbSend * 0.7;
+      outNode.connect(rs);
+      rs.connect(reverbBus);
+    }
+
+    if (ch.type === 'audio' && ch.audioBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = ch.audioBuffer;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vel, time);
+      src.connect(g);
+      g.connect(channelGain);
+      src.start(time);
+      return;
+    }
+
+    if (ch.type === 'drum') {
+      this._scheduleOfflineDrum(ctx, channelGain, ch.name, time, vel, sampleRate);
+      return;
+    }
+
+    const notes = (stepNotes && stepNotes.length > 0)
+      ? stepNotes
+      : [{ midi: ch.name.toLowerCase().includes('bass') ? 36 : (ch.name.toLowerCase().includes('key') ? 60 : 69), length: 1, velocity: vel }];
+
+    const inst = (ch.instrument || ch.name || '').toLowerCase();
+    notes.forEach(n => {
+      const freq = 440 * Math.pow(2, ((n.midi || 60) - 69) / 12);
+      const dur = Math.max(0.06, (n.length || 1) * stepDur);
+      const nVel = Math.max(0.05, (n.velocity !== undefined ? n.velocity : 0.8) * vel);
+
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const lpf = ctx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      const env = ctx.createGain();
+
+      if (inst.includes('808') || inst.includes('bass') || inst.includes('sub')) {
+        osc1.type = inst.includes('808') ? 'sine' : 'sawtooth';
+        osc2.type = 'triangle';
+        osc1.frequency.setValueAtTime(inst.includes('808') ? freq * 2.1 : freq, time);
+        if (inst.includes('808')) osc1.frequency.exponentialRampToValueAtTime(freq, time + 0.03);
+        osc2.frequency.setValueAtTime(freq * 0.5, time);
+        lpf.frequency.value = inst.includes('808') ? 360 : 850;
+        env.gain.setValueAtTime(0.001, time);
+        env.gain.linearRampToValueAtTime(nVel * 0.65, time + 0.008);
+        env.gain.exponentialRampToValueAtTime(0.001, time + dur + 0.14);
+      } else if (inst.includes('rhodes') || inst.includes('key') || inst.includes('piano')) {
+        osc1.type = 'sine';
+        osc2.type = 'triangle';
+        osc1.frequency.value = freq;
+        osc2.frequency.value = freq * 2;
+        lpf.frequency.setValueAtTime(5200, time);
+        lpf.frequency.exponentialRampToValueAtTime(2400, time + Math.min(0.25, dur));
+        const g2 = ctx.createGain();
+        g2.gain.value = 0.25;
+        osc2.connect(g2);
+        g2.connect(lpf);
+        osc1.connect(lpf);
+        lpf.connect(env);
+        env.connect(channelGain);
+        env.gain.setValueAtTime(0.001, time);
+        env.gain.linearRampToValueAtTime(nVel * 0.36, time + 0.006);
+        env.gain.exponentialRampToValueAtTime(0.001, time + dur + 0.32);
+        osc1.start(time);
+        osc2.start(time);
+        osc1.stop(time + dur + 0.36);
+        osc2.stop(time + dur + 0.36);
+        return;
+      } else {
+        osc1.type = 'sawtooth';
+        osc2.type = 'triangle';
+        osc1.frequency.value = freq;
+        osc2.frequency.value = freq * 1.005;
+        lpf.frequency.value = ch.filterFreq || 2600;
+        env.gain.setValueAtTime(0.001, time);
+        env.gain.linearRampToValueAtTime(nVel * 0.32, time + 0.01);
+        env.gain.exponentialRampToValueAtTime(0.001, time + dur + 0.25);
+      }
+
+      osc1.connect(lpf);
+      osc2.connect(lpf);
+      lpf.connect(env);
+      env.connect(channelGain);
+      osc1.start(time);
+      osc2.start(time);
+      osc1.stop(time + dur + 0.3);
+      osc2.stop(time + dur + 0.3);
+    });
   }
 
   _scheduleOfflineDrum(ctx, dest, name, time, vel, sampleRate) {

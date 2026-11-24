@@ -464,6 +464,7 @@ class PianoRoll {
     if (eng.ctx && eng.ctx.state === 'suspended') {
       try { eng.ctx.resume(); } catch (_) {}
     }
+    if (!eng.ctx) return;
 
     const ch = this.sequencer.channels[this.channelIdx];
     if (!ch) return;
@@ -488,27 +489,24 @@ class PianoRoll {
         const g = eng.ctx.createGain();
         g.gain.value = 0.75 * (ch.volume || 1) * velocity;
         src.connect(g);
-        g.connect(eng.masterCompressor || eng.masterGain || eng.ctx.destination);
+        eng._connectToMaster(g, 0, { trackId: this.channelIdx, duration });
         src.start(0);
       } catch (_) {}
-    } else if (n.includes('bass') || n.includes('sub')) {
-      eng.playBass(0, { freq, gain: 0.5 * (ch.volume || 1) * velocity, duration });
-    } else if (n.includes('kick') || n.includes('808')) {
+    } else if (n.includes('kick') && !n.includes('808')) {
       const pitchOffset = midi - 36;
-      eng.playKick(0, { pitch: Math.pow(2, pitchOffset / 12), gain: 0.9 * (ch.volume || 1) * velocity });
+      eng.triggerChannel(ch.name, 0, (ch.volume || 1) * velocity, { pitch: Math.pow(2, pitchOffset / 12), trackId: this.channelIdx });
     } else if (n.includes('snare') || n.includes('sd')) {
       const pitchOffset = midi - 38;
-      eng.playSnare(0, { pitchOffset, gain: 0.75 * (ch.volume || 1) * velocity });
-    } else if (n.includes('clap') || n.includes('cp')) {
-      eng.playClap(0, { gain: 0.75 * (ch.volume || 1) * velocity });
-    } else if (n.includes('hat') || n.includes('hh')) {
-      const open = n.includes('open') || n.includes(' o');
-      eng.playHihat(0, { open, gain: 0.55 * (ch.volume || 1) * velocity });
-    } else if (n.includes('tom')) {
-      eng.playTom(0, { gain: 0.75 * (ch.volume || 1) * velocity });
+      eng.triggerChannel(ch.name, 0, (ch.volume || 1) * velocity, { pitchOffset, trackId: this.channelIdx });
     } else {
-      // Synth / Lead / Piano / Keys
-      eng.playSynth(0, { freq, type: 'sawtooth', gain: 0.35 * (ch.volume || 1) * velocity, duration });
+      eng.triggerChannel(ch.name, 0, (ch.volume || 1) * velocity, {
+        midi,
+        freq,
+        duration,
+        instrument: ch.instrument || ch.type,
+        trackId: this.channelIdx,
+        pan: ch.pan || 0,
+      });
     }
   }
 

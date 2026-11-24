@@ -1225,10 +1225,147 @@ def admin_reject_pattern(submission_id: str, admin: dict = Depends(require_admin
 # ── Static Files & DAW Frontend Mount ─────────────────────────────────────────
 
 
+class LLMChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider: str = Field("ollama", pattern=r"^(ollama|lmstudio|openai_compat)$")
+    endpoint: Optional[str] = Field(None, max_length=256)
+    model: str = Field("llama3.2", min_length=1, max_length=120)
+    messages: list = Field(..., min_length=1, max_length=32)
+    temperature: float = Field(0.65, ge=0.0, le=2.0)
+
+
+def _validate_local_llm_url(raw_url: str) -> str:
+    import urllib.parse
+    parsed = urllib.parse.urlparse(raw_url.strip())
+    if parsed.scheme not in ("http", "https"):
+        raise HTTPException(status_code=400, detail="Unsupported URL scheme")
+    host = (parsed.hostname or "").lower()
+    if host not in ("127.0.0.1", "localhost", "::1", "0.0.0.0") and not host.startswith("192.168.") and not host.startswith("10."):
+        raise HTTPException(status_code=400, detail="LLM proxy only forwards to local or LAN endpoints")
+    return raw_url.rstrip("/")
+
+
+@app.post("/api/ai/llm-chat")
+def proxy_llm_chat(req: LLMChatRequest):
+    """Server-side CORS-free proxy for local Ollama / LM Studio instances."""
+    import json
+    import urllib.request
+    import urllib.error
+
+    default_ep = "http://127.0.0.1:11434" if req.provider == "ollama" else "http://127.0.0.1:1234"
+    base_url = _validate_local_llm_url(req.endpoint or default_ep)
+    if req.provider == "ollama":
+        target = f"{base_url}/api/chat"
+        payload = {
+            "model": req.model,
+            "messages": req.messages,
+            "stream": False,
+            "options": {"temperature": req.temperature},
+        }
+    else:
+        target = f"{base_url}/v1/chat/completions"
+        payload = {
+            "model": req.model,
+            "messages": req.messages,
+            "temperature": req.temperature,
+            "stream": False,
+        }
+
+    data = json.dumps(payload).encode("utf-8")
+    http_req = urllib.request.Request(target, data=data, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(http_req, timeout=45) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        content = ""
+        if req.provider == "ollama":
+            content = (body.get("message") or {}).get("content", "")
+        else:
+            choices = body.get("choices") or []
+            if choices:
+                content = ((choices[0] or {}).get("message") or {}).get("content", "")
+        return {"ok": True, "provider": req.provider, "model": req.model, "content": content, "raw": body}
+    except urllib.error.HTTPError as exc:
+        err_text = exc.read().decode("utf-8", errors="ignore")[:300]
+        raise HTTPException(status_code=exc.code or 502, detail=f"LLM upstream error: {err_text}")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Local LLM unavailable at {base_url}: {exc}")
+
+
+@app.get("/api/ai/llm-models")
+def proxy_llm_models(provider: str = "ollama", endpoint: Optional[str] = None):
+    """Lists locally installed models from Ollama or LM Studio without browser CORS issues."""
+    import json
+    import urllib.request
+
+    default_ep = "http://127.0.0.1:11434" if provider == "ollama" else "http://127.0.0.1:1234"
+    base_url = _validate_local_llm_url(endpoint or default_ep)
+    target = f"{base_url}/api/tags" if provider == "ollama" else f"{base_url}/v1/models"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(target, method="GET"), timeout=3) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        if provider == "ollama":
+            models = [m.get("name") for m in (body.get("models") or []) if m.get("name")]
+        else:
+            models = [m.get("id") for m in (body.get("data") or []) if m.get("id")]
+        return {"ok": True, "available": True, "models": models, "endpoint": base_url}
+    except Exception as exc:
+        return {"ok": False, "available": False, "models": [], "endpoint": base_url, "error": str(exc)}
+
+
+def _build_solid_png(size: int = 32) -> bytes:
+    import struct
+    import zlib
+    # Crisp dark-obsidian rounded studio icon with coral-amber accent bar (zero dependencies)
+    rows = []
+    half = size / 2.0
+    for y in range(size):
+        row = bytearray([0])
+        for x in range(size):
+            in_badge = 2 <= x < size - 2 and 2 <= y < size - 2
+            in_accent = (size // 4) <= x < (size - size // 4) and (size // 2 - max(1, size // 10)) <= y < (size // 2 + max(1, size // 10))
+            in_ring = abs(x - half) + abs(y - half) < size * 0.36
+            if in_accent:
+                row.extend((255, 110, 64, 255))
+            elif in_ring and in_badge:
+                row.extend((42, 46, 58, 255))
+            elif in_badge:
+                row.extend((18, 20, 26, 255))
+            else:
+                row.extend((12, 14, 18, 255))
+        rows.append(bytes(row))
+    raw = b"".join(rows)
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    ihdr = struct.pack("!IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+
+
+_FAVICON_PNG = _build_solid_png(32)
+_TOUCH_ICON_PNG = _build_solid_png(64)
+
+
+@app.get("/favicon.ico")
+def serve_favicon():
+    return Response(content=_FAVICON_PNG, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/apple-touch-icon.png")
+def serve_touch_icon():
+    return Response(content=_TOUCH_ICON_PNG, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
 @app.api_route("/", methods=["GET", "HEAD"])
 @app.api_route("/index.html", methods=["GET", "HEAD"])
 def serve_index():
     return FileResponse(BASE_DIR / "index.html")
+
+@app.get("/sw.js")
+def serve_sw():
+    return FileResponse(BASE_DIR / "sw.js", media_type="application/javascript")
+
+@app.get("/manifest.json")
+def serve_manifest():
+    return FileResponse(BASE_DIR / "manifest.json", media_type="application/manifest+json")
 
 app.mount("/css", StaticFiles(directory=str(BASE_DIR / "css")), name="css")
 app.mount("/js", StaticFiles(directory=str(BASE_DIR / "js")), name="js")

@@ -967,6 +967,62 @@ def apply_variation(base_pattern: List[int], intensity: float = 0.12) -> List[in
     return result
 
 
+GENRE_ROOTS = {
+    'trap': 38, 'drill': 38, 'hip-hop': 36, 'lo-fi': 41, 'house': 45,
+    'techno': 40, 'synthwave': 45, 'phonk': 42, 'afrobeats': 43,
+    'reggaeton': 43, 'ambient': 36, 'r&b': 41, 'pop': 48, 'jazz': 41,
+}
+
+GENRE_PROGRESSIONS = {
+    'trap':      [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]],
+    'drill':     [[0, 3, 7], [1, 5, 8], [0, 3, 7], [-1, 2, 7]],
+    'hip-hop':   [[0, 3, 7, 10], [5, 8, 12, 15], [7, 10, 14, 17], [0, 3, 7, 10]],
+    'lo-fi':     [[2, 5, 9, 12], [7, 11, 14, 17], [0, 4, 7, 11], [-3, 0, 4, 7]],
+    'r&b':       [[2, 5, 9, 12, 16], [7, 10, 14, 17], [0, 4, 7, 11, 14], [5, 9, 12, 16]],
+    'house':     [[0, 3, 7, 10], [7, 10, 14, 17], [-3, 1, 4, 8], [5, 8, 12, 15]],
+    'synthwave': [[-3, 0, 4], [5, 9, 12], [0, 4, 7], [7, 11, 14]],
+    'afrobeats': [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]],
+    'phonk':     [[0, 3, 7], [1, 4, 8], [0, 3, 7], [-3, 0, 4]],
+    'ambient':   [[0, 4, 7, 11], [5, 9, 12, 16], [-3, 0, 4, 7], [7, 11, 14, 17]],
+}
+
+GENRE_INSTRUMENTS = {
+    'trap':      {'Bass': '808', 'Keys': 'rhodes', 'Lead': 'pluck'},
+    'drill':     {'Bass': '808', 'Keys': 'piano',  'Lead': 'pluck'},
+    'lo-fi':     {'Bass': 'bass', 'Keys': 'rhodes', 'Lead': 'bell'},
+    'r&b':       {'Bass': '808', 'Keys': 'rhodes', 'Lead': 'bell'},
+    'house':     {'Bass': 'bass', 'Keys': 'piano',  'Lead': 'supersaw'},
+    'techno':    {'Bass': 'bass', 'Keys': 'pad',    'Lead': 'pluck'},
+    'synthwave': {'Bass': 'bass', 'Keys': 'pad',    'Lead': 'supersaw'},
+    'afrobeats': {'Bass': 'bass', 'Keys': 'rhodes', 'Lead': 'marimba'},
+    'phonk':     {'Bass': '808', 'Keys': 'pad',    'Lead': 'bell'},
+    'ambient':   {'Bass': 'bass', 'Keys': 'pad',    'Lead': 'bell'},
+}
+
+
+def generate_chord_progression_notes(genre: str, steps: List[int], mood: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Build harmonically rich Keys/Chords MIDI events synchronized to the beat bars."""
+    base_root = GENRE_ROOTS.get(genre, 38) + 24  # Register around C4-F4
+    prog = GENRE_PROGRESSIONS.get(genre, GENRE_PROGRESSIONS['hip-hop'])
+    notes: List[Dict[str, Any]] = []
+    vel_scale = 0.72 if mood in ('chill', 'dreamy', 'lofi') else 0.78
+
+    for step, active in enumerate(steps):
+        if not active:
+            continue
+        bar_idx = min(3, step // 4)
+        voicing = prog[bar_idx % len(prog)]
+        dur = 6 if genre in ('lo-fi', 'r&b', 'ambient') else (3 if genre in ('house', 'afrobeats') else 4)
+        for j, interval in enumerate(voicing):
+            notes.append({
+                'step': step,
+                'midi': max(45, min(82, base_root + interval)),
+                'length': dur,
+                'velocity': round(max(0.45, vel_scale - j * 0.04), 2),
+            })
+    return notes
+
+
 def generate_melodic_notes(
     ch_name: str,
     steps: List[int],
@@ -976,36 +1032,16 @@ def generate_melodic_notes(
     top_p: float = 0.90,
     repetition_penalty: float = 1.35
 ) -> List[Dict[str, Any]]:
-    """Generate expressive, non-repetitive musical MIDI notes matching the chord progression & scale."""
+    """Generate harmonically aligned Bass (808), Keys (Chords), and Call-and-Response Lead MIDI notes."""
     notes = []
+    if ch_name == 'Keys':
+        return generate_chord_progression_notes(genre, steps, mood)
     if ch_name not in ('Bass', 'Lead'):
         return notes
 
-    genre_key_map = {
-        'trap': 38,       # D
-        'drill': 38,      # D
-        'hip-hop': 36,    # C
-        'lo-fi': 41,      # F
-        'house': 45,      # A
-        'techno': 40,     # E
-        'synthwave': 45,  # A
-        'phonk': 42,      # F#
-        'afrobeats': 43,  # G
-        'reggaeton': 43,  # G
-        'ambient': 36,    # C
-    }
-    base_root = genre_key_map.get(genre, 38)
-
-    prog_offsets = {
-        'trap': [0, -4, -2, -5],      # i - VI - VII - v
-        'drill': [0, 1, 0, -1],        # i - bII - i - vii
-        'hip-hop': [0, 5, 7, 0],       # I - IV - V - I
-        'lo-fi': [0, 5, -3, 2],        # I - IV - vi - ii
-        'house': [0, 7, -3, 5],        # i - v - VI - IV
-        'synthwave': [-3, 5, 0, 7],    # vi - IV - I - V
-        'phonk': [0, 1, 0, -3],
-    }
-    offsets = prog_offsets.get(genre, [0, -3, 5, 7])
+    base_root = GENRE_ROOTS.get(genre, 38)
+    prog = GENRE_PROGRESSIONS.get(genre, GENRE_PROGRESSIONS['hip-hop'])
+    chord_roots = [base_root + ch[0] for ch in prog]
     recent_pitches: List[int] = []
 
     if ch_name == 'Bass':
@@ -1013,28 +1049,21 @@ def generate_melodic_notes(
             if not active:
                 continue
             bar_idx = min(3, step // 4)
-            chord_root = base_root + offsets[bar_idx]
-            # Candidate pitches for this step: root, octave glide, fifth, minor 7th
+            chord_root = chord_roots[bar_idx]
+            is_glide_step = step in (6, 10, 14, 15) and genre in ('trap', 'drill', 'phonk', 'r&b')
             candidates = [chord_root, chord_root + 12, chord_root + 7, chord_root + 10]
-            scores = [3.5, 2.0, 1.8, 1.2]
+            scores = [4.0, 2.2, 1.8, 1.0]
+            if is_glide_step:
+                scores[1] += 2.8
+            elif step % 4 == 0:
+                scores[0] += 3.0  # Strong root anchor on downbeats
 
-            # Bias offbeats toward 808 glides in modern trap/drill/phonk
-            if step in (6, 10, 14) and genre in ('trap', 'drill', 'phonk'):
-                scores[1] += 2.5
-            elif step in (7, 15):
-                scores[2] += 2.0
-
-            # Repetition penalty on consecutive identical bass notes
             for idx, cand in enumerate(candidates):
                 if cand in recent_pitches[-2:]:
                     scores[idx] /= repetition_penalty
 
-            # Temperature scaling & stochastic choice
             exp_scores = [math.exp(s / max(0.1, temperature)) for s in scores]
-            sum_exp = sum(exp_scores)
-            probs = [e / sum_exp for e in exp_scores]
-
-            # Top-p threshold
+            probs = [e / sum(exp_scores) for e in exp_scores]
             cum_p = 0.0
             valid_cands = []
             for c_val, p_val in sorted(zip(candidates, probs), key=lambda x: x[1], reverse=True):
@@ -1047,38 +1076,47 @@ def generate_melodic_notes(
 
             notes.append({
                 'step': step,
-                'midi': max(24, min(60, chosen_pitch)),
-                'length': 2 if step % 2 == 0 else 1,
-                'velocity': round(min(1.0, (0.92 if step % 4 == 0 else 0.80) * (0.9 + random.random() * 0.2)), 2)
+                'midi': max(28, min(58, chosen_pitch)),
+                'length': 3 if (step % 4 == 0) else 1,
+                'slide': is_glide_step and chosen_pitch > chord_root,
+                'velocity': round(min(1.0, (0.92 if step % 4 == 0 else 0.80) * (0.92 + random.random() * 0.12)), 2)
             })
     elif ch_name == 'Lead':
-        lead_root = base_root + 24
+        lead_root = base_root + 36  # Distinct octave above Keys (chords at +24)
         scale_name = GENRE_SCALES.get(genre, ['minor'])[0]
         scale_intervals = SCALES.get(scale_name, SCALES['minor'])
         scale_notes = [lead_root + interval for interval in scale_intervals]
         scale_notes += [n + 12 for n in scale_notes]
 
-        melodic_degrees = [0, 2, 4, 2, 3, 5, 4, 1, 2, 4, 6, 5, 3, 2, 1, 0]
+        # Dynamic Call & Response contour pools instead of a single fixed loop
+        call_response_motifs = [
+            [0, 2, 4, 2,  1, 3, 2, 0,  4, 5, 6, 4,  3, 2, 1, 0],
+            [2, 4, 5, 4,  2, 1, 0, 2,  4, 6, 7, 5,  4, 3, 2, 0],
+            [4, 2, 0, 2,  3, 4, 2, 1,  5, 4, 3, 2,  4, 2, 1, 0],
+            [0, 3, 4, 5,  4, 2, 3, 1,  4, 5, 7, 5,  4, 2, 0, 0],
+        ]
+        contour = random.choice(call_response_motifs)
         for step, active in enumerate(steps):
             if not active:
                 continue
-            base_deg_idx = melodic_degrees[step % len(melodic_degrees)]
-            # 3 neighboring scale notes around the contour
-            candidates = [
-                scale_notes[base_deg_idx % len(scale_notes)],
+            bar_idx = min(3, step // 4)
+            chord_tones = [lead_root + (iv % 12) for iv in prog[bar_idx % len(prog)]]
+            base_deg_idx = contour[step % len(contour)]
+            target_scale = scale_notes[base_deg_idx % len(scale_notes)]
+            # Strong metric beats favor chord tones for musical cohesion
+            candidates = (chord_tones[:2] + [target_scale, scale_notes[(base_deg_idx + 1) % len(scale_notes)]]) if (step % 4 == 0) else [
+                target_scale,
                 scale_notes[(base_deg_idx + 1) % len(scale_notes)],
                 scale_notes[(base_deg_idx - 1) % len(scale_notes)],
-                scale_notes[(base_deg_idx + 2) % len(scale_notes)],
+                chord_tones[0],
             ]
-            scores = [3.0, 2.0, 1.8, 1.2]
+            scores = [3.2, 2.2, 1.8, 1.4]
             for idx, cand in enumerate(candidates):
                 if cand in recent_pitches[-2:]:
                     scores[idx] /= repetition_penalty
 
             exp_scores = [math.exp(s / max(0.1, temperature)) for s in scores]
-            sum_exp = sum(exp_scores)
-            probs = [e / sum_exp for e in exp_scores]
-
+            probs = [e / sum(exp_scores) for e in exp_scores]
             cum_p = 0.0
             valid_cands = []
             for c_val, p_val in sorted(zip(candidates, probs), key=lambda x: x[1], reverse=True):
@@ -1091,9 +1129,9 @@ def generate_melodic_notes(
 
             notes.append({
                 'step': step,
-                'midi': max(48, min(84, chosen_pitch)),
+                'midi': max(60, min(90, chosen_pitch)),
                 'length': 2 if (step % 4 == 0) else 1,
-                'velocity': round(min(1.0, (0.85 if (step % 2 == 0) else 0.72) * (0.9 + random.random() * 0.2)), 2)
+                'velocity': round(min(1.0, (0.86 if (step % 2 == 0) else 0.72) * (0.9 + random.random() * 0.16)), 2)
             })
     return notes
 
@@ -1184,12 +1222,15 @@ def generate_beat_response(
             )
         # ─────────────────────────────────────────────────────────────────────
 
+        inst_map = GENRE_INSTRUMENTS.get(genre, {'Bass': '808', 'Keys': 'rhodes', 'Lead': 'supersaw'})
+        keys_steps = [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0] if genre in ('lo-fi', 'r&b', 'house', 'afrobeats') else [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0]
+
         channels = []
         for ch_name in CHANNELS:
             base_steps = list(base_pattern.get(ch_name, [0] * 16))
 
             # Apply subtle variation for uniqueness
-            intensity = 0.05 if ch_name in ('Kick', 'Snare', 'Clap') else 0.12
+            intensity = 0.04 if ch_name in ('Kick', 'Snare', 'Clap') else 0.10
             steps = apply_variation(base_steps, intensity=intensity)
 
             velocities = humanize_velocities(steps, genre, ch_name, mood_mod, swing)
@@ -1198,16 +1239,31 @@ def generate_beat_response(
                 temperature=temperature, top_p=top_p, repetition_penalty=repetition_penalty
             )
 
-            channels.append({
+            ch_payload = {
                 'name': ch_name,
                 'steps': steps,
                 'velocity': velocities,
                 'notes': ch_notes,
-            })
+            }
+            if ch_name in inst_map:
+                ch_payload['instrument'] = inst_map[ch_name]
+            channels.append(ch_payload)
+
+        # Add theory-synced Keys / Chords layer
+        keys_vel = humanize_velocities(keys_steps, genre, 'Keys', mood_mod, swing)
+        keys_notes = generate_melodic_notes('Keys', keys_steps, genre, mood, temperature=temperature, top_p=top_p, repetition_penalty=repetition_penalty)
+        channels.append({
+            'name': 'Keys',
+            'instrument': inst_map.get('Keys', 'rhodes'),
+            'steps': keys_steps,
+            'velocity': keys_vel,
+            'notes': keys_notes,
+        })
 
         result['beat'] = {
             'bpm': bpm,
             'genre': genre,
+            'swing': swing,
             'rhythmic_density': rhythmic_density,
             'generational_settings': {
                 'temperature': temperature,
@@ -1221,29 +1277,34 @@ def generate_beat_response(
     if action in ('full', 'mix'):
         mix_vols = dict(genre_data['mix'])
         mix_pans = dict(genre_data['pan'])
+        mix_vols['Keys'] = 0.74
+        mix_pans['Keys'] = -0.14
 
         # Apply mood-based mix adjustments
         if mood_mod:
             bass_boost = mood_mod.get('bass_boost', 1.0)
             mix_vols['Bass'] = round(min(1.0, mix_vols['Bass'] * bass_boost), 2)
-            # Dark moods: emphasize kick/bass, de-emphasize lead
             if mood in ('dark', 'aggressive', 'powerful'):
                 mix_vols['Kick'] = round(min(1.0, mix_vols['Kick'] * 1.05), 2)
                 mix_vols['Lead'] = round(max(0.4, mix_vols['Lead'] * 0.90), 2)
-            # Dreamy/atmospheric: soften drums
             if mood in ('dreamy', 'atmospheric', 'ambient'):
                 for ch in ('Kick', 'Snare', 'Clap', 'Tom'):
                     mix_vols[ch] = round(max(0.3, mix_vols[ch] * 0.85), 2)
 
         mix_channels = []
-        for ch_name in CHANNELS:
-            # Add slight random variation to volumes for natural sound
-            vol = mix_vols.get(ch_name, 0.70)
+        for ch_name in list(CHANNELS) + ['Keys']:
+            vol = mix_vols.get(ch_name, 0.72)
             vol_jitter = random.uniform(-0.02, 0.02)
+            rev_amt = 0.28 if ch_name in ('Keys', 'Lead') else (0.14 if ch_name in ('Clap', 'Snare') else 0.0)
+            dly_amt = 0.18 if ch_name == 'Lead' else (0.08 if ch_name == 'Keys' else 0.0)
+            if mood in ('dreamy', 'atmospheric', 'ambient', 'chill'):
+                rev_amt = min(0.65, rev_amt + 0.14)
             mix_channels.append({
                 'name': ch_name,
                 'volume': round(max(0.1, min(1.0, vol + vol_jitter)), 2),
                 'pan': round(mix_pans.get(ch_name, 0.0), 2),
+                'reverbSend': round(rev_amt, 2),
+                'delaySend': round(dly_amt, 2),
                 'muted': False,
             })
 
@@ -1298,11 +1359,11 @@ def generate_beat_response(
         'aggressive':  ["Hit hard with this one ", "Turned up the aggression", "Maximum energy activated"],
         'energetic':   ["Full energy! Let's go ", "High-octane vibes loaded", "This one's got serious drive"],
         'chill':       ["Kept it smooth and easy ", "Laid-back vibes, exactly how you wanted", "Nice and chill"],
-        'dreamy':      ["Floaty and ethereal ✨", "Dreamy atmosphere locked in", "Soft and hazy, just right"],
+        'dreamy':      ["Floaty and atmospheric", "Dreamy atmosphere locked in", "Soft and hazy, just right"],
         'groovy':      ["Got the groove locked in ", "Funky and bouncy — this slaps", "That groove is infectious"],
         'melancholic': ["Emotional and introspective ", "Something about this feels real", "Melancholic but beautiful"],
         'uplifting':   ["Uplifting and positive ", "This one's going to make people smile", "Pure positive energy"],
-        'minimal':     ["Less is more — kept it stripped back", "Minimal but effective ✦", "Space is the groove here"],
+        'minimal':     ["Less is more — kept it stripped back", "Minimal yet cohesive", "Space is the groove here"],
         'epic':        ["EPIC. Full cinematic energy ", "This hits different — massive", "Went full cinematic on this"],
         'funky':       ["Oh this is FUNKY ", "Funky groove secured", "That bass line is everything"],
         'atmospheric': ["Wide and atmospheric ", "Beautiful atmosphere created", "Feels like a whole world"],

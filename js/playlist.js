@@ -145,11 +145,16 @@ class Playlist {
         // Pattern mini waveform visualization
         this._drawMiniWave(ctx, track, x, by, bw, bh);
 
-        // Block label
-        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        // Block label (show track + Pattern tag when assigned)
+        const labelText = block.patternName ? `${track.name} [${block.patternName.replace('Pattern ', '')}]` : track.name;
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
         ctx.font = 'bold 9px Inter, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(track.name, x + 4, by + 12);
+        ctx.fillText(labelText, x + 4, by + 12);
+
+        // Resize grip handle on right edge of block
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(x + bw - 3, by + 3, 2, bh - 6);
 
         // Block border
         ctx.strokeStyle = 'rgba(255,255,255,0.15)';
@@ -257,38 +262,122 @@ class Playlist {
 
   // ── Events ────────────────────────────────────────────────────
   _attachEvents() {
-    const handleDown = (clientX, clientY, isAlt) => {
+    let dragState = null; // { mode: 'move' | 'resize' | 'draw', trackIdx, block, offsetBars }
+
+    const findBlockHit = (clientX, clientY) => {
+      const rect = this.canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const track = Math.floor(y / this.trackH);
+      const exactBar = x / this.cellW;
+      const bar = Math.floor(exactBar);
+      if (track < 0 || track >= this.tracks.length) return { track, bar, exactBar, block: null, isResizeEdge: false };
+      const t = this.tracks[track];
+      const block = (t.blocks || []).find(b => exactBar >= b.bar && exactBar < b.bar + (b.length || 1)) || null;
+      const isResizeEdge = block ? ((block.bar + (block.length || 1)) * this.cellW - x <= 10) : false;
+      return { track, bar, exactBar, block, isResizeEdge };
+    };
+
+    const handleDown = (clientX, clientY, isAlt, isShift) => {
       const rect = this.canvas.getBoundingClientRect();
       const y = clientY - rect.top;
-      // Clicking on top 14px ruler or with Alt key seeks playhead directly
       if (y <= 14 || isAlt) {
         const x = Math.max(0, clientX - rect.left);
         const bar = Math.min(this.bars, x / this.cellW);
         this.seek(bar);
         return;
       }
+
+      const hit = findBlockHit(clientX, clientY);
+      if (hit.track < 0 || hit.track >= this.tracks.length || hit.bar < 0 || hit.bar >= this.bars) return;
+
+      if (this.tool === 'erase') {
+        this.sequencer?.pushUndo?.('Remove Playlist Block');
+        this._removeBlockAt({ clientX, clientY });
+        this.isDragging = true;
+        dragState = { mode: 'erase' };
+        return;
+      }
+
+      if (hit.block) {
+        this.sequencer?.pushUndo?.('Edit Playlist Block');
+        if (isShift) {
+          // Shift-click cycles Pattern A -> B -> C -> D on an existing block
+          const pats = ['Pattern A', 'Pattern B', 'Pattern C', 'Pattern D'];
+          const curIdx = pats.indexOf(hit.block.patternName || 'Pattern A');
+          hit.block.patternName = pats[(curIdx + 1) % pats.length];
+          this.render();
+          return;
+        }
+        this.isDragging = true;
+        if (hit.isResizeEdge) {
+          dragState = { mode: 'resize', block: hit.block };
+        } else {
+          dragState = { mode: 'move', block: hit.block, offsetBars: hit.bar - hit.block.bar, origBar: hit.block.bar };
+        }
+        return;
+      }
+
+      // Draw new block carrying currently selected sequencer patternName
+      this.sequencer?.pushUndo?.('Place Playlist Block');
       this.isDragging = true;
-      this._handleCanvasClick({ clientX, clientY });
+      const patName = this.sequencer?.patternName || 'Pattern A';
+      this.tracks[hit.track].blocks.push({ bar: hit.bar, length: 2, patternName: patName });
+      dragState = { mode: 'draw', patName };
+      this.render();
     };
 
     const handleMove = (clientX, clientY) => {
-      if (!this.isDragging) return;
-      this._handleCanvasClick({ clientX, clientY });
+      if (!this.isDragging || !dragState) {
+        const hit = findBlockHit(clientX, clientY);
+        this.canvas.style.cursor = hit.isResizeEdge ? 'ew-resize' : (hit.block ? 'grab' : 'crosshair');
+        return;
+      }
+      const { bar, track } = this._getGridPos({ clientX, clientY });
+      const clampedBar = Math.max(0, Math.min(this.bars - 1, bar));
+      if (dragState.mode === 'erase') {
+        this._removeBlockAt({ clientX, clientY });
+      } else if (dragState.mode === 'resize' && dragState.block) {
+        const nextLen = Math.max(1, Math.min(this.bars - dragState.block.bar, clampedBar - dragState.block.bar + 1));
+        if (nextLen !== dragState.block.length) {
+          dragState.block.length = nextLen;
+          this.render();
+        }
+      } else if (dragState.mode === 'move' && dragState.block) {
+        const nextBar = Math.max(0, Math.min(this.bars - dragState.block.length, clampedBar - (dragState.offsetBars || 0)));
+        if (nextBar !== dragState.block.bar) {
+          dragState.block.bar = nextBar;
+          this.render();
+        }
+      } else if (dragState.mode === 'draw') {
+        if (track >= 0 && track < this.tracks.length && clampedBar >= 0) {
+          const t = this.tracks[track];
+          const existing = t.blocks.find(b => clampedBar >= b.bar && clampedBar < b.bar + b.length);
+          if (!existing) {
+            t.blocks.push({ bar: clampedBar, length: 2, patternName: dragState.patName || 'Pattern A' });
+            this.render();
+          }
+        }
+      }
     };
 
     this.canvas.addEventListener('mousedown', e => {
       e.preventDefault();
-      handleDown(e.clientX, e.clientY, e.altKey);
+      if (e.button === 2) return;
+      handleDown(e.clientX, e.clientY, e.altKey, e.shiftKey);
     });
     this.canvas.addEventListener('mousemove', e => {
       handleMove(e.clientX, e.clientY);
     });
-    window.addEventListener('mouseup', () => { this.isDragging = false; });
+    window.addEventListener('mouseup', () => {
+      this.isDragging = false;
+      dragState = null;
+    });
 
     // Touch events for tablet/mobile
     this.canvas.addEventListener('touchstart', e => {
       if (e.touches.length > 0) {
-        handleDown(e.touches[0].clientX, e.touches[0].clientY, false);
+        handleDown(e.touches[0].clientX, e.touches[0].clientY, false, false);
       }
     }, { passive: true });
     this.canvas.addEventListener('touchmove', e => {
@@ -296,10 +385,14 @@ class Playlist {
         handleMove(e.touches[0].clientX, e.touches[0].clientY);
       }
     }, { passive: true });
-    window.addEventListener('touchend', () => { this.isDragging = false; });
+    window.addEventListener('touchend', () => {
+      this.isDragging = false;
+      dragState = null;
+    });
 
     this.canvas.addEventListener('contextmenu', e => {
       e.preventDefault();
+      this.sequencer?.pushUndo?.('Remove Playlist Block');
       this._removeBlockAt(e);
     });
   }
@@ -322,7 +415,7 @@ class Playlist {
       const t = this.tracks[track];
       const existing = t.blocks.find(b => bar >= b.bar && bar < b.bar + b.length);
       if (!existing) {
-        t.blocks.push({ bar, length: 2 });
+        t.blocks.push({ bar, length: 2, patternName: this.sequencer?.patternName || 'Pattern A' });
         this.render();
       }
     } else if (this.tool === 'erase') {

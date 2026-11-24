@@ -8,7 +8,7 @@
  <link rel="preconnect" href="https://fonts.googleapis.com">
  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
- <link rel="stylesheet" href="css/main.css?v=20261113">
+ <link rel="stylesheet" href="css/main.css?v=20261125">
  <link rel="manifest" href="manifest.json">
  <meta name="apple-mobile-web-app-capable" content="yes">
  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -414,9 +414,12 @@
  <button class="right-tab" data-tab="audio-editor" title="Audio Sample Editor">
  Audio Editor
  </button>
- <!-- Hidden legacy compatibility buttons -->
- <button class="right-tab ai-music-tab" data-tab="ai-music" style="display:none;"></button>
- <button class="right-tab ai-producer-tab" data-tab="ai-producer" style="display:none;"></button>
+ <button class="right-tab ai-producer-tab" data-tab="ai-producer" id="tab-btn-ai-studio" title="AI Studio — Beat, Chords, Mix &amp; LLM Producer">
+  <span>AI Studio</span>
+ </button>
+ <button class="right-tab ai-music-tab" data-tab="ai-music" id="tab-btn-ai-audio" title="AI Audio — Generate Full Audio Stems &amp; Loops">
+  <span>AI Audio</span>
+ </button>
  </div>
 
  <!-- Piano Roll tab -->
@@ -1706,35 +1709,35 @@
 
 <!-- ── Scripts ──────────────────────────────────────────── -->
 <script src="js/mpg123-decoder.min.js"></script>
-<script src="js/audio-engine.js?v=20261113"></script>
-<script src="js/sequencer.js?v=20261113"></script>
-<script src="js/piano-roll.js?v=20261113"></script>
-<script src="js/mixer.js?v=20261113"></script>
-<script src="js/playlist.js?v=20261113"></script>
-<script src="js/ui.js?v=20261113"></script>
-<script src="js/auto-tune.js?v=20261113"></script>
-<script src="js/recorder.js?v=20261113"></script>
-<script src="js/ai-suggester.js?v=20261113"></script>
-<script src="js/music-tag-engine.js?v=20261113"></script>
-<script src="js/music-ai.js?v=20261113"></script>
-<script src="js/ai-producer.js?v=20261113"></script>
-<script src="js/backend-api.js?v=20261113"></script>
-<script src="js/sound-importer.js?v=20261113"></script>
-<script src="js/preset-samples.js?v=20261113"></script>
-<script src="js/song-trainer.js?v=20261113"></script>
-<script src="js/platform.js?v=20261113"></script>
-<script src="js/fl-features.js?v=20261113"></script>
-<script src="js/fl-graph-editor.js?v=20261113"></script>
-<script src="js/fl-piano-extras.js?v=20261113"></script>
-<script src="js/fl-parametric-eq.js?v=20261113"></script>
-<script src="js/fl-soundgoodizer.js?v=20261113"></script>
-<script src="js/fl-pattern-picker.js?v=20261113"></script>
-<script src="js/max-3d-avatar.js?v=20261113"></script>
-<script src="js/max-knowledge-engine.js?v=20261113"></script>
-<script src="js/max-ai-copilot.js?v=20261113"></script>
-<script src="js/drum-machine.js?v=20261113"></script>
-<script src="js/audio-editor.js?v=20261113"></script>
-<script src="js/app.js?v=20261113"></script>
+<script src="js/audio-engine.js?v=20261125"></script>
+<script src="js/sequencer.js?v=20261125"></script>
+<script src="js/piano-roll.js?v=20261125"></script>
+<script src="js/mixer.js?v=20261125"></script>
+<script src="js/playlist.js?v=20261125"></script>
+<script src="js/ui.js?v=20261125"></script>
+<script src="js/auto-tune.js?v=20261125"></script>
+<script src="js/recorder.js?v=20261125"></script>
+<script src="js/ai-suggester.js?v=20261125"></script>
+<script src="js/music-tag-engine.js?v=20261125"></script>
+<script src="js/music-ai.js?v=20261125"></script>
+<script src="js/ai-producer.js?v=20261125"></script>
+<script src="js/backend-api.js?v=20261125"></script>
+<script src="js/sound-importer.js?v=20261125"></script>
+<script src="js/preset-samples.js?v=20261125"></script>
+<script src="js/song-trainer.js?v=20261125"></script>
+<script src="js/platform.js?v=20261125"></script>
+<script src="js/fl-features.js?v=20261125"></script>
+<script src="js/fl-graph-editor.js?v=20261125"></script>
+<script src="js/fl-piano-extras.js?v=20261125"></script>
+<script src="js/fl-parametric-eq.js?v=20261125"></script>
+<script src="js/fl-soundgoodizer.js?v=20261125"></script>
+<script src="js/fl-pattern-picker.js?v=20261125"></script>
+<script src="js/max-3d-avatar.js?v=20261125"></script>
+<script src="js/max-knowledge-engine.js?v=20261125"></script>
+<script src="js/max-ai-copilot.js?v=20261125"></script>
+<script src="js/drum-machine.js?v=20261125"></script>
+<script src="js/audio-editor.js?v=20261125"></script>
+<script src="js/app.js?v=20261125"></script>
 
 <!-- Global utility functions (called from inline HTML) -->
 <script>

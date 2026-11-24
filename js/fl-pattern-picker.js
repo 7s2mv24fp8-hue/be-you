@@ -9,11 +9,10 @@
 class FLPatternPicker {
   constructor() {
     this.patterns = [
-      { id: 1, name: 'Pattern 1' },
-      { id: 2, name: 'Pattern 2' },
-      { id: 3, name: 'Pattern 3' },
-      { id: 4, name: 'Pattern 4' },
-      { id: 5, name: 'Pattern 5' },
+      { id: 1, name: 'Pattern A' },
+      { id: 2, name: 'Pattern B' },
+      { id: 3, name: 'Pattern C' },
+      { id: 4, name: 'Pattern D' },
     ];
     this.activePatternId = 1;
 
@@ -42,15 +41,42 @@ class FLPatternPicker {
     this._attachEvents();
   }
 
+  _nextLetterName() {
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    for (const l of letters) {
+      const candidate = `Pattern ${l}`;
+      if (!this.patterns.some(p => p.name === candidate)) return candidate;
+    }
+    return `Pattern X`;
+  }
+
+  _selectPattern(p) {
+    this.activePatternId = p.id;
+    const seq = window.app?.sequencer;
+    if (seq) {
+      if (typeof seq.switchPattern === 'function') {
+        seq.switchPattern(p.name);
+      } else {
+        seq.patternName = p.name;
+      }
+    }
+    window.app?._refreshChannelRack?.();
+    window.app?.pianoRoll?.render?.();
+    const rackSelect = document.getElementById('rack-pattern-select');
+    if (rackSelect) rackSelect.value = p.name;
+    this._renderList();
+  }
+
   _attachEvents() {
     const addBtn = document.getElementById('fl-btn-add-pattern');
     if (addBtn) {
       addBtn.addEventListener('click', () => {
         const nextId = this.patterns.length + 1;
-        this.patterns.push({ id: nextId, name: `Pattern ${nextId}` });
-        this.activePatternId = nextId;
-        this._renderList();
-        if (window.showToast) showToast(`Pattern ${nextId} created!`);
+        const name = this._nextLetterName();
+        const item = { id: nextId, name };
+        this.patterns.push(item);
+        this._selectPattern(item);
+        if (window.showToast) showToast(`${name} created`);
       });
     }
   }
@@ -58,6 +84,12 @@ class FLPatternPicker {
   _renderList() {
     const listEl = document.getElementById('fl-picker-list');
     if (!listEl) return;
+
+    const activeSeqPat = window.app?.sequencer?.patternName;
+    if (activeSeqPat) {
+      const match = this.patterns.find(p => p.name === activeSeqPat);
+      if (match) this.activePatternId = match.id;
+    }
 
     listEl.innerHTML = '';
 
@@ -76,28 +108,32 @@ class FLPatternPicker {
       if (extendBtn) {
         extendBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          this.activePatternId = p.id;
-          if (window.app && window.app.sequencer) {
-            window.app.sequencer.patternName = p.name;
-          }
-          const rackSelect = document.getElementById('rack-pattern-select');
-          if (rackSelect) rackSelect.value = p.name;
-          this._renderList();
+          this._selectPattern(p);
           if (window.app && typeof window.app.openExtendPatternModal === 'function') {
             window.app.openExtendPatternModal();
           }
         });
       }
 
+      const cloneBtn = item.querySelector('.btn-clone');
+      if (cloneBtn) {
+        cloneBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const newName = this._nextLetterName();
+          const seq = window.app?.sequencer;
+          if (seq && typeof seq.clonePattern === 'function') {
+            seq.clonePattern(p.name, newName);
+          }
+          const nextId = this.patterns.length + 1;
+          const cloned = { id: nextId, name: newName };
+          this.patterns.push(cloned);
+          this._selectPattern(cloned);
+          if (window.showToast) showToast(`Cloned ${p.name} into ${newName}`);
+        });
+      }
+
       item.addEventListener('click', () => {
-        this.activePatternId = p.id;
-        this._renderList();
-        if (window.app && window.app.sequencer) {
-          window.app.sequencer.patternName = p.name;
-        }
-        // Update Channel rack dropdown
-        const rackSelect = document.getElementById('rack-pattern-select');
-        if (rackSelect) rackSelect.value = p.name;
+        this._selectPattern(p);
       });
 
       // Double click to rename

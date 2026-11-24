@@ -254,7 +254,7 @@ class FLStudioApp {
     if (!modal) return;
     const curSteps = this.sequencer.steps || 16;
     const curBars = (curSteps / 16).toFixed(1).replace('.0', '');
-    const patName = this.sequencer.patternName || 'Pattern 1';
+    const patName = this.sequencer.patternName || 'Pattern A';
 
     const nameEl = document.getElementById('extend-modal-pattern-name');
     if (nameEl) nameEl.textContent = patName;
@@ -1189,13 +1189,19 @@ class FLStudioApp {
     // Pattern select dropdown
     document.getElementById('rack-pattern-select')?.addEventListener('change', e => {
       const patName = e.target.value;
-      this.sequencer.patternName = patName;
+      if (typeof this.sequencer.switchPattern === 'function') {
+        this.sequencer.switchPattern(patName);
+      } else {
+        this.sequencer.patternName = patName;
+      }
+      this._refreshChannelRack();
+      this.pianoRoll?.render?.();
       if (window.flPatternPicker) {
         const found = window.flPatternPicker.patterns.find(p => p.name === patName);
         if (found) {
           window.flPatternPicker.activePatternId = found.id;
-          window.flPatternPicker._renderList();
         }
+        window.flPatternPicker._renderList();
       }
       showToast(`Selected ${patName}`);
     });
@@ -1611,7 +1617,14 @@ class FLStudioApp {
           this._updateTransportUI('stopped');
           break;
         case 'KeyZ':
-          if (e.ctrlKey || e.metaKey) showToast('Undo (not implemented in demo)');
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            if (e.shiftKey) {
+              this.sequencer?.redo?.();
+            } else {
+              this.sequencer?.undo?.();
+            }
+          }
           break;
         case 'F5':
           e.preventDefault();
@@ -1647,9 +1660,81 @@ class FLStudioApp {
 
   // ── Channel right-click menu ──────────────────────────────────
   _bindChannelContextMenu() {
-    document.getElementById('add-channel-btn').addEventListener('click', () => {
-      showToast('Add channel: right-click a step for options, or use Ctrl+click');
+    const addBtn = document.getElementById('add-channel-btn');
+    if (!addBtn) return;
+    addBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this._openAddInstrumentMenu(addBtn);
     });
+  }
+
+  _openAddInstrumentMenu(anchorEl) {
+    document.getElementById('beyou-add-channel-popover')?.remove();
+    const presets = [
+      { name: '808 Sub',    type: 'synth', instrument: '808',      color: '#ff4757', steps: [0, 3, 8, 10] },
+      { name: 'Rhodes Keys',type: 'synth', instrument: 'rhodes',   color: '#a29bfe', steps: [0, 8] },
+      { name: 'Felt Piano', type: 'synth', instrument: 'piano',    color: '#70a1ff', steps: [0, 4, 8, 12] },
+      { name: 'Lush Pad',   type: 'synth', instrument: 'pad',      color: '#5352ed', steps: [0, 8] },
+      { name: 'Bell Pluck', type: 'synth', instrument: 'pluck',    color: '#2ed573', steps: [0, 3, 6, 10, 12] },
+      { name: 'SuperSaw',   type: 'synth', instrument: 'supersaw', color: '#ffa502', steps: [0, 4, 8, 12] },
+      { name: 'Percussion', type: 'drum',  instrument: 'tom',      color: '#eccc68', steps: [2, 6, 10, 14] },
+      { name: 'Import Audio Sample...', action: 'import', color: '#1e90ff' },
+    ];
+
+    const pop = document.createElement('div');
+    pop.id = 'beyou-add-channel-popover';
+    pop.style.cssText = 'position:fixed;z-index:9999;min-width:210px;background:#1a1c23;border:1px solid #353946;border-radius:8px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,0.55);font-family:var(--font-sans,sans-serif);';
+    const rect = anchorEl.getBoundingClientRect();
+    pop.style.left = `${Math.min(window.innerWidth - 225, Math.max(8, rect.left))}px`;
+    pop.style.top = `${Math.min(window.innerHeight - 280, rect.bottom + 6)}px`;
+
+    presets.forEach(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.style.cssText = 'display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;background:transparent;border:none;color:#eef1f6;font-size:12px;text-align:left;border-radius:5px;cursor:pointer;';
+      const dot = document.createElement('span');
+      dot.style.cssText = `width:8px;height:8px;border-radius:50%;background:${p.color};flex-shrink:0;`;
+      const lbl = document.createElement('span');
+      lbl.textContent = p.name;
+      btn.appendChild(dot);
+      btn.appendChild(lbl);
+      btn.addEventListener('mouseenter', () => { btn.style.background = '#2a2e39'; });
+      btn.addEventListener('mouseleave', () => { btn.style.background = 'transparent'; });
+      btn.addEventListener('click', () => {
+        pop.remove();
+        if (p.action === 'import') {
+          document.getElementById('sound-lib-import-btn')?.click() || document.getElementById('audio-import-input')?.click();
+          return;
+        }
+        this.sequencer?.pushUndo?.(`Add ${p.name}`);
+        const newCh = this.sequencer.addChannel({
+          name: p.name,
+          type: p.type,
+          instrument: p.instrument,
+          color: p.color,
+          defaults: p.steps,
+        });
+        if (newCh && p.type === 'synth') {
+          const baseMidi = p.instrument === '808' ? 36 : (p.instrument === 'pad' || p.instrument === 'rhodes' ? 60 : 64);
+          newCh.notes = p.steps.map(st => ({ step: st, midi: baseMidi, length: p.instrument === 'pad' ? 4 : 2, velocity: 0.82 }));
+          this.sequencer.syncChannelStepsFromNotes(this.sequencer.channels.length - 1);
+        }
+        this._refreshChannelRack();
+        this.mixer?.syncChannels?.();
+        this.playlist?.syncWithChannels?.();
+        if (window.showToast) window.showToast(`Added instrument: ${p.name}`);
+      });
+      pop.appendChild(btn);
+    });
+
+    document.body.appendChild(pop);
+    const closeHandler = (ev) => {
+      if (!pop.contains(ev.target) && ev.target !== anchorEl) {
+        pop.remove();
+        document.removeEventListener('mousedown', closeHandler);
+      }
+    };
+    setTimeout(() => document.addEventListener('mousedown', closeHandler), 10);
   }
 
   // ── Resize bottom panel ───────────────────────────────────────
@@ -2917,7 +3002,8 @@ class FLStudioApp {
           case 'full':      result = await this.aiProducer.fullProduction(this.sequencer, this.audioEngine, { onStatus: () => {} }); break;
           case 'beat':      result = await this.aiProducer.generateBeat(this.sequencer, this.audioEngine, { onStatus: () => {} }); break;
           case 'mix':       result = await this.aiProducer.mixAndMaster(this.sequencer, this.audioEngine, { onStatus: () => {} }); break;
-          case 'variation':  result = await this.aiProducer.addVariation(this.sequencer, this.audioEngine, { onStatus: () => {} }); break;
+          case 'variation': result = await this.aiProducer.addVariation(this.sequencer, this.audioEngine, { onStatus: () => {} }); break;
+          case 'analyze':   result = this.aiProducer.analyzeSession(this.sequencer); break;
           case 'random':    result = await this.aiProducer.surpriseMe(this.sequencer, this.audioEngine, { onStatus: () => {} }); break;
           default:          result = await this.aiProducer.produce(actionId, this.sequencer, this.audioEngine, { onStatus: () => {} });
         }
@@ -2927,9 +3013,11 @@ class FLStudioApp {
 
         if (result.hasBeat) {
           this._refreshChannelRack();
+          this.pianoRoll?.render?.();
           document.getElementById('bpm-display').value = this.sequencer.bpm;
         }
         if (result.hasMix && this.mixer) {
+          this.mixer.syncChannels?.();
           this.mixer.render();
         }
         updateUndoBtn();
@@ -3119,19 +3207,27 @@ class FLStudioApp {
 
   // ── Project State Serialization ──────────────────────────────────
   serializeState() {
+    if (this.sequencer && !this.sequencer.patterns) this.sequencer.patterns = {};
+    if (this.sequencer && typeof this.sequencer._snapshotActivePattern === 'function') {
+      this.sequencer.patterns[this.sequencer.patternName] = this.sequencer._snapshotActivePattern();
+    }
     return {
       title: this.currentProjectTitle || 'Untitled Project',
       bpm: this.sequencer.bpm,
       patternName: this.sequencer.patternName,
+      patterns: this.sequencer.patterns ? JSON.parse(JSON.stringify(this.sequencer.patterns)) : {},
       steps: this.sequencer.steps,
       channels: this.sequencer.channels.map(ch => ({
         name: ch.name,
         color: ch.color,
         type: ch.type,
+        instrument: ch.instrument || ch.type,
         steps: [...ch.steps],
         velocity: [...ch.velocity],
         volume: ch.volume,
         pan: ch.pan,
+        reverbSend: ch.reverbSend || 0,
+        delaySend: ch.delaySend || 0,
         muted: !!ch.muted,
         solo: !!ch.solo,
         isPaused: !!ch.isPaused,
@@ -3183,15 +3279,27 @@ class FLStudioApp {
       this.setPatternLength(state.steps, { repeat: false });
     }
 
+    if (state.patternName) {
+      this.sequencer.patternName = state.patternName;
+      const sel = document.getElementById('rack-pattern-select');
+      if (sel) sel.value = state.patternName;
+    }
+    if (state.patterns && typeof state.patterns === 'object') {
+      this.sequencer.patterns = JSON.parse(JSON.stringify(state.patterns));
+    }
+
     if (state.channels && Array.isArray(state.channels)) {
       this.sequencer.channels = state.channels.map(ch => ({
         name: ch.name,
         color: ch.color,
         type: ch.type || 'drum',
+        instrument: ch.instrument || ch.type || 'drum',
         steps: ch.steps || Array(16).fill(false),
         velocity: ch.velocity || Array(16).fill(0.8),
         volume: ch.volume !== undefined ? ch.volume : 1,
         pan: ch.pan !== undefined ? ch.pan : 0,
+        reverbSend: ch.reverbSend || 0,
+        delaySend: ch.delaySend || 0,
         muted: !!ch.muted,
         solo: !!ch.solo,
         isPaused: !!ch.isPaused,
@@ -4587,10 +4695,7 @@ FLStudioApp.prototype._bindAICopilotDrawer = function() {
 
   const openDrawer = (tabView) => {
     drawer.classList.remove('hidden');
-    // small rAF so removing display:none takes effect before transform starts
-    requestAnimationFrame(() => {
-      drawer.classList.add('open');
-    });
+    drawer.classList.add('open');
     toggleBtn?.classList.add('active');
     if (tabView) {
       document.querySelectorAll('.ai-drawer-tab').forEach(b => {
@@ -4604,11 +4709,8 @@ FLStudioApp.prototype._bindAICopilotDrawer = function() {
 
   const closeDrawer = () => {
     drawer.classList.remove('open');
+    drawer.classList.add('hidden');
     toggleBtn?.classList.remove('active');
-    // Add hidden after transition ends (250ms) so element doesn't stay in flow
-    setTimeout(() => {
-      if (!drawer.classList.contains('open')) drawer.classList.add('hidden');
-    }, 260);
   };
 
   const toggleDrawer = () => {
@@ -4974,9 +5076,50 @@ FLStudioApp.prototype.autoArrangeSong = function() {
 
   const assignBlocks = (chIdx, blocks) => {
     if (chIdx >= 0 && this.playlist.tracks[chIdx]) {
-      this.playlist.tracks[chIdx].blocks = JSON.parse(JSON.stringify(blocks));
+      this.playlist.tracks[chIdx].blocks = blocks.map(b => ({
+        ...b,
+        patternName: b.patternName || (
+          b.bar < 8 ? 'Pattern A' : (b.bar < 16 ? 'Pattern B' : (b.bar < 32 ? 'Pattern C' : (b.bar < 40 ? 'Pattern D' : 'Pattern B')))
+        )
+      }));
     }
   };
+
+  // Populate distinct musical pattern variations A-D before arranging Song Mode blocks
+  const seq = this.sequencer;
+  if (seq && typeof seq._snapshotActivePattern === 'function' && typeof seq.switchPattern === 'function') {
+    const origPat = seq.patternName || 'Pattern A';
+    seq.patterns = seq.patterns || {};
+    seq.patterns['Pattern B'] = seq._snapshotActivePattern();
+    seq.patterns['Pattern B'].patternName = 'Pattern B';
+
+    // Pattern A: Intro (keys + hats only)
+    const patA = JSON.parse(JSON.stringify(seq.patterns['Pattern B']));
+    patA.patternName = 'Pattern A';
+    patA.channels.forEach(c => {
+      if (/kick|snare|clap|bass|tom|lead/i.test(c.name)) { c.steps.fill(false); c.notes = []; }
+    });
+    seq.patterns['Pattern A'] = patA;
+
+    // Pattern C: Verse (groove + bass + keys, spare lead)
+    const patC = JSON.parse(JSON.stringify(seq.patterns['Pattern B']));
+    patC.patternName = 'Pattern C';
+    patC.channels.forEach(c => {
+      if (/lead/i.test(c.name)) { c.steps.fill(false); c.notes = []; }
+      if (/hi-hat o/i.test(c.name)) c.steps.fill(false);
+    });
+    seq.patterns['Pattern C'] = patC;
+
+    // Pattern D: Breakdown/Bridge (keys + perc + halftime snare)
+    const patD = JSON.parse(JSON.stringify(seq.patterns['Pattern B']));
+    patD.patternName = 'Pattern D';
+    patD.channels.forEach(c => {
+      if (/kick|hi-hat/i.test(c.name)) c.steps.fill(false);
+      if (/snare|clap/i.test(c.name)) { c.steps.fill(false); c.steps[8] = true; }
+    });
+    seq.patterns['Pattern D'] = patD;
+    seq.patternName = origPat;
+  }
 
   assignBlocks(hatIdx >= 0 ? hatIdx : 2, blocksByRole.hat);
   assignBlocks(chordsIdx >= 0 ? chordsIdx : 4, blocksByRole.chords);
