@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-FL Studio Web DAW — Hardened Production Server
+BeYou Studio Web DAW — Hardened Production Server
 Implements 20-point enterprise security controls:
   1. Hidden API keys via server-side .env
   2. Git secrets purged (.gitignore + cache cleanup)
@@ -35,6 +35,7 @@ import wave
 import uuid
 import urllib.request
 import urllib.error
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, List
@@ -156,10 +157,19 @@ class GenerateMusicRequest(BaseModel):
 
 # ── App Initialization ────────────────────────────────────────────────────────
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    print("[✓] Database initialized with RLS & Parameterized Schema.")
+    print("[✓] Super Admin (Rahul Sharma) active.")
+    yield
+
+
 app = FastAPI(
     title="BeYou Studio Web DAW Production API",
     description="Enterprise-grade hardened Web DAW API with authentication, Row-Level Security, and AI synthesis",
-    version="2.1.0"
+    version="3.0.0",
+    lifespan=lifespan,
 )
 
 # ── Security Middleware: Security Headers & HTTPS Enforcement ────────────────
@@ -181,10 +191,10 @@ async def security_middleware(request: Request, call_next):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
     
-    # Content Security Policy (allows self, data URIs for audio blobs, inline styles, Google Fonts)
+    # Content Security Policy (strict module script-src without unsafe-eval / unsafe-inline)
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+        "script-src 'self'; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com data:; "
         "img-src 'self' data: blob: https:; "
@@ -201,7 +211,7 @@ async def security_middleware(request: Request, call_next):
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
-    elif request.url.path.startswith(("/js/", "/css/")):
+    elif request.url.path.startswith(("/css/", "/src/")):
         response.headers["Cache-Control"] = "no-cache, must-revalidate"
 
     return response
@@ -228,11 +238,7 @@ app.add_middleware(
 )
 
 
-@app.on_event("startup")
-def on_startup():
-    init_db()
-    print("[✓] Database initialized with RLS & Parameterized Schema.")
-    print("[✓] Super Admin (Rahul Sharma) active.")
+# Startup logic handled cleanly via lifespan context manager above.
 
 
 # ── AI Music Synthesis Logic ──────────────────────────────────────────────────
@@ -1367,8 +1373,10 @@ def serve_sw():
 def serve_manifest():
     return FileResponse(BASE_DIR / "manifest.json", media_type="application/manifest+json")
 
-app.mount("/css", StaticFiles(directory=str(BASE_DIR / "css")), name="css")
-app.mount("/js", StaticFiles(directory=str(BASE_DIR / "js")), name="js")
+if (BASE_DIR / "css").exists():
+    app.mount("/css", StaticFiles(directory=str(BASE_DIR / "css")), name="css")
+(BASE_DIR / "src").mkdir(exist_ok=True)
+app.mount("/src", StaticFiles(directory=str(BASE_DIR / "src")), name="src")
 if (BASE_DIR / "assets").exists():
     app.mount("/assets", StaticFiles(directory=str(BASE_DIR / "assets")), name="assets")
 if (BASE_DIR / "data").exists():

@@ -1,2351 +1,398 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
- <meta charset="UTF-8">
- <meta name="viewport" content="width=device-width, initial-scale=1.0">
- <title>BeYou Studio — Web DAW</title>
- <meta name="description" content="BeYou Studio — A browser-based Web DAW with step sequencer, piano roll, mixer, audio recorder, and AI beat copilot. Powered by Web Audio API.">
- <link rel="preconnect" href="https://fonts.googleapis.com">
- <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
- <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
- <link rel="stylesheet" href="css/main.css?v=20261125">
- <link rel="manifest" href="manifest.json">
- <meta name="apple-mobile-web-app-capable" content="yes">
- <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
- <meta name="theme-color" content="#121214">
- <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23ff7700'><rect x='1' y='6' width='2' height='5'/><rect x='4' y='3' width='2' height='10'/><rect x='7' y='1' width='2' height='14'/><rect x='10' y='4' width='2' height='9'/><rect x='13' y='7' width='2' height='4'/></svg>">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#13161a">
+  <title>BeYou Studio</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/studio.css?v=20261204">
 </head>
 <body>
-<!-- iOS / Safari: AudioContext requires user gesture — shown on touch devices -->
-<div id="ios-audio-banner" role="button" tabindex="0" aria-label="Tap to activate audio">
-  Tap anywhere to activate audio engine
-</div>
-<!-- Mobile sidebar dim overlay -->
-<div id="sidebar-overlay" aria-hidden="true"></div>
-<div id="app">
-
- <!-- ── Title Bar ─────────────────────────────────────── -->
- <div id="titlebar">
- <div class="win-controls">
- <div class="win-btn close" title="Close"></div>
- <div class="win-btn min" title="Minimize"></div>
- <div class="win-btn max" title="Maximize"></div>
- </div>
- <div class="app-title">
- <span style="color:#ffffff;font-weight:900;letter-spacing:1px;">BeYou</span>&nbsp;Studio &nbsp;|&nbsp;
- <input id="project-title-input" class="proj-title-inline-input" value="Untitled Project" title="Click to rename project" spellcheck="false" />
- </div>
- <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
- <div style="font-size:10px;color:var(--text-muted);">Space=Play &nbsp; F6=Stop &nbsp; Ctrl+M=Mixer</div>
- </div>
- </div>
-
- <!-- ── Transport / Toolbar ───────────────────────────── -->
- <div id="toolbar">
-  <!-- Mobile sidebar toggle (hidden on desktop, shown via CSS on ≤1024px) -->
-  <button id="mobile-sidebar-toggle" style="display:none" aria-label="Toggle instrument rack" title="Instrument Rack"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect y="2" width="16" height="2" rx="1"/><rect y="7" width="16" height="2" rx="1"/><rect y="12" width="16" height="2" rx="1"/></svg></button>
-
-  <!-- Top-left File Menu -->
-  <div class="file-dropdown-wrap" style="position:relative;">
-    <button id="tb-btn-file" class="tb-file-btn" title="Project and File Menu">
-      <span>File</span>
-      <span class="file-btn-arrow">&#9662;</span>
-    </button>
-    <div id="tb-file-menu" class="tb-file-menu hidden">
-      <button type="button" id="menu-btn-new-project" class="tb-file-menu-item">
-        <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8"/></svg>
-        <span>New Project (Quick Start)</span>
-      </button>
-      <button type="button" id="menu-btn-save" class="tb-file-menu-item">
-        <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M3 2h8l3 3v9H3V2zm2 2v3h6V4H5zm1 6v3h4v-3H6z"/></svg>
-        <span>Save to Cloud (Ctrl+S)</span>
-      </button>
-      <button type="button" id="menu-btn-projects" class="tb-file-menu-item">
-        <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M2 3h4l2 2h6v8H2V3z"/></svg>
-        <span>Open Projects</span>
-      </button>
-      <button type="button" id="menu-btn-import" class="tb-file-menu-item">
-        <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M8 12V2M4 6l4-4 4 4M2 14h12" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
-        <span>Import Sound / Audio</span>
-      </button>
-      <button type="button" id="menu-btn-preset-library" class="tb-file-menu-item">
-        <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
-        <span>Sample Library / Presets</span>
-      </button>
-      <button type="button" id="menu-btn-export-stems" class="tb-file-menu-item">
-        <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M8 2v8m-4-4l4 4 4-4M2 14h12" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
-        <span>Export Track Stems (WAV)</span>
-      </button>
-      <div class="tb-file-menu-sep"></div>
-      <button type="button" id="menu-btn-explore" class="tb-file-menu-item">
-        <span>Explore Community Beats</span>
-      </button>
-      <button type="button" id="menu-btn-train" class="tb-file-menu-item">
-        <span>Train Max AI</span>
-      </button>
-      <button type="button" id="menu-btn-admin" class="tb-file-menu-item">
-        <span>Super Admin Dashboard</span>
-      </button>
-    </div>
-  </div>
-
-  <div class="toolbar-separator"></div>
-
-  <!-- Transport -->
-  <div class="transport-group">
-  <button id="btn-play" class="transport-btn play" title="Play (Space / F5)" data-tooltip="Play">
-  <svg viewBox="0 0 16 16" width="14" fill="currentColor"><polygon points="3,2 13,8 3,14"/></svg>
-  </button>
-  <button id="btn-pause" class="transport-btn pause" title="Pause (Shift+Space / P)" data-tooltip="Pause">
-  <svg viewBox="0 0 16 16" width="12" fill="currentColor">
-    <rect x="2.5" y="2" width="3.5" height="12" rx="1"/>
-    <rect x="10" y="2" width="3.5" height="12" rx="1"/>
-  </svg>
-  </button>
-  <button id="btn-stop" class="transport-btn stop" title="Stop (F6)" data-tooltip="Stop">
-  <svg viewBox="0 0 16 16" width="12" fill="currentColor"><rect x="2" y="2" width="12" height="12" rx="1"/></svg>
-  </button>
-  <button id="btn-record" class="transport-btn record" title="Record" data-tooltip="Record">
-  <svg viewBox="0 0 16 16" width="12" fill="currentColor"><circle cx="8" cy="8" r="5"/></svg>
-  </button>
-  <button id="btn-metronome" class="transport-btn metro" title="Metronome Click (Ctrl+T)" data-tooltip="Metronome">
-   <svg viewBox="0 0 16 16" width="13" fill="currentColor">
-     <path d="M7 1h2l3.5 13H3.5L7 1zm.5 2.5L5.2 13h5.6L8.5 3.5h-1z"/>
-     <line x1="8" y1="9" x2="13" y2="4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-   </svg>
-  </button>
-  </div>
-
-  <div class="toolbar-separator"></div>
-
-  <!-- Pattern / Song mode -->
-  <div class="mode-toggle">
-  <button class="mode-btn active" id="mode-pattern">PAT</button>
-  <button class="mode-btn" id="mode-song">SONG</button>
-  </div>
-
-  <div class="toolbar-separator"></div>
-
-  <!-- BPM -->
-  <div class="bpm-group">
-  <span class="bpm-label">BPM</span>
-  <input id="bpm-display" class="bpm-display" type="number" min="20" max="300" value="140" title="Drag to change BPM">
-  <button id="btn-tap-tempo" class="tb-tap-btn" title="Tap Tempo — Click rhythmically to set BPM">TAP</button>
-  <div class="bpm-arrows">
-  <button id="bpm-up" class="bpm-arrow" title="+1 BPM">▲</button>
-  <button id="bpm-down" class="bpm-arrow" title="−1 BPM">▼</button>
-  </div>
-  </div>
-
-  <!-- Time sig -->
-  <div class="timesig-group">
-  <span>4</span>
-  <span style="font-size:10px;color:var(--text-muted)">/</span>
-  <span>4</span>
-  </div>
-
-  <!-- Position -->
-  <div id="position-display" class="position-display">1:1:1</div>
-
-  <div class="toolbar-separator"></div>
-
-  <!-- Master knobs & Groove Swing -->
-  <div class="master-group">
-  <button id="tb-audio-status-btn" class="tb-audio-status-btn" title="Audio Engine Status — Click to Unmute or Test Sound">
-  <svg class="audio-status-icon" viewBox="0 0 16 16" width="13" fill="currentColor">
-  <path d="M11.536 14.01A8.473 8.473 0 0 0 14 8c0-2.298-.914-4.383-2.39-5.924l-.707.707A7.477 7.477 0 0 1 13 8a7.477 7.477 0 0 1-2.171 5.303l.707.707z"/>
-  <path d="M6.717 3.55A.5.5 0 0 1 7 4v8a.5.5 0 0 1-.812.39L3.825 10.5H1.5A1.5 1.5 0 0 1 0 9V7a1.5 1.5 0 0 1 1.5-1.5h2.325l2.363-1.89a.5.5 0 0 1 .529-.06z"/>
-  </svg>
-  <span id="tb-audio-status-text">Audio ON</span>
-  </button>
-  <div class="knob-wrap" data-tooltip="Master Volume">
-  <span class="master-knob-label">VOL</span>
-  <canvas id="master-vol-knob" width="28" height="28" title="Master Volume (drag)"></canvas>
-  <span id="master-vol-val" class="knob-value">85%</span>
-  </div>
-  <div class="knob-wrap" data-tooltip="Master Pitch">
-  <span class="master-knob-label">PITCH</span>
-  <canvas id="master-pitch-knob" width="28" height="28" title="Master Pitch (drag)"></canvas>
-  <span id="master-pitch-val" class="knob-value">0 st</span>
-  </div>
-  <div class="knob-wrap" data-tooltip="Swing / Groove (0-75%)">
-  <span class="master-knob-label">SWING</span>
-  <input type="range" id="tb-swing-slider" min="0" max="75" value="0" style="width:36px;height:5px;accent-color:#ff7700;cursor:pointer;" title="Swing Shuffle">
-  <span id="tb-swing-val" class="knob-value">0%</span>
-  </div>
-  </div>
-
-  <!-- Hidden Legacy Compatibility Elements -->
-  <div class="legacy-hidden-actions" style="display:none;" aria-hidden="true">
-    <button id="plat-cloud-save-btn">Save</button>
-    <button id="btn-cloud-open">Projects</button>
-    <button id="btn-import-sound">Import</button>
-    <button id="plat-explore-tab">Explore</button>
-    <button id="plat-train-btn">Train</button>
-    <button id="btn-admin-dash">Admin</button>
-    <button id="tb-btn-export-stems">Stems</button>
-    <button id="btn-ai-toggle">AI Beats</button>
-  </div>
-
-  <div class="toolbar-separator"></div>
-
-  <!-- User Profile Badge -->
-  <div class="user-badge-group">
-  <div id="user-badge" class="user-pill" title="User Account (Click to Switch/Sign In)">
-  <span class="user-avatar-icon"></span>
-  <span id="user-name-display" class="user-name-text">Rahul Sharma</span>
-  <span id="user-role-tag" class="role-badge admin">ADMIN</span>
-  </div>
-  </div>
-
-  <!-- AI Beats Quick Button -->
-  <div style="flex-shrink:0;">
-  <button id="tb-btn-ai-beats" class="tb-ai-beats-btn" title="AI Beats — Produce Beats with Max AI">
-  <span class="ai-btn-dot" style="background:#ff7700;"></span>
-  AI Beats
-  </button>
-  </div>
-
-  <!-- AI Co-Pilot Toggle -->
-  <div style="flex-shrink:0;">
-  <button id="btn-ai-copilot-toggle" class="tb-ai-copilot-btn" title="Toggle Max AI Co-Pilot Drawer">
-  <span class="ai-btn-dot"></span>
-  AI Co-Pilot
-  </button>
-  </div>
-  </div>
-
- <!-- ── Floating Live Voice Recording HUD ───────────────── -->
- <div id="top-rec-hud" class="hidden">
- <div class="rec-hud-badge">
- <div class="rec-hud-dot"></div>
- <span>REC VOICE</span>
- </div>
- <div id="rec-hud-timer" class="rec-hud-timer">0:00</div>
- <div class="rec-hud-pulse-bars">
- <div class="rec-hud-bar"></div>
- <div class="rec-hud-bar"></div>
- <div class="rec-hud-bar"></div>
- <div class="rec-hud-bar"></div>
- <div class="rec-hud-bar"></div>
- </div>
- <button id="btn-hud-stop-rec" class="rec-hud-stop-btn"> Stop & Insert Take</button>
- </div>
-
- <!-- ── Main Content ──────────────────────────────────── -->
- <div id="main-content">
-
- <!-- Left: Channel Rack -->
- <div id="channel-rack" class="panel">
- <div class="panel-header">
- <span class="panel-title">Channel <span class="panel-accent">Rack</span></span>
- <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
- <select class="rack-pattern-select" id="rack-pattern-select">
- <option>Pattern A</option>
- <option>Pattern B</option>
- <option>Pattern C</option>
- <option>Pattern D</option>
- </select>
- </div>
- </div>
- <div class="rack-controls">
-      <!-- Channel Rack Loop Transport -->
-      <div class="rack-transport-group" title="Channel Rack Pattern Transport">
-        <button id="rack-play-btn" class="rack-transport-btn rack-play-btn" title="Play Pattern Loop (Rack)" data-tooltip="Play Rack">
-          <svg viewBox="0 0 16 16" width="9" height="9" fill="currentColor"><polygon points="3,2 13,8 3,14"/></svg>
-        </button>
-        <button id="rack-stop-btn" class="rack-transport-btn rack-stop-btn" title="Stop Pattern Loop" data-tooltip="Stop Rack">
-          <svg viewBox="0 0 16 16" width="8" height="8" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="1"/></svg>
-        </button>
-      </div>
-
-      <div class="rack-v-sep" style="width:1px;height:16px;background:var(--border);margin:0 2px;"></div>
-
-      <!-- Quick Bar Expander Buttons -->
-      <div class="rack-bar-quick-toggles" title="Bar Expander">
-        <button type="button" class="rack-bar-toggle-btn active" data-bars="1">1 Bar</button>
-        <button type="button" class="rack-bar-toggle-btn" data-bars="2">2 Bars</button>
-        <button type="button" class="rack-bar-toggle-btn" data-bars="4">4 Bars</button>
-      </div>
-
-      <div class="rack-v-sep" style="width:1px;height:16px;background:var(--border);margin:0 2px;"></div>
-
-      <!-- Inline AI Drum Generator -->
-      <button type="button" id="rack-btn-ai-drums" class="rack-ai-action-btn" title="AI Generate Drum Groove for Current Genre">
-        <span class="ai-spark-dot"></span>
-        <span>AI Drums</span>
-      </button>
-
-      <!-- Clear / Erase Pattern Button -->
-      <button type="button" id="rack-btn-clear-pattern" class="rack-clear-btn" title="Clear/Erase all steps and notes in current pattern" style="display:inline-flex;align-items:center;gap:4px;padding:3px 7px;font-size:10px;font-weight:600;background:rgba(239,68,68,0.12);color:#fca5a5;border:1px solid rgba(239,68,68,0.3);border-radius:4px;cursor:pointer;">
-        <svg viewBox="0 0 16 16" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l10 10M13 3L3 13"/></svg>
-        <span>Clear</span>
-      </button>
-
-      <div class="rack-v-sep" style="width:1px;height:16px;background:var(--border);margin:0 2px;"></div>
-
-      <label style="font-size:10px;color:var(--text-muted);display:flex;align-items:center;gap:4px;">
-        <span>Length:</span>
-        <select id="rack-step-length-select" class="rack-pattern-select" style="padding:1px 4px;font-size:10px;height:20px;border-color:rgba(255,255,255,0.15);">
-          <option value="16">1 Bar</option>
-          <option value="32">2 Bars</option>
-          <option value="48">3 Bars</option>
-          <option value="64">4 Bars</option>
-          <option value="80">5 Bars</option>
-          <option value="96">6 Bars</option>
-          <option value="112">7 Bars</option>
-          <option value="128">8 Bars</option>
-          <option value="custom">Custom Length...</option>
-        </select>
-      </label>
-
-      <!-- Smooth Extend Button & Split Dropdown Menu -->
-      <div class="rack-extend-group" style="position:relative;display:inline-flex;align-items:center;">
-        <button id="rack-extend-btn" class="ch-btn rack-extend-btn" title="Click to smoothly extend +1 Bar (+16 steps) or duplicate beat" style="width:auto;padding:0 7px;font-size:9px;font-weight:600;display:flex;align-items:center;gap:4px;background:rgba(255,255,255,0.06);color:#f4f4f5;border-color:rgba(255,255,255,0.2);border-top-right-radius:0;border-bottom-right-radius:0;border-right:none;">
-          <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M2 8h12M10 4l4 4-4 4"/>
+  <div id="app-shell">
+    <!-- Top Transport & Navigation Toolbar -->
+    <header id="toolbar" aria-label="Studio Transport Bar">
+      <div class="tb-group tb-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7"></polygon>
+            <path d="M8 12v3M12 8v8M16 10v5"></path>
           </svg>
-          <span>Extend</span>
-        </button>
-        <button id="rack-extend-dropdown-btn" class="ch-btn rack-extend-dropdown-btn" title="Extend Options (+1 Bar, +2 Bars, 2x, Custom...)" style="width:16px;padding:0;font-size:8px;background:rgba(255,255,255,0.06);color:#f4f4f5;border-color:rgba(255,255,255,0.2);border-top-left-radius:0;border-bottom-left-radius:0;display:flex;align-items:center;justify-content:center;">
-          <svg viewBox="0 0 10 10" width="7" height="7" fill="currentColor"><path d="M2 3.5l3 3 3-3z"/></svg>
-        </button>
-        <div id="rack-extend-menu" class="rack-extend-menu hidden">
-          <button type="button" class="rack-extend-menu-item" data-action="extend-16">
-            <span>+1 Bar (+16 steps)</span>
-            <span class="menu-hint">Quick</span>
-          </button>
-          <button type="button" class="rack-extend-menu-item" data-action="extend-32">
-            <span>+2 Bars (+32 steps)</span>
-          </button>
-          <button type="button" class="rack-extend-menu-item" data-action="double">
-            <span>2x Double Current</span>
-            <span class="menu-hint" style="color:var(--accent);">2x</span>
-          </button>
-          <div style="height:1px;background:rgba(255,255,255,0.1);margin:2px 0;"></div>
-          <label class="rack-extend-menu-item" style="cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between;">
-            <span style="font-size:10px;">Duplicate Groove</span>
-            <input type="checkbox" id="rack-extend-duplicate-toggle" checked style="accent-color:var(--accent);cursor:pointer;margin:0;">
-          </label>
-          <div style="height:1px;background:rgba(255,255,255,0.1);margin:2px 0;"></div>
-          <button type="button" class="rack-extend-menu-item" data-action="custom">
-            <span>Custom Steps / Modal...</span>
-            <span class="menu-hint">Ctrl+,</span>
-          </button>
-        </div>
+        </span>
+        <strong class="brand-title">BeYou Studio</strong>
+        <span id="backend-status-badge" class="status-pill" data-state="checking" title="Local AI Backend Status">Local</span>
       </div>
-      <button id="rack-double-btn" class="ch-btn rack-double-btn" title="Double pattern length & duplicate beat (2x)" style="width:auto;padding:0 5px;font-size:9px;font-weight:700;color:var(--accent);">
-        2x
-      </button>
 
-      <!-- Put Rack Patterns in Piano Roll, Audio Editor & Graph Editor Buttons -->
-      <button id="rack-to-piano-btn" class="ch-btn" title="Send selected Rack channel pattern into Piano Roll notes" style="width:auto;padding:0 6px;font-size:9px;font-weight:600;display:inline-flex;align-items:center;gap:3px;color:#a1a1aa;">
-        <svg viewBox="0 0 16 16" width="9" height="9" fill="currentColor"><path d="M1 2h14v12H1V2zm2 1v6h2V3H3zm3 0v6h2V3H6zm3 0v6h2V3H9z"/></svg>
-        <span>To Piano</span>
-      </button>
-      <button id="rack-to-editor-btn" class="ch-btn" title="Bounce Rack pattern into Audio Editor as an audio layer" style="width:auto;padding:0 6px;font-size:9px;font-weight:600;display:inline-flex;align-items:center;gap:3px;color:#a1a1aa;">
-        <svg viewBox="0 0 16 16" width="9" height="9" fill="currentColor"><path d="M2 3h12v10H2V3zm2 5h8v2H4V8z"/></svg>
-        <span>To Editor</span>
-      </button>
-      <button id="rack-graph-editor-btn" class="ch-btn" title="Graph Editor (F4) — Tweak step Velocity, Pitch, Pan, Cutoff" style="width:auto;padding:0 6px;font-size:9px;font-weight:700;display:inline-flex;align-items:center;gap:3px;">
-        <svg viewBox="0 0 16 16" width="9" height="9" fill="currentColor">
-          <rect x="2" y="8" width="2" height="6"/>
-          <rect x="6" y="4" width="2" height="10"/>
-          <rect x="10" y="2" width="2" height="12"/>
-          <rect x="14" y="6" width="2" height="8"/>
-        </svg>
-        <span>Graph</span>
-      </button>
-
-      <div style="margin-left:auto;display:flex;gap:4px;">
-        <button class="ch-btn" title="Randomize All" onclick="sequencerRandomizeAll()" style="width:auto;padding:0 6px;font-size:9px;">Rand</button>
-        <button class="ch-btn" title="Clear All" onclick="sequencerClearAll()" style="width:auto;padding:0 6px;font-size:9px;">Clear</button>
+      <div class="tb-group">
+        <button type="button" id="btn-file-menu" class="tb-btn" popovertarget="menu-file">File</button>
+        <input type="text" id="project-title-input" class="project-title-input" value="Untitled Session" aria-label="Project title" maxlength="64">
+        <button type="button" id="btn-undo" class="tb-btn tb-icon" title="Undo (Cmd/Ctrl+Z)" disabled>Undo</button>
+        <button type="button" id="btn-redo" class="tb-btn tb-icon" title="Redo (Cmd/Ctrl+Shift+Z)" disabled>Redo</button>
       </div>
-    </div>
 
-    <!-- Step headers -->
-    <div style="display:flex;align-items:center;height:20px;background:#111;border-bottom:1px solid var(--border);padding:0 4px;overflow:hidden;">
-      <div style="width:182px;flex-shrink:0;padding-left:8px;font-size:8.5px;color:var(--text-muted);font-weight:600;letter-spacing:0.5px;display:flex;align-items:center;">RACK CHANNELS</div>
-      <div id="rack-step-headers-wrap" style="flex:1;overflow-x:hidden;min-width:0;">
-        <div id="rack-step-headers" style="display:flex;gap:2px;padding:0 4px;width:max-content;"></div>
+      <div class="tb-group tb-transport">
+        <button type="button" id="btn-play" class="tb-btn tb-play" aria-pressed="false" title="Play / Pause (Space)">Play</button>
+        <button type="button" id="btn-stop" class="tb-btn" title="Stop and Rewind">Stop</button>
+        <button type="button" id="btn-rec" class="tb-btn tb-rec" aria-pressed="false" title="Record Microphone Clip">Rec</button>
+        <button type="button" id="btn-mode-toggle" class="tb-btn tb-mode" data-mode="pattern" title="Switch Pattern vs Song Mode">PAT</button>
       </div>
-    </div>
 
- <!-- Channel rows -->
- <div id="channels-list"></div>
-
- <!-- Add channel / Import Sound / Sample Library -->
- <div class="rack-footer-actions">
- <div id="add-channel-btn" class="rack-footer-btn" title="Add a new synth channel">
- <svg viewBox="0 0 16 16" width="12" fill="currentColor"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
- Add Channel
- </div>
- <div id="import-sound-rack-btn" class="rack-footer-btn rack-import-btn" title="Import an audio file as a sample channel">
- <span></span> Import Sound
- </div>
- <div id="preset-library-rack-btn" class="rack-footer-btn" style="border-color:rgba(255,255,255,0.15);color:#ffffff;background:rgba(255,255,255,0.03);" title="Browse the built-in sample library">
- <span></span> Sample Library
- </div>
- </div>
- </div>
-
- <!-- Resize handle -->
- <div class="resize-handle-h" id="rack-resize" style="background:#111;border-right:1px solid #000;"></div>
-
- <!-- Right panel: Piano Roll / Mixer / Playlist tabs -->
- <div id="right-panel">
- <div class="right-tabs">
- <button class="right-tab" data-tab="channel-rack" id="tab-btn-beat" title="Beat — Step Sequencer &amp; Channel Rack">
- Beat
- </button>
- <button class="right-tab active" data-tab="piano-roll" id="tab-btn-melody" title="Melody — Piano Roll &amp; Chords">
- Melody
- </button>
- <button class="right-tab" data-tab="playlist" id="tab-btn-arrange" title="Arrange — Song Timeline">
- Arrange
- </button>
- <button class="right-tab record-tab" data-tab="record" id="tab-btn-vocal" title="Vocal / Audio Recording">
- Vocal/Record
- <span class="rec-dot"></span>
- </button>
- <button class="right-tab" data-tab="mixer" id="tab-btn-mix" title="Mixer — Multi-Track Mixer &amp; Studio Plugins">
- Mixer
- </button>
- <button class="right-tab" data-tab="audio-editor" title="Audio Sample Editor">
- Audio Editor
- </button>
- <button class="right-tab ai-producer-tab" data-tab="ai-producer" id="tab-btn-ai-studio" title="AI Studio — Beat, Chords, Mix &amp; LLM Producer">
-  <span>AI Studio</span>
- </button>
- <button class="right-tab ai-music-tab" data-tab="ai-music" id="tab-btn-ai-audio" title="AI Audio — Generate Full Audio Stems &amp; Loops">
-  <span>AI Audio</span>
- </button>
- </div>
-
- <!-- Piano Roll tab -->
- <div id="tab-piano-roll" class="tab-content visible">
- <div id="piano-roll-view">
- <!-- Toolbar -->
- <div class="piano-roll-toolbar">
- <button id="pr-draw-btn" class="pr-tool-btn active" title="Draw notes">
- Draw
- </button>
- <button id="pr-erase-btn" class="pr-tool-btn" title="Erase notes">
- Erase
- </button>
- <div class="pr-separator"></div>
- <label style="font-size:10px;color:var(--text-muted);">Q:</label>
- <select id="pr-quantize" class="pr-quantize-select" title="Quantize (note length)">
- <option value="1">1/16</option>
- <option value="2">1/8</option>
- <option value="4">1/4</option>
- <option value="8">1/2</option>
- </select>
- <div class="pr-separator"></div>
- <label style="font-size:10px;color:var(--text-muted);">Channel:</label>
- <select id="pr-channel-select" class="pr-quantize-select" title="Select channel to edit">
- <!-- Filled dynamically -->
- </select>
- <div class="pr-separator"></div>
- <button id="pr-oct-down" class="pr-tool-btn" title="Shift Octave Down (-12 semitones)">-8ve</button>
- <button id="pr-oct-up" class="pr-tool-btn" title="Shift Octave Up (+12 semitones)">+8ve</button>
- <button id="pr-ghost-btn" class="pr-tool-btn active" title="Toggle Ghost Notes from Other Channels">Ghost</button>
- <button id="pr-zoom-out" class="pr-tool-btn" title="Zoom Out Grid">-</button>
- <button id="pr-zoom-in" class="pr-tool-btn" title="Zoom In Grid">+</button>
- <div class="pr-separator"></div>
- <button id="pr-btn-fold-scale" class="pr-tool-btn" title="Fold to Scale — Hides out-of-key rows so every clicked note is in-key">Fold Scale</button>
- <select id="pr-progression-select" class="pr-quantize-select" title="4-Bar Chord Progression Builder" style="width:115px;">
-   <option value="i-VI-III-VII">i - VI - III - VII</option>
-   <option value="i-iv-v-i">i - iv - v - i</option>
-   <option value="I-V-vi-IV">I - V - vi - IV</option>
-   <option value="ii-V-I-vi">ii - V - I - vi</option>
-   <option value="i-iv-VII-III">i - iv - VII - III</option>
- </select>
- <button id="pr-btn-stamp-prog" class="pr-tool-btn" title="Stamp 4-Bar Chord Progression into Active Channel">Stamp Chords</button>
- <button id="pr-btn-ai-melody" class="pr-tool-btn pr-ai-action-btn" title="AI Generate In-Key Counter-Melody">AI Melody</button>
-
- <div class="pr-separator"></div>
- <button id="pr-clear-btn" class="pr-tool-btn" style="margin-left:auto;color:#ffffff;">
- Clear
- </button>
- </div>
- <!-- Grid -->
- <div id="piano-roll-wrap">
- <div id="piano-keys" style="width:48px;overflow-y:hidden;flex-shrink:0;">
- <canvas id="piano-keys-canvas"></canvas>
- </div>
- <div id="piano-roll-canvas-wrap" style="flex:1;overflow:auto;position:relative;">
- <canvas id="piano-roll-canvas"></canvas>
- </div>
- </div>
- </div>
- </div>
-
- <!-- Mixer tab -->
- <div id="tab-mixer" class="tab-content">
- <div class="mixer-studio-tools-bar">
-   <span class="mixer-tools-title">Studio Plugins:</span>
-   <button class="view-btn plugin-launch-btn" id="tb-btn-param-eq" title="Parametric EQ 2">
-     <svg viewBox="0 0 16 16" width="13" fill="currentColor"><path d="M2 13h12v1H2z"/><path d="M3 11c2-1 3-7 5-7s3 6 5 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-     Parametric EQ 2
-   </button>
-   <button class="view-btn plugin-launch-btn" id="tb-btn-soundgoodizer" title="Soundgoodizer Maximus DSP">
-     <svg viewBox="0 0 16 16" width="13" fill="currentColor"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="8" y1="8" x2="11" y2="5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-     Soundgoodizer
-   </button>
-   <button class="view-btn plugin-launch-btn" id="tb-btn-graph-editor" title="Graph Editor (F4)">
-     <svg viewBox="0 0 16 16" width="13" fill="currentColor"><rect x="2" y="8" width="2" height="6"/><rect x="6" y="4" width="2" height="10"/><rect x="10" y="2" width="2" height="12"/><rect x="14" y="6" width="2" height="8"/></svg>
-     Graph Editor
-   </button>
-   <button class="view-btn plugin-launch-btn" id="mixer-btn-export-stems" title="Export Track Stems (WAV)">
-     <svg viewBox="0 0 16 16" width="13" fill="currentColor"><path d="M8 2v8m-4-4l4 4 4-4M2 14h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
-     Export Stems
-   </button>
- </div>
- <div id="mixer-view" style="flex:1;display:flex;flex-direction:row;overflow-x:auto;overflow-y:hidden;height:calc(100% - 38px);">
- <div id="mixer-channels"></div>
- </div>
- </div>
-
- <!-- Playlist tab -->
- <div id="tab-playlist" class="tab-content">
- <div id="playlist-view">
- <div id="playlist-toolbar">
- <button id="pl-draw-btn" class="pl-tool-btn active"> Draw</button>
- <button id="pl-erase-btn" class="pl-tool-btn"> Erase</button>
- <div style="width:1px;height:18px;background:var(--border);margin:0 4px;"></div>
- <button id="pl-loop-btn" class="pl-tool-btn"> Loop</button>
- <div style="width:1px;height:18px;background:var(--border);margin:0 4px;"></div>
- <button id="pl-auto-arrange-btn" class="pl-tool-btn pl-arrange-btn" title="Bridge the 8-bar loop into a full 48-bar song arrangement">Auto-Arrange Song</button>
- <div style="margin-left:auto;font-size:10px;color:var(--text-muted);">
- Right-click to remove blocks
- </div>
- </div>
- <div id="playlist-wrap">
- <div id="playlist-track-labels"></div>
- <div id="playlist-grid-wrap">
- <canvas id="playlist-canvas"></canvas>
- </div>
- </div>
- </div>
- </div>
-
- <!-- Record tab -->
- <div id="tab-record" class="tab-content">
- <div id="record-view">
-
- <!-- Top control bar -->
- <div id="record-topbar">
- <!-- Arm mic -->
- <button id="btn-arm" title="Arm microphone for recording"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;margin-right:4px;"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" x2="12" y1="19" y2="22"></line></svg>Arm</button>
-
- <!-- Record / Stop -->
- <button id="btn-rec" title="Record (click to arm mic & start recording)">● REC</button>
- <button id="btn-rec-stop" title="Stop recording">■ Stop</button>
-
- <!-- Monitor -->
- <button id="btn-monitor" title="Monitor mic input through auto-tune">Monitor</button>
-
- <!-- Status badge -->
- <div id="rec-status" class="rec-status-badge idle">● Idle</div>
-
- <!-- Mic level -->
- <div class="mic-level-wrap">
- <div class="mic-level-label">Input</div>
- <div class="mic-level-bar-bg">
- <div class="mic-level-bar-fill" id="mic-level-fill"></div>
- </div>
- </div>
-
- <!-- Timer -->
- <div id="rec-time-display">0:00</div>
- </div>
-
- <!-- Body: auto-tune panel + clips -->
- <div id="record-body">
-
- <!-- Left: Auto-tune controls -->
- <div id="autotune-panel">
-
- <!-- Live pitch display -->
- <div class="at-section">
- <div class="at-section-title">Live Pitch</div>
- <div id="pitch-display-big">
- <div class="pitch-note-name" id="pitch-note-detected">—</div>
- <div class="pitch-freq-label" id="pitch-freq-label">Sing or play to detect</div>
- <div class="pitch-arrow-row">
- <span class="pitch-detected" id="pitch-raw-note">—</span>
- <span class="pitch-arrow">→</span>
- <span class="pitch-corrected" id="pitch-corrected-note">—</span>
- </div>
- <div class="cents-meter">
- <div class="cents-center"></div>
- <div class="cents-needle" id="cents-needle"></div>
- </div>
- </div>
- <!-- Pitch graph -->
- <canvas id="pitch-graph-canvas" width="240" height="120"></canvas>
- </div>
-
- <!-- Auto-Tune settings -->
- <div class="at-section">
- <div class="at-section-title">Auto-Tune Settings</div>
-
- <div class="at-control-row">
- <span class="at-label">Key</span>
- <select class="at-select" id="at-key">
- <option>C</option><option>C#</option><option>D</option>
- <option>D#</option><option>E</option><option>F</option>
- <option>F#</option><option>G</option><option>G#</option>
- <option>A</option><option>A#</option><option>B</option>
- </select>
- </div>
-
- <div class="at-control-row">
- <span class="at-label">Scale</span>
- <select class="at-select" id="at-scale">
- <option>Major</option>
- <option>Minor</option>
- <option>Harmonic Min</option>
- <option>Pentatonic</option>
- <option>Blues</option>
- <option>Dorian</option>
- <option>Mixolydian</option>
- <option>Chromatic</option>
- </select>
- </div>
-
- <div class="at-control-row">
- <span class="at-label">Strength</span>
- <input type="range" class="at-slider" id="at-strength" min="0" max="100" value="95">
- <span class="at-slider-val" id="at-strength-val">95%</span>
- </div>
-
- <div class="at-control-row">
- <span class="at-label">Speed</span>
- <input type="range" class="at-slider" id="at-speed" min="1" max="100" value="15">
- <span class="at-slider-val" id="at-speed-val">Fast</span>
- </div>
-
- <div class="at-control-row">
- <span class="at-label">Formant</span>
- <div class="at-toggle" id="at-formant-toggle">
- <div class="at-toggle-track on" id="at-formant-track">
- <div class="at-toggle-thumb"></div>
- </div>
- <span class="at-toggle-label" id="at-formant-label">Preserve</span>
- </div>
- </div>
- </div>
-
- <!-- Mic gain -->
- <div class="at-section">
- <div class="at-section-title">Input Gain</div>
- <div class="at-control-row">
- <span class="at-label">Mic Gain</span>
- <input type="range" class="at-slider" id="at-mic-gain" min="0" max="300" value="100">
- <span class="at-slider-val" id="at-mic-gain-val">100%</span>
- </div>
- </div>
-
- </div><!-- #autotune-panel -->
-
- <!-- Right: Clips list -->
- <div id="clips-panel">
- <div id="clips-header">
- <span class="clips-title"> Recorded Clips</span>
- <span id="clips-count" style="font-size:10px;color:var(--text-muted);margin-left:auto;">0 clips</span>
- </div>
- <div id="clips-list">
- <div id="no-clips-msg">
- <span class="no-clips-icon"></span>
- <div>No recordings yet</div>
- <div style="font-size:10px;">Arm the mic, then hit REC to start capturing</div>
- </div>
- </div>
-
- <!-- Export bar -->
- <div id="export-bar">
- <span class="export-label">Bounce:</span>
- <div class="export-bars-wrap">
- <input type="number" class="export-bars-input" id="export-bars" value="8" min="1" max="64">
- <span>bars</span>
- </div>
- <select class="export-select" id="export-format">
- <option value="stereo">Stereo WAV</option>
- <option value="mono">Mono WAV</option>
- </select>
- <button id="btn-export">
- <span class="export-icon">Bounce to WAV</span>
- <span class="export-spinner">⟳</span>
- </button>
- </div>
- </div><!-- #clips-panel -->
-
- </div><!-- #record-body -->
- </div><!-- #record-view -->
- </div><!-- #tab-record -->
-
- <!-- AI Music tab -->
- <div id="tab-ai-music" class="tab-content">
- <div id="ai-music-view">
-
- <!-- Top bar -->
- <div id="ai-music-topbar">
- <div class="ai-music-title">
- <span class="ai-music-icon"></span>
- <span>AI Music <strong>Studio</strong></span>
- <span class="ai-music-badge">MusicGen</span>
- </div>
- <div class="ai-music-topbar-right">
- <button id="ai-music-key-toggle" class="ai-music-key-btn" title="Audio Engine Settings">
- <span id="ai-music-key-status">Audio Setup</span>
- </button>
- </div>
- </div>
-
- <!-- Audio Generator setup (collapsible) -->
-				<div id="ai-music-key-panel" class="ai-music-key-panel hidden">
-					<div class="ai-key-panel-inner">
-						<div class="ai-provider-nav">
-							<button type="button" class="ai-audio-tab active" data-audio-provider="beyou">BeYou Built-in (Instant Offline)</button>
-							<button type="button" class="ai-audio-tab" data-audio-provider="local"> Local Audio Server (MusicGen / Python)</button>
-							<button type="button" class="ai-audio-tab" data-audio-provider="hf"> Hugging Face Cloud</button>
-						</div>
-
-						<!-- BeYou Built-in Tab -->
-						<div class="ai-audio-content active" id="ai-audio-tab-beyou">
-							<div class="aip-ready-badge" style="display:inline-flex;align-items:center;gap:6px;color:#4ade80;font-weight:600;margin-bottom:8px;">
-								Ready: Built-in Procedural AI Music Engine
-							</div>
-							<p style="color:#a1a1aa;font-size:12px;margin:0 0 12px 0;line-height:1.5;">
-								Generates rich multi-track grooves (drums, 808 bass, chord harmony, leads, vinyl atmosphere) directly in your browser via math & Web Audio. Zero setup, works 100% offline, zero API keys needed.
-							</p>
-							<button type="button" id="ai-music-beyou-save" class="ai-key-save-btn" style="width:100%;">Use BeYou Built-in Engine</button>
-						</div>
-
-						<!-- Local Audio Tab -->
-						<div class="ai-audio-content" id="ai-audio-tab-local">
-							<label class="ai-key-label">Local Audio Generation Server URL</label>
-							<div class="ai-key-input-row">
-								<input type="text" id="ai-music-local-url" class="ai-key-input" value="http://localhost:8000" placeholder="http://localhost:8000">
-								<button type="button" id="ai-music-local-test" class="ai-action-btn secondary"> Test Ping</button>
-								<button type="button" id="ai-music-local-save" class="ai-key-save-btn">Save & Use Local</button>
-							</div>
-							<div class="ai-key-hint">
-								Run <code>python server.py</code> or <code>python scripts/local_music_server.py</code> to start your local generator on port 8000.
-							</div>
-						</div>
-
-						<!-- HF Tab -->
-						<div class="ai-audio-content" id="ai-audio-tab-hf">
-							<label class="ai-key-label">Hugging Face API Token</label>
-							<div class="ai-key-input-row">
-								<input type="password" id="ai-music-key-input" class="ai-key-input" placeholder="hf_xxxxxxxxxxxx" autocomplete="off">
-								<button type="button" id="ai-music-key-save" class="ai-key-save-btn">Save & Use HF</button>
-							</div>
-							<div class="ai-key-hint">
-								Uses <code>facebook/musicgen-small</code>. Free token at <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a>
-							</div>
-						</div>
-
-						<div id="ai-music-status-feedback" class="ai-status-feedback hidden"></div>
-					</div>
-				</div>
-
-				<!-- Main body -->
- <div id="ai-music-body">
-
- <!-- Left: Prompt builder -->
- <div id="ai-music-prompt-panel">
-
- <!-- Prompt textarea -->
- <div class="ai-prompt-section">
- <label class="ai-prompt-label">Describe the music you want</label>
- <textarea id="ai-music-prompt" class="ai-prompt-textarea" rows="3" placeholder="e.g. lo-fi hip hop beat, chill piano, rainy day vibes..."></textarea>
- <div class="ai-prompt-actions">
- <button id="ai-music-smart-prompt" class="ai-smart-prompt-btn" title="Auto-generate prompt from current DAW state">
- Smart Prompt
- </button>
- <span id="ai-prompt-char-count" class="ai-char-count">0 chars</span>
- </div>
- </div>
-
- <!-- Preset prompts -->
- <div class="ai-prompt-section">
- <label class="ai-prompt-label">Quick Presets</label>
- <div id="ai-music-presets" class="ai-presets-grid">
- <!-- Filled dynamically -->
- </div>
- </div>
-
- <!-- Mood tags -->
- <div class="ai-prompt-section">
- <label class="ai-prompt-label">Mood</label>
- <div id="ai-music-moods" class="ai-tags-wrap">
- <!-- Filled dynamically -->
- </div>
- </div>
-
- <!-- Instrument tags -->
- <div class="ai-prompt-section">
- <label class="ai-prompt-label">Instruments</label>
- <div id="ai-music-instruments" class="ai-tags-wrap">
- <!-- Filled dynamically -->
- </div>
- </div>
-
- <!-- Generate button -->
- <div class="ai-generate-section">
- <button id="ai-music-generate" class="ai-generate-btn">
- <span class="ai-gen-icon"></span>
- <span class="ai-gen-text">Generate Music</span>
- <span class="ai-gen-spinner"></span>
- </button>
- <button id="ai-music-cancel" class="ai-cancel-btn hidden">
- Cancel
- </button>
- </div>
-
- <!-- Status -->
- <div id="ai-music-status" class="ai-status hidden">
- <div class="ai-status-icon"></div>
- <div class="ai-status-text"></div>
- </div>
-
- </div><!-- #ai-music-prompt-panel -->
-
- <!-- Right: Results & History -->
- <div id="ai-music-results-panel">
-
- <!-- Current result -->
- <div id="ai-music-result" class="ai-result-card hidden">
- <div class="ai-result-header">
- <span class="ai-result-title">Generated Track</span>
- <span id="ai-result-time" class="ai-result-time"></span>
- </div>
- <div class="ai-result-waveform">
- <canvas id="ai-result-waveform-canvas" height="60"></canvas>
- <div id="ai-result-progress" class="ai-result-progress"></div>
- </div>
- <div class="ai-result-prompt" id="ai-result-prompt"></div>
- <div class="ai-result-controls">
- <button id="ai-result-play" class="ai-ctrl-btn play" title="Play">
- <svg viewBox="0 0 16 16" width="14" fill="currentColor"><polygon points="3,2 13,8 3,14"/></svg>
- </button>
- <button id="ai-result-stop" class="ai-ctrl-btn stop" title="Stop">
- <svg viewBox="0 0 16 16" width="12" fill="currentColor"><rect x="2" y="2" width="12" height="12" rx="1"/></svg>
- </button>
- <button id="ai-result-download" class="ai-ctrl-btn download" title="Download WAV">
- Download
- </button>
- <button id="ai-result-extend" class="ai-ctrl-btn extend" title="Extend Track Pattern & Concatenate">
- Extend
- </button>
- <button id="ai-result-import" class="ai-ctrl-btn import" title="Import to Playlist">
- Import
- </button>
- </div>
- </div>
-
- <!-- Loading animation -->
- <div id="ai-music-loading" class="ai-loading hidden">
- <div class="ai-loading-bars">
- <div class="ai-bar"></div>
- <div class="ai-bar"></div>
- <div class="ai-bar"></div>
- <div class="ai-bar"></div>
- <div class="ai-bar"></div>
- <div class="ai-bar"></div>
- <div class="ai-bar"></div>
- </div>
- <div id="ai-loading-text" class="ai-loading-text">Generating music...</div>
- <div class="ai-loading-sub">This may take 10–30 seconds on first request</div>
- </div>
-
- <!-- History -->
- <div class="ai-history-section">
- <div class="ai-history-header">
- <span class="ai-history-title"> Generation History</span>
- <button id="ai-history-clear" class="ai-history-clear-btn" title="Clear all history">Clear</button>
- </div>
- <div id="ai-music-history" class="ai-history-list">
- <div class="ai-history-empty">No generations yet — try a preset above!</div>
- </div>
- </div>
-
- </div><!-- #ai-music-results-panel -->
-
- </div><!-- #ai-music-body -->
-
- </div><!-- #ai-music-view -->
- </div><!-- #tab-ai-music -->
-
- <!-- AI Producer tab -->
- <div id="tab-ai-producer" class="tab-content">
- <div id="ai-producer-view">
-
- <!-- Header bar -->
- <div id="ai-producer-topbar">
- <div class="aip-header-left">
- <div class="aip-avatar-pulse">
- <div class="aip-avatar"></div>
- </div>
- <div>
- <div class="aip-header-name">Max <span class="aip-online-dot" title="Online"></span></div>
- <div class="aip-header-sub" id="ai-producer-provider-badge">BeYou AI · Built-in</div>
- </div>
- </div>
- <div class="aip-header-actions">
- <button id="ai-producer-undo" class="aip-icon-btn" disabled title="Undo last AI change">
- <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg>
- </button>
- <button id="ai-producer-clear-chat" class="aip-icon-btn" title="Clear conversation">
- <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
- </button>
- <button id="ai-producer-key-toggle" class="aip-icon-btn aip-settings-btn" title="AI Settings">
- <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
- </button>
- </div>
- </div>
-
- <!-- Settings panel (slide-down) -->
- <div id="ai-producer-key-panel" class="aip-settings-panel hidden">
- <div class="aip-settings-inner">
- <div class="aip-provider-tabs">
- <button type="button" class="aip-provider-tab active" data-provider="beyou"> BeYou AI</button>
- <button type="button" class="aip-provider-tab" data-provider="ollama"> Ollama</button>
- <button type="button" class="aip-provider-tab" data-provider="local-openai"> LM Studio</button>
- <button type="button" class="aip-provider-tab" data-provider="gemini"> Gemini</button>
- </div>
-
- <!-- BeYou -->
- <div class="aip-provider-pane active" id="ai-tab-beyou">
- <div class="aip-ready-badge"> Ready — no setup needed</div>
- <p class="aip-provider-desc">Trained on real drummer data from the Google Magenta Groove MIDI Dataset. Knows 20 genres. Works offline.</p>
- </div>
-
- <!-- Ollama -->
- <div class="aip-provider-pane" id="ai-tab-ollama">
- <div class="aip-field-row">
- <label>Host URL</label>
- <input type="text" id="ai-ollama-url" class="aip-text-input" value="http://localhost:11434" placeholder="http://localhost:11434">
- </div>
- <div class="aip-field-row">
- <label>Model</label>
- <input type="text" id="ai-ollama-model" class="aip-text-input" value="chatmusician" placeholder="chatmusician, llama3.2, mistral...">
- </div>
- <div class="aip-quick-models">
- <button type="button" class="aip-model-chip" data-model="chatmusician">chatmusician</button>
- <button type="button" class="aip-model-chip" data-model="llama3.2">llama3.2</button>
- <button type="button" class="aip-model-chip" data-model="mistral">mistral</button>
- <button type="button" class="aip-model-chip" data-model="qwen2.5:7b">qwen2.5:7b</button>
- </div>
- <div class="aip-btn-row">
- <button type="button" id="ai-ollama-scan-btn" class="aip-sec-btn"> Scan Models</button>
- <button type="button" id="ai-ollama-test-btn" class="aip-sec-btn"> Test</button>
- <button type="button" id="ai-ollama-save-btn" class="aip-primary-btn">Use Ollama</button>
- </div>
- <p class="aip-hint">Run <code>OLLAMA_ORIGINS="*" ollama serve</code> to enable CORS</p>
- </div>
-
- <!-- LM Studio -->
- <div class="aip-provider-pane" id="ai-tab-local-openai">
- <div class="aip-field-row">
- <label>Server URL</label>
- <input type="text" id="ai-local-openai-url" class="aip-text-input" value="http://localhost:1234/v1" placeholder="http://localhost:1234/v1">
- </div>
- <div class="aip-field-row">
- <label>Model ID</label>
- <input type="text" id="ai-local-openai-model" class="aip-text-input" value="local-model" placeholder="local-model">
- </div>
- <div class="aip-btn-row">
- <button type="button" id="ai-local-openai-test-btn" class="aip-sec-btn"> Test</button>
- <button type="button" id="ai-local-openai-save-btn" class="aip-primary-btn">Use LM Studio</button>
- </div>
- <p class="aip-hint">Enable CORS in LM Studio → Local Server tab</p>
- </div>
-
- <!-- Gemini -->
- <div class="aip-provider-pane" id="ai-tab-gemini">
- <div class="aip-field-row">
- <label>Gemini API Key</label>
- <input type="password" id="ai-producer-key-input" class="aip-text-input" placeholder="AIza..." autocomplete="off">
- </div>
- <div class="aip-btn-row">
- <button type="button" id="ai-gemini-test-btn" class="aip-sec-btn"> Test</button>
- <button type="button" id="ai-producer-key-save" class="aip-primary-btn">Use Gemini</button>
- </div>
- <p class="aip-hint">Free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></p>
- </div>
-
- <div id="ai-producer-status-feedback" class="aip-feedback hidden"></div>
- </div>
- </div>
-
- <!-- Main chat area -->
- <div id="ai-producer-body">
-
- <!-- Chat messages -->
- <div id="ai-producer-messages" class="aip-messages">
- <!-- Welcome screen injected here by JS -->
- </div>
-
- <!-- Typing indicator -->
- <div id="ai-producer-typing" class="aip-typing hidden">
- <div class="aip-typing-avatar"></div>
- <div class="aip-typing-bubble">
- <span></span><span></span><span></span>
- </div>
- </div>
-
- <!-- Genre + mood pills -->
- <div id="aip-context-bar">
- <div class="aip-context-scroll">
- <span class="aip-context-label">Genre:</span>
- <div id="ai-producer-genres" class="aip-pill-group"></div>
- <span class="aip-context-label aip-context-label--mood">Mood:</span>
- <div id="ai-producer-moods" class="aip-pill-group"></div>
- </div>
- </div>
-
- <!-- Quick action bar -->
- <div id="aip-quick-bar">
- <div id="ai-producer-actions" class="aip-quick-actions"></div>
- </div>
-
- <!-- Input bar -->
- <div id="ai-producer-input-bar" class="aip-input-bar">
- <textarea id="ai-producer-input" class="aip-input" rows="1"
- placeholder="Tell Max what you want... e.g. dark trap at 140" maxlength="1000"></textarea>
- <button id="ai-producer-send" class="aip-send-btn" title="Send (Enter)">
- <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
- <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
- </svg>
- </button>
- </div>
-
- </div><!-- #ai-producer-body -->
-
- </div><!-- #ai-producer-view -->
- </div><!-- #tab-ai-producer -->
-
- <!-- Audio Editor tab (Edison Waveform Studio) -->
- <div id="tab-audio-editor" class="tab-content">
- <div class="edison-studio-wrap">
-   <!-- Top Edison Control Toolbar -->
-   <div class="edison-topbar">
-     <div class="edison-brand">
-       <span class="edison-led"></span>
-       <span class="edison-title">PRECISION AUDIO EDITOR</span>
-     </div>
-
-     <!-- Playback & Selection Controls -->
-     <div class="edison-btn-group">
-       <button class="edison-btn" id="ae-play-btn" title="Play (Space)">Play</button>
-       <button class="edison-btn" id="ae-loop-btn" title="Loop Selection">Loop</button>
-       <button class="edison-btn" id="ae-pause-btn" title="Pause / Stop">Stop</button>
-     </div>
-
-     <!-- Zoom & View Controls -->
-     <div class="edison-btn-group">
-       <button class="edison-btn" id="ae-zoom-in-btn" title="Zoom In (+ / Wheel Up)">Zoom In</button>
-       <button class="edison-btn" id="ae-zoom-out-btn" title="Zoom Out (- / Wheel Down)">Zoom Out</button>
-       <button class="edison-btn" id="ae-zoom-fit-btn" title="Fit to Window (100%)">Fit</button>
-     </div>
-
-     <!-- Edit Tools -->
-     <div class="edison-btn-group">
-       <button class="edison-btn" id="ae-cut-btn" title="Cut Region (Ctrl+X)">Cut</button>
-       <button class="edison-btn" id="ae-copy-btn" title="Copy Region (Ctrl+C)">Copy</button>
-       <button class="edison-btn" id="ae-paste-btn" title="Paste Region (Ctrl+V)">Paste</button>
-       <button class="edison-btn" id="ae-trim-btn" title="Trim to Selection">Trim</button>
-       <button class="edison-btn" id="ae-del-btn" title="Delete Region">Delete</button>
-     </div>
-
-     <!-- DSP Processing Tools -->
-     <div class="edison-btn-group">
-       <button class="edison-btn" id="ae-norm-btn" title="Normalize Peak to 0 dBFS">Normalize</button>
-       <button class="edison-btn" id="ae-fadein-btn" title="Fade In (0.5s)">Fade In</button>
-       <button class="edison-btn" id="ae-fadeout-btn" title="Fade Out (0.5s)">Fade Out</button>
-       <button class="edison-btn" id="ae-reverse-btn" title="Reverse Audio">Reverse</button>
-       <button class="edison-btn" id="ae-silence-btn" title="Silence Region">Silence</button>
-       <button class="edison-btn" id="ae-gain-up-btn" title="Boost Gain (+3 dB)">+3 dB</button>
-       <button class="edison-btn" id="ae-gain-down-btn" title="Attenuate Gain (-3 dB)">-3 dB</button>
-       <button class="edison-btn" id="ae-pitch-up-btn" title="Pitch Shift +1 Semitone">+1 Semi</button>
-       <button class="edison-btn" id="ae-pitch-down-btn" title="Pitch Shift -1 Semitone">-1 Semi</button>
-     </div>
-
-     <!-- Actions -->
-     <div class="edison-btn-group" style="margin-left:auto;">
-       <button class="edison-btn accent" id="ae-send-channel-btn" title="Send to Channel Rack as Sampler Track">Send to Rack</button>
-       <button class="edison-btn" id="ae-main-export" title="Export as 16-bit WAV">Export WAV</button>
-       <button class="edison-btn" id="ae-open-fullscreen" title="Open Fullscreen Studio">Fullscreen</button>
-     </div>
-   </div>
-
-   <!-- Quick Demo Sound Loader & Importer Bar -->
-   <div class="edison-sound-bar">
-     <span class="edison-sound-label">QUICK SOUNDS:</span>
-     <button class="edison-sound-chip" id="ae-demo-808-btn">808 Sub Drop</button>
-     <button class="edison-sound-chip" id="ae-demo-snare-btn">Trap Snare</button>
-     <button class="edison-sound-chip" id="ae-demo-hihat-btn">Closed Hi-Hat</button>
-     <button class="edison-sound-chip" id="ae-demo-vocal-btn">Vocal Formant</button>
-     <button class="edison-sound-chip" id="ae-load-project-channels">Load Project Tracks</button>
-     <button class="edison-sound-chip primary" id="ae-main-add-layer">+ Import Audio</button>
-   </div>
-
-   <!-- Main High-Resolution Waveform Display -->
-   <div class="edison-canvas-wrap" id="edison-canvas-wrap">
-     <canvas id="ae-tab-waveform-canvas"></canvas>
-   </div>
-
-   <!-- Layers / Clips Tray -->
-   <div class="edison-bottom-tray">
-     <div class="edison-tray-header">
-       <span>AUDIO CLIPS &amp; LAYERS</span>
-       <span style="font-size:10px;color:var(--text-muted);margin-left:auto;">Click &amp; drag on waveform to select region · Double-click to select all</span>
-     </div>
-     <div id="ae-inline-layers" class="edison-layers-list">
-       <div class="ae-empty-msg" id="ae-inline-empty" style="display:none;">
-         <div>No clips loaded — click a quick sound above or import audio!</div>
-       </div>
-     </div>
-   </div>
- </div>
- </div>
-
- </div>
-
- <!-- ── Collapsible Right-hand Max AI Co-Pilot Drawer ────── -->
- <div id="ai-copilot-drawer" class="ai-copilot-drawer hidden">
-   <div class="ai-drawer-header">
-     <div class="ai-drawer-title">
-       <span class="ai-copilot-dot"></span>
-       <span>Max AI Co-Pilot</span>
-     </div>
-    <button id="ai-drawer-close-btn" class="ai-drawer-close-btn" title="Close AI Drawer">&times;</button>
-   </div>
-   <div class="ai-drawer-quick-prompts">
-     <button type="button" class="ai-quick-chip" data-prompt="Trap beat with rolling 808s and fast hi-hats">Trap 808s</button>
-     <button type="button" class="ai-quick-chip" data-prompt="Lofi chill beat with vinyl warmth and Rhodes chords">Lo-Fi Chill</button>
-     <button type="button" class="ai-quick-chip" data-prompt="Drill beat with sliding bass and syncopated snare">Drill Bounce</button>
-     <button type="button" class="ai-quick-chip" data-prompt="Boom-Bap 90s hip hop punchy drums">Boom-Bap</button>
-     <button type="button" class="ai-quick-chip" data-prompt="Counter-Melody">AI Melody</button>
-   </div>
-   <div class="ai-drawer-tabs">
-     <button type="button" class="ai-drawer-tab active" data-view="producer">Beat Producer</button>
-     <button type="button" class="ai-drawer-tab" data-view="music">Audio Generator</button>
-   </div>
-   <div class="ai-drawer-body">
-     <div id="ai-drawer-producer-pane" class="ai-drawer-pane active">
-       <div class="ai-drawer-chat-history" id="ai-drawer-chat-history">
-         <div class="ai-chat-msg ai">
-           <div class="ai-msg-sender">Max AI Producer</div>
-           <div class="ai-msg-text">What are we cooking today? Ask for drums, counter-melodies, 808 basslines, or full genre productions.</div>
-         </div>
-       </div>
-       <div class="ai-drawer-input-row">
-         <input type="text" id="ai-drawer-prompt-input" class="ai-drawer-input" placeholder="Describe beat (e.g. dark drill with sliding 808)..." spellcheck="false" />
-         <button type="button" id="ai-drawer-send-btn" class="ai-drawer-btn primary">Produce</button>
-       </div>
-     </div>
-     <div id="ai-drawer-music-pane" class="ai-drawer-pane">
-       <div class="ai-drawer-input-row" style="margin-bottom:8px;">
-         <input type="text" id="ai-drawer-music-prompt-input" class="ai-drawer-input" placeholder="Describe audio (e.g. chill lofi piano chords)..." spellcheck="false" />
-         <button type="button" id="ai-drawer-music-gen-btn" class="ai-drawer-btn primary">Synthesize</button>
-       </div>
-       <div id="ai-drawer-music-status" class="ai-drawer-status" style="font-size:11px;color:var(--text-muted);min-height:24px;">Ready to synthesize multi-stem audio</div>
-       <audio id="ai-drawer-audio-player" controls style="width:100%;height:32px;margin-top:8px;display:none;"></audio>
-       <button type="button" id="ai-drawer-insert-audio-btn" class="ai-drawer-btn secondary" style="width:100%;margin-top:6px;display:none;">Insert into Channel Rack</button>
-     </div>
-   </div>
- </div>
-
- </div>
-
- <!-- ── Global Sound Drop Zone (always visible) ────────── -->
- <div id="global-drop-zone" class="gdz-hidden">
- <div class="gdz-inner">
- <div class="gdz-icon"></div>
- <div class="gdz-title">Drop Audio Here</div>
- <div class="gdz-sub">WAV · MP3 · OGG · FLAC · AIFF</div>
- </div>
- </div>
-
-
- <!-- ── Status Bar ─────────────────────────────────────── -->
- <div id="statusbar">
- <div class="status-item">
- <span id="status-mode">Pattern Mode</span>
- </div>
- <div class="status-item">
- CPU: <span id="status-cpu">0%</span>
- </div>
- <div class="status-item">
- Step: <span id="status-step">—</span>
- </div>
- <div class="status-item" style="margin-left:auto;">
- <span style="color:var(--accent);font-weight:700;">BeYou Studio</span> &nbsp;·&nbsp; Web Audio API + AI Music DAW
- </div>
- </div>
-
- <!-- Toast -->
- <div id="toast"></div>
-
-</div><!-- #app -->
-
-<!-- Inline styles for correct layout -->
-<style>
- /* Tab content layout overrides */
- .tab-content.visible {
- display: flex;
- flex-direction: column;
- flex: 1;
- overflow: hidden;
- height: 100%;
- }
- #tab-mixer.visible {
- flex-direction: row;
- overflow-x: auto;
- overflow-y: hidden;
- }
- #tab-mixer.visible #mixer-view {
- flex: 1;
- display: flex;
- flex-direction: row;
- height: 100%;
- overflow-x: auto;
- overflow-y: hidden;
- }
- #mixer-channels {
- display: flex;
- flex-direction: row;
- height: 100%;
- padding: 10px;
- gap: 2px;
- min-width: max-content;
- align-items: flex-start;
- }
-
- /* Piano roll layout */
- #piano-roll-view {
- display: flex;
- flex-direction: column;
- flex: 1;
- overflow: hidden;
- height: 100%;
- }
- #piano-roll-wrap {
- display: flex;
- flex: 1;
- overflow: hidden;
- }
- #piano-roll-canvas-wrap {
- flex: 1;
- overflow: auto;
- position: relative;
- }
- #piano-keys {
- width: 48px;
- flex-shrink: 0;
- background: #1a1a1a;
- border-right: 1px solid var(--border);
- overflow-y: hidden;
- }
-
- /* Playlist layout */
- #playlist-view {
- flex: 1;
- display: flex;
- flex-direction: column;
- overflow: hidden;
- height: 100%;
- }
- #playlist-wrap {
- flex: 1;
- display: flex;
- overflow: hidden;
- }
- #playlist-track-labels {
- width: 120px;
- flex-shrink: 0;
- border-right: 1px solid var(--border);
- overflow-y: auto;
- }
- #playlist-grid-wrap {
- flex: 1;
- overflow: auto;
- position: relative;
- }
- /* Step number header */
- .step-header {
- display: flex;
- height: 18px;
- align-items: center;
- background: #111;
- border-bottom: 1px solid var(--border);
- padding: 0 4px;
- }
-</style>
-
-<!-- ── Modals: Cloud Projects, Save, Admin Dashboard, Auth, Pattern Extension ──────────── -->
-
-<!-- Modal: Quick Start Launcher (Zero-to-Loop Onboarding) -->
-<div id="modal-quick-start" class="fl-modal-overlay hidden">
-  <div class="fl-modal-box" style="max-width: 620px;">
-    <div class="fl-modal-header">
-      <div class="fl-modal-title">
-        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;vertical-align:-2px;">
-          <polygon points="5 3 14 8 5 13 5 3"/>
-        </svg>
-        Quick Start Launcher
+      <div class="tb-group tb-tempo">
+        <button type="button" id="btn-bpm-down" class="tb-btn tb-mini" aria-label="Decrease BPM">-</button>
+        <label class="tb-field" for="input-bpm">
+          <span class="tb-label">BPM</span>
+          <input type="number" id="input-bpm" class="tb-num" min="40" max="260" step="1" value="128">
+        </label>
+        <button type="button" id="btn-bpm-up" class="tb-btn tb-mini" aria-label="Increase BPM">+</button>
+        <button type="button" id="btn-tap-tempo" class="tb-btn" title="Tap Tempo">Tap</button>
+
+        <label class="tb-slider-field" for="input-swing" title="Step Sequencer Swing">
+          <span class="tb-label">Swing</span>
+          <input type="range" id="input-swing" class="studio-slider slider-sm" min="0" max="75" value="0">
+        </label>
+
+        <button type="button" id="btn-metronome" class="tb-btn" aria-pressed="false" title="Toggle Metronome Click">Click</button>
       </div>
-      <button class="fl-modal-close" data-close="modal-quick-start">&times;</button>
-    </div>
-    <div class="fl-modal-body">
-      <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">
-        Select a genre foundation. BeYou Studio will set the BPM, lock the musical scale, load matching drum kits, and optionally generate a starter groove so you can start creating immediately.
-      </p>
 
-      <!-- Genre & Vibe Grid -->
-      <div class="quick-start-grid" id="quick-start-genres">
-        <div class="quick-genre-card active" data-genre="boom-bap" data-bpm="90" data-scale-root="C" data-scale-type="Minor">
-          <div class="qg-header">
-            <span class="qg-title">Boom-Bap</span>
-            <span class="qg-badge">90 BPM</span>
-          </div>
-          <div class="qg-desc">Classic 90s hip-hop bounce, snappy acoustic snare, 12% groove swing.</div>
-          <div class="qg-scale">Scale: C Minor</div>
-        </div>
-
-        <div class="quick-genre-card" data-genre="drill" data-bpm="142" data-scale-root="D" data-scale-type="Minor">
-          <div class="qg-header">
-            <span class="qg-title">Drill</span>
-            <span class="qg-badge">142 BPM</span>
-          </div>
-          <div class="qg-desc">Menacing sliding 808s, half-time snare, syncopated hi-hat counter-rhythms.</div>
-          <div class="qg-scale">Scale: D Minor</div>
-        </div>
-
-        <div class="quick-genre-card" data-genre="lofi" data-bpm="80" data-scale-root="C" data-scale-type="Minor">
-          <div class="qg-header">
-            <span class="qg-title">Lo-Fi</span>
-            <span class="qg-badge">80 BPM</span>
-          </div>
-          <div class="qg-desc">Relaxed chill beats with 15% swing, warm Rhodes piano, and analog vinyl feel.</div>
-          <div class="qg-scale">Scale: C Minor</div>
-        </div>
-
-        <div class="quick-genre-card" data-genre="trap" data-bpm="150" data-scale-root="F" data-scale-type="Minor">
-          <div class="qg-header">
-            <span class="qg-title">Trap</span>
-            <span class="qg-badge">150 BPM</span>
-          </div>
-          <div class="qg-desc">Deep resonant 808 bass, rapid-fire hi-hat rolls, and melodic brass chords.</div>
-          <div class="qg-scale">Scale: F Minor</div>
-        </div>
-
-        <div class="quick-genre-card" data-genre="house" data-bpm="126" data-scale-root="A" data-scale-type="Minor">
-          <div class="qg-header">
-            <span class="qg-title">House</span>
-            <span class="qg-badge">126 BPM</span>
-          </div>
-          <div class="qg-desc">Four-on-the-floor kick punch, driving offbeat open hats, and bouncy organ bass.</div>
-          <div class="qg-scale">Scale: A Minor</div>
-        </div>
-
-        <div class="quick-genre-card" data-genre="synthwave" data-bpm="122" data-scale-root="D" data-scale-type="Minor">
-          <div class="qg-header">
-            <span class="qg-title">Synthwave</span>
-            <span class="qg-badge">122 BPM</span>
-          </div>
-          <div class="qg-desc">80s retro-futuristic gated drums, rolling saw bass arps, and lush synth pads.</div>
-          <div class="qg-scale">Scale: D Minor</div>
-        </div>
+      <div class="tb-group">
+        <output id="lcd-clock" class="lcd-readout" aria-live="off">001:01:1</output>
       </div>
-    </div>
-    <div class="fl-modal-footer" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-      <button type="button" id="btn-quick-start-empty" class="fl-btn secondary" style="font-size:11px;">
-        Blank Project
-      </button>
-      <div style="display:flex;gap:8px;">
-        <button type="button" class="fl-btn secondary fl-modal-close" data-close="modal-quick-start" style="font-size:11px;">
-          Cancel
-        </button>
-        <button type="button" id="btn-quick-start-generate" class="fl-btn primary" style="font-size:11px;font-weight:700;">
-          Generate Starter Groove
-        </button>
+
+      <div class="tb-group tb-pattern">
+        <label class="tb-field" for="select-pattern">
+          <span class="tb-label">Pat</span>
+          <select id="select-pattern" class="tb-select" aria-label="Active Pattern"></select>
+        </label>
+        <button type="button" id="btn-clone-pattern" class="tb-btn tb-mini" title="Clone Pattern">+</button>
+        <label class="tb-field" for="select-bars">
+          <span class="tb-label">Len</span>
+          <select id="select-bars" class="tb-select" aria-label="Pattern Length">
+            <option value="16">1 Bar</option>
+            <option value="32">2 Bars</option>
+            <option value="64">4 Bars</option>
+          </select>
+        </label>
       </div>
-    </div>
+
+      <div class="tb-group tb-master">
+        <label class="tb-slider-field" for="input-master-vol" title="Master Output Level">
+          <span class="tb-label">Out</span>
+          <input type="range" id="input-master-vol" class="studio-slider slider-sm" min="0" max="1" step="0.01" value="0.82">
+        </label>
+        <div class="master-vu-wrap" title="Master Output Peak" aria-hidden="true">
+          <div id="master-vu-bar" class="master-vu-fill"></div>
+        </div>
+        <button type="button" id="btn-quick-start" class="tb-btn tb-accent">Kits</button>
+        <button type="button" id="btn-soft-reboot" class="tb-btn" title="Reset Audio Engine cleanly without losing work">Reset Audio</button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Studio Workspace -->
+    <main id="studio-grid">
+      <!-- Left Collapsible Instrument & Sample Browser -->
+      <aside id="browser-pane" aria-label="Sound Browser">
+        <div class="pane-header">
+          <h2 class="pane-title">Browser</h2>
+          <button type="button" id="btn-toggle-browser" class="pane-action-btn" aria-expanded="true" title="Collapse Browser">Hide</button>
+        </div>
+        <div class="browser-search-wrap">
+          <input type="search" id="browser-search" class="studio-input" placeholder="Search instruments, kits..." aria-label="Search browser">
+        </div>
+        <div id="browser-content" class="browser-scroll"></div>
+      </aside>
+
+      <!-- Center-Left Channel Rack -->
+      <section id="rack-pane" aria-label="Channel Rack">
+        <div class="pane-header">
+          <div class="pane-title-row">
+            <h2 class="pane-title">Channel Rack</h2>
+            <span id="rack-pattern-badge" class="badge-pill">Pattern A</span>
+          </div>
+          <div class="pane-actions">
+            <button type="button" id="btn-add-channel" class="pane-action-btn accent" popovertarget="menu-add-channel">+ Channel</button>
+            <button type="button" id="btn-clear-pattern" class="pane-action-btn">Clear</button>
+          </div>
+        </div>
+        <div id="rack-rows" class="rack-scroll" role="list"></div>
+      </section>
+
+      <!-- Right Tabbed Main View -->
+      <section id="work-pane" aria-label="Detail Workspace">
+        <div class="pane-header work-header">
+          <div id="work-tablist" class="work-tablist" role="tablist" aria-label="Studio Views">
+            <button type="button" role="tab" id="tab-piano-roll" aria-controls="panel-piano-roll" aria-selected="true" class="work-tab">Piano Roll</button>
+            <button type="button" role="tab" id="tab-playlist" aria-controls="panel-playlist" aria-selected="false" tabindex="-1" class="work-tab">Playlist</button>
+            <button type="button" role="tab" id="tab-mixer" aria-controls="panel-mixer" aria-selected="false" tabindex="-1" class="work-tab">Mixer</button>
+            <button type="button" role="tab" id="tab-ai-studio" aria-controls="panel-ai-studio" aria-selected="false" tabindex="-1" class="work-tab">AI Studio</button>
+          </div>
+          <button type="button" id="btn-show-browser" class="pane-action-btn" hidden>Show Browser</button>
+        </div>
+
+        <!-- TabPanel 1: Piano Roll -->
+        <section id="panel-piano-roll" role="tabpanel" aria-labelledby="tab-piano-roll" class="work-panel">
+          <div class="sub-toolbar">
+            <label class="sub-field" for="pr-channel-select">
+              <span>Track</span>
+              <select id="pr-channel-select" class="tb-select"></select>
+            </label>
+            <div class="seg-group" role="group" aria-label="Piano Roll Tool">
+              <button type="button" id="pr-tool-draw" class="seg-btn active" data-tool="draw">Draw</button>
+              <button type="button" id="pr-tool-erase" class="seg-btn" data-tool="erase">Erase</button>
+            </div>
+            <label class="sub-field" for="pr-snap-select">
+              <span>Snap</span>
+              <select id="pr-snap-select" class="tb-select">
+                <option value="1">1/16</option>
+                <option value="2">1/8</option>
+                <option value="4">1/4</option>
+                <option value="0.5">1/32</option>
+              </select>
+            </label>
+            <label class="sub-field" for="pr-scale-select">
+              <span>Scale</span>
+              <select id="pr-scale-select" class="tb-select">
+                <option value="chromatic">Chromatic</option>
+                <option value="minor" selected>Minor</option>
+                <option value="major">Major</option>
+                <option value="pentatonic">Pentatonic</option>
+              </select>
+            </label>
+            <label class="sub-field" for="pr-root-select">
+              <span>Root</span>
+              <select id="pr-root-select" class="tb-select">
+                <option value="0">C</option>
+                <option value="1">C#</option>
+                <option value="2">D</option>
+                <option value="3">D#</option>
+                <option value="4">E</option>
+                <option value="5">F</option>
+                <option value="6">F#</option>
+                <option value="7">G</option>
+                <option value="8">G#</option>
+                <option value="9">A</option>
+                <option value="10">A#</option>
+                <option value="11">B</option>
+              </select>
+            </label>
+            <button type="button" id="pr-fold-btn" class="tb-btn" aria-pressed="false" title="Show only notes inside selected scale">Fold</button>
+            <button type="button" id="pr-ghost-btn" class="tb-btn" aria-pressed="true" title="Show ghost notes from other channels">Ghost</button>
+            <label class="sub-field" for="pr-chord-select">
+              <span>Stamp</span>
+              <select id="pr-chord-select" class="tb-select">
+                <option value="single">Single Note</option>
+                <option value="minor">Minor Triad</option>
+                <option value="major">Major Triad</option>
+                <option value="min7">Minor 7th</option>
+                <option value="maj7">Major 7th</option>
+              </select>
+            </label>
+            <button type="button" id="pr-progression-btn" class="tb-btn tb-accent">Progression</button>
+            <button type="button" id="pr-clear-btn" class="tb-btn">Clear</button>
+          </div>
+          <div class="pr-stage">
+            <div class="pr-scroll-wrap" id="pr-scroll-wrap">
+              <div class="pr-canvas-layout">
+                <canvas id="pr-keys-canvas" width="60" height="720" aria-label="Piano Keyboard"></canvas>
+                <canvas id="pr-grid-canvas" width="960" height="720" aria-label="Piano Roll Note Grid"></canvas>
+              </div>
+            </div>
+            <div class="pr-velocity-bar">
+              <div class="pr-vel-label">Vel</div>
+              <canvas id="pr-vel-canvas" width="960" height="58" aria-label="Note Velocity Editor"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- TabPanel 2: Song Playlist -->
+        <section id="panel-playlist" role="tabpanel" aria-labelledby="tab-playlist" class="work-panel" hidden>
+          <div class="sub-toolbar">
+            <label class="sub-field" for="pl-paint-select">
+              <span>Paint</span>
+              <select id="pl-paint-select" class="tb-select"></select>
+            </label>
+            <button type="button" id="pl-new-pat-btn" class="tb-btn">+ New Pattern</button>
+            <button type="button" id="pl-arrange-btn" class="tb-btn tb-accent">Auto-Arrange Song</button>
+            <button type="button" id="pl-clear-btn" class="tb-btn">Clear Timeline</button>
+            <span class="toolbar-hint">Click bar to place block, drag edge to resize, right-click to remove, Shift+Click to cycle.</span>
+          </div>
+          <div class="pl-split">
+            <aside class="pl-picker" aria-label="Pattern Picker">
+              <div class="pl-picker-head">Pattern Picker</div>
+              <div id="pl-picker-list" class="pl-picker-list"></div>
+            </aside>
+            <div class="pl-timeline-scroll" id="pl-timeline-scroll">
+              <canvas id="pl-canvas" width="1728" height="440" aria-label="Song Arrangement Timeline"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- TabPanel 3: Mixer + Master Rack -->
+        <section id="panel-mixer" role="tabpanel" aria-labelledby="tab-mixer" class="work-panel" hidden>
+          <div class="mixer-rack-top">
+            <div class="rack-fx-card">
+              <div class="rack-fx-head">
+                <h3>Master Warmth</h3>
+                <select id="mx-warmth-mode" class="tb-select" aria-label="Warmth Character">
+                  <option value="soft">Soft</option>
+                  <option value="warm">Warm</option>
+                  <option value="crunch">Crunch</option>
+                </select>
+              </div>
+              <label class="fx-slider-row" for="mx-warmth-amount">
+                <span>Drive</span>
+                <input type="range" id="mx-warmth-amount" class="studio-slider" min="0" max="1" step="0.01" value="0.22">
+                <output id="mx-warmth-readout">22%</output>
+              </label>
+            </div>
+
+            <div class="rack-fx-card rack-eq-card">
+              <div class="rack-fx-head">
+                <h3>Master Equalizer</h3>
+                <button type="button" id="mx-eq-reset" class="tb-btn tb-mini">Reset</button>
+              </div>
+              <div id="mx-eq-bands" class="eq-bands-row"></div>
+            </div>
+          </div>
+
+          <div id="mixer-strips" class="mixer-strips-scroll" aria-label="Mixer Channel Strips"></div>
+        </section>
+
+        <!-- TabPanel 4: AI Studio -->
+        <section id="panel-ai-studio" role="tabpanel" aria-labelledby="tab-ai-studio" class="work-panel" hidden>
+          <div class="ai-layout">
+            <div class="ai-card ai-producer-card">
+              <div class="ai-card-head">
+                <div>
+                  <h3>BeYou AI Producer</h3>
+                  <p class="ai-subtext">Generate full arrangements, drum grooves, chord progressions, counter-melodies, and mix settings.</p>
+                </div>
+                <label class="sub-field" for="ai-model-select">
+                  <span>Engine</span>
+                  <select id="ai-model-select" class="tb-select">
+                    <option value="">Built-in Studio AI</option>
+                  </select>
+                </label>
+              </div>
+
+              <label class="ai-prompt-label" for="ai-prompt-input">Describe the track you want to produce</label>
+              <textarea id="ai-prompt-input" class="ai-textarea" rows="3" placeholder="e.g., Dark atmospheric trap beat at 142 BPM in F minor with punchy 808 glides and bell counter-melody..."></textarea>
+
+              <div class="ai-pills-section">
+                <span class="ai-pill-heading">Genre</span>
+                <div id="ai-genre-pills" class="pill-wrap"></div>
+              </div>
+
+              <div class="ai-pills-section">
+                <span class="ai-pill-heading">Mood</span>
+                <div id="ai-mood-pills" class="pill-wrap"></div>
+              </div>
+
+              <div class="ai-action-row">
+                <button type="button" id="ai-btn-produce-song" class="tb-btn tb-accent">Produce Full Song</button>
+                <button type="button" id="ai-btn-beat" class="tb-btn">Beat &amp; Chords</button>
+                <button type="button" id="ai-btn-melody" class="tb-btn">Counter-Melody</button>
+                <button type="button" id="ai-btn-mix" class="tb-btn">Auto Mix</button>
+                <button type="button" id="ai-btn-analyze" class="tb-btn">Analyze Session</button>
+              </div>
+
+              <div id="ai-log" class="ai-log" aria-live="polite">
+                <div class="ai-log-entry">
+                  <strong>Studio AI Ready</strong>
+                  <p>Pick a genre or describe a sound, then generate directly into your Channel Rack, Piano Roll, Mixer, and Song Playlist.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="ai-card ai-stem-card">
+              <h3>AI Audio Stem Generator</h3>
+              <p class="ai-subtext">Synthesize a standalone WAV audio clip and import it directly into the Channel Rack.</p>
+
+              <label class="ai-prompt-label" for="ai-stem-prompt">Audio stem description</label>
+              <input type="text" id="ai-stem-prompt" class="studio-input" placeholder="e.g., Warm analog synth pad loop in C minor">
+
+              <div class="ai-stem-controls">
+                <label class="sub-field" for="ai-stem-duration">
+                  <span>Length</span>
+                  <select id="ai-stem-duration" class="tb-select">
+                    <option value="4">4s</option>
+                    <option value="6" selected>6s</option>
+                    <option value="8">8s</option>
+                    <option value="12">12s</option>
+                  </select>
+                </label>
+                <button type="button" id="ai-btn-gen-stem" class="tb-btn tb-accent">Generate Audio Stem</button>
+              </div>
+
+              <div id="ai-stem-preview-box" class="ai-stem-preview" hidden>
+                <audio id="ai-stem-player" controls></audio>
+                <button type="button" id="ai-btn-add-stem" class="tb-btn">Add Clip to Rack</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <!-- Footer Status Bar -->
+    <footer id="statusbar">
+      <span id="status-hint">Ready — Click step pads or draw notes in Piano Roll to compose.</span>
+      <span class="status-shortcuts">Space: Play/Stop | Cmd/Ctrl+Z: Undo | Cmd/Ctrl+S: Save</span>
+    </footer>
   </div>
-</div>
 
-<!-- Modal: Extend Pattern Length -->
-<div id="modal-extend-pattern" class="fl-modal-overlay hidden">
- <div class="fl-modal-box" style="max-width: 480px;">
- <div class="fl-modal-header">
- <div class="fl-modal-title">
-   <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;vertical-align:-2px;">
-     <path d="M2 8h12M10 4l4 4-4 4M6 12l-4-4 4-4"/>
-   </svg>
-   Extend Pattern Length
- </div>
- <button class="fl-modal-close" data-close="modal-extend-pattern">&times;</button>
- </div>
- <div class="fl-modal-body">
- <!-- Current pattern info -->
- <div style="display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.03);padding:8px 12px;border-radius:6px;border:1px solid var(--border);margin-bottom:14px;">
-   <span style="font-size:11px;color:var(--text-muted);">Current Pattern: <strong id="extend-modal-pattern-name" style="color:var(--text-primary);">Pattern A</strong></span>
-   <span id="extend-modal-current-steps-badge" class="badge" style="background:#27272a;color:#a1a1aa;padding:2px 8px;border-radius:10px;font-size:10px;font-family:var(--font-mono);">1 Bar</span>
- </div>
-
- <!-- Quick presets -->
- <div class="fl-form-group">
-   <label class="fl-form-label" style="margin-bottom:6px;">Quick Extension Presets</label>
-   <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:6px;">
-     <button type="button" class="extend-preset-btn" data-steps="32" data-bars="2">2 Bars</button>
-     <button type="button" class="extend-preset-btn" data-steps="48" data-bars="3">3 Bars</button>
-     <button type="button" class="extend-preset-btn" data-steps="64" data-bars="4">4 Bars</button>
-     <button type="button" class="extend-preset-btn" data-steps="128" data-bars="8">8 Bars</button>
-   </div>
-   <div style="display:flex;gap:6px;margin-top:6px;">
-     <button type="button" class="extend-preset-btn flex-1" id="extend-preset-add-bar" style="flex:1;">+1 Bar</button>
-     <button type="button" class="extend-preset-btn flex-1" id="extend-preset-double" style="flex:1;color:var(--accent);">Double Length</button>
-   </div>
- </div>
-
- <!-- Custom target length input -->
- <div class="fl-form-group" style="margin-top:12px;">
-   <label class="fl-form-label">Target Pattern Length</label>
-   <div style="display:flex;gap:10px;align-items:center;">
-     <div style="flex:1;">
-       <div style="font-size:10px;color:var(--text-muted);margin-bottom:3px;">Total Steps (8 - 128)</div>
-       <input type="number" id="extend-target-steps" class="fl-form-input" min="8" max="128" step="16" value="32" style="font-family:var(--font-mono);font-size:13px;font-weight:600;">
-     </div>
-     <div style="flex:1;">
-       <div style="font-size:10px;color:var(--text-muted);margin-bottom:3px;">Total Bars (4/4 time)</div>
-       <input type="number" id="extend-target-bars" class="fl-form-input" min="0.5" max="8" step="0.5" value="2" style="font-family:var(--font-mono);font-size:13px;font-weight:600;">
-     </div>
-   </div>
- </div>
-
- <!-- Duplicate / Repeat Options -->
- <div class="fl-form-group" style="margin-top:14px;background:rgba(255,255,255,0.02);padding:10px 12px;border-radius:6px;border:1px solid rgba(255,255,255,0.06);">
-   <label class="fl-form-label" style="margin-bottom:8px;">Content Behavior</label>
-   <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin-bottom:8px;font-size:11px;color:#e4e4e7;">
-     <input type="radio" name="extend-content-mode" value="repeat" checked style="margin-top:2px;">
-     <div>
-       <strong>Repeat & Duplicate Groove (Recommended)</strong>
-       <div style="font-size:10px;color:var(--text-muted);">Duplicates all drum steps, velocities, and melody notes across the extended bars.</div>
-     </div>
-   </label>
-   <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:11px;color:#e4e4e7;">
-     <input type="radio" name="extend-content-mode" value="blank" style="margin-top:2px;">
-     <div>
-       <strong>Pad with Empty Steps</strong>
-       <div style="font-size:10px;color:var(--text-muted);">Keeps original pattern in the first section and leaves new bars empty for drum fills or variations.</div>
-     </div>
-   </label>
- </div>
- </div>
- <div class="fl-modal-footer">
- <button class="fl-btn-secondary" data-close="modal-extend-pattern">Cancel</button>
- <button id="btn-extend-pattern-confirm" class="fl-btn-primary">Apply & Extend Pattern</button>
- </div>
- </div>
-</div>
-
-<!-- Modal: Save Project -->
-<div id="modal-save-project" class="fl-modal-overlay hidden">
- <div class="fl-modal-box">
- <div class="fl-modal-header">
- <div class="fl-modal-title"> Save Project to Database</div>
- <button class="fl-modal-close" data-close="modal-save-project">&times;</button>
- </div>
- <div class="fl-modal-body">
- <div class="fl-form-group">
- <label class="fl-form-label">Project Title</label>
- <input type="text" id="save-project-title" class="fl-form-input" placeholder="e.g. Cyberpunk Trap Beat" value="My Project">
- </div>
- <div class="fl-form-group">
- <div style="display:flex;gap:12px;font-size:11px;color:var(--text-muted);font-family:var(--font-mono);background:rgba(255,255,255,0.02);padding:10px;border-radius:6px;border:1px solid var(--border);">
- <div>BPM: <span id="save-preview-bpm" style="color:var(--accent);font-weight:700;">140</span></div>
- <div>Channels: <span id="save-preview-channels" style="color:#a1a1aa;font-weight:700;">8</span></div>
- <div>Mode: <span style="color:#ffffff;font-weight:700;">Standard</span></div>
- </div>
- </div>
- </div>
- <div class="fl-modal-footer">
- <button class="fl-btn-secondary" data-close="modal-save-project">Cancel</button>
- <button id="btn-save-project-confirm" class="fl-btn-primary">Save to Cloud</button>
- </div>
- </div>
-</div>
-
-<!-- Modal: Cloud Projects Browser -->
-<div id="modal-cloud-projects" class="fl-modal-overlay hidden">
- <div class="fl-modal-box large">
- <div class="fl-modal-header">
- <div class="fl-modal-title"> Cloud Projects Database</div>
- <button class="fl-modal-close" data-close="modal-cloud-projects">&times;</button>
- </div>
- <div class="fl-modal-body">
- <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
- <input type="text" id="cloud-proj-search" class="fl-form-input" placeholder="Search saved projects..." style="max-width:280px;margin-bottom:0;">
- <button id="btn-modal-new-save" class="fl-btn-primary" style="padding:6px 12px;font-size:11px;">+ Save Current Project</button>
- </div>
- <div id="cloud-proj-container" class="cloud-proj-list">
- <div style="text-align:center;padding:30px;color:var(--text-muted);font-size:12px;">Loading projects from database...</div>
- </div>
- </div>
- <div class="fl-modal-footer">
- <button class="fl-btn-secondary" data-close="modal-cloud-projects">Close</button>
- </div>
- </div>
-</div>
-
-<!-- Modal: Super Admin Dashboard -->
-<div id="modal-admin-dashboard" class="fl-modal-overlay hidden">
- <div class="fl-modal-box large" style="max-width:920px;">
- <div class="fl-modal-header">
- <div class="fl-modal-title">
- <span style="color:#ffffff;"></span> BeYou Admin Dashboard
- <span class="role-badge admin" style="margin-left:6px;">SUPER ADMIN: Rahul Sharma</span>
- </div>
- <button class="fl-modal-close" data-close="modal-admin-dashboard">&times;</button>
- </div>
- <div class="admin-tabs">
- <button class="admin-tab-btn active" data-admin-tab="overview"> System Overview</button>
- <button class="admin-tab-btn" data-admin-tab="users"> User Management</button>
- <button class="admin-tab-btn" data-admin-tab="projects"> All Projects</button>
- <button class="admin-tab-btn" data-admin-tab="logs"> Audit Logs</button>
- </div>
- <div class="fl-modal-body" style="min-height:360px;">
- <!-- Tab 1: Overview -->
- <div id="admin-tab-overview" class="admin-tab-pane active">
- <div class="admin-stats-grid">
- <div class="admin-stat-card">
- <div class="admin-stat-label">Total Users</div>
- <div id="adm-stat-users" class="admin-stat-value">—</div>
- <div class="admin-stat-sub">Registered accounts</div>
- </div>
- <div class="admin-stat-card">
- <div class="admin-stat-label">Cloud Projects</div>
- <div id="adm-stat-projects" class="admin-stat-value">—</div>
- <div class="admin-stat-sub">Saved project states</div>
- </div>
- <div class="admin-stat-card">
- <div class="admin-stat-label">Active Sessions</div>
- <div id="adm-stat-sessions" class="admin-stat-value">—</div>
- <div class="admin-stat-sub">Bearer auth tokens</div>
- </div>
- <div class="admin-stat-card">
- <div class="admin-stat-label">Database Size</div>
- <div id="adm-stat-db" class="admin-stat-value">—</div>
- <div class="admin-stat-sub">SQLite storage</div>
- </div>
- </div>
- <div style="background:rgba(255,255,255,0.02);border:1px solid var(--border);border-radius:8px;padding:14px;margin-top:10px;">
- <div style="font-size:12px;font-weight:700;color:var(--text-primary);margin-bottom:10px;">Backend & AI Engine Status</div>
- <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:10px;font-size:11px;">
- <div>Audio Engine: <span id="adm-stat-engine" style="color:var(--accent);font-weight:600;">—</span></div>
- <div>Server Uptime: <span id="adm-stat-uptime" style="color:#ffffff;font-family:var(--font-mono);">—</span></div>
- <div>Super Admin: <span style="color:#a1a1aa;font-weight:600;">Rahul Sharma (username: rahul)</span></div>
- <div>Database Engine: <span style="font-family:var(--font-mono);color:var(--text-muted);">fl_studio.db (SQLite 3)</span></div>
- </div>
- </div>
- </div>
-
- <!-- Tab 2: Users -->
- <div id="admin-tab-users" class="admin-tab-pane">
- <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
- <div style="font-size:12px;font-weight:600;color:var(--text-primary);">Registered User Accounts</div>
- <button id="btn-admin-show-add-user" class="fl-btn-primary" style="padding:4px 10px;font-size:11px;">+ Add User</button>
- </div>
- <!-- Add User Form -->
- <div id="admin-add-user-form" class="hidden" style="background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;padding:12px;margin-bottom:12px;">
- <div style="font-size:11px;font-weight:700;margin-bottom:8px;color:#ffffff;">Create New User Account</div>
- <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
- <input type="text" id="adm-new-username" class="fl-form-input" placeholder="Username">
- <input type="email" id="adm-new-email" class="fl-form-input" placeholder="Email">
- <input type="password" id="adm-new-password" class="fl-form-input" placeholder="Password">
- <input type="text" id="adm-new-fullname" class="fl-form-input" placeholder="Full Name">
- </div>
- <div style="display:flex;justify-content:flex-end;gap:8px;">
- <button id="adm-cancel-add-user" class="fl-btn-secondary" style="padding:4px 10px;font-size:10px;">Cancel</button>
- <button id="adm-submit-add-user" class="fl-btn-primary" style="padding:4px 12px;font-size:10px;">Create User</button>
- </div>
- </div>
- <div class="admin-table-wrap">
- <table class="admin-table">
- <thead>
- <tr>
- <th>ID</th>
- <th>Username</th>
- <th>Full Name</th>
- <th>Role</th>
- <th>Projects</th>
- <th>Last Login</th>
- <th>Actions</th>
- </tr>
- </thead>
- <tbody id="admin-users-tbody">
- </tbody>
- </table>
- </div>
- </div>
-
- <!-- Tab 3: Projects -->
- <div id="admin-tab-projects" class="admin-tab-pane">
- <div style="font-size:12px;font-weight:600;color:var(--text-primary);margin-bottom:12px;">All Projects Across All Users</div>
- <div class="admin-table-wrap">
- <table class="admin-table">
- <thead>
- <tr>
- <th>Project ID</th>
- <th>Title</th>
- <th>Creator</th>
- <th>BPM</th>
- <th>Updated</th>
- <th>Actions</th>
- </tr>
- </thead>
- <tbody id="admin-projects-tbody">
- </tbody>
- </table>
- </div>
- </div>
-
- <!-- Tab 4: Logs -->
- <div id="admin-tab-logs" class="admin-tab-pane">
- <div style="font-size:12px;font-weight:600;color:var(--text-primary);margin-bottom:12px;">System & Audit Trail</div>
- <div class="admin-table-wrap">
- <table class="admin-table">
- <thead>
- <tr>
- <th>Time</th>
- <th>User</th>
- <th>Action</th>
- <th>Details</th>
- </tr>
- </thead>
- <tbody id="admin-logs-tbody">
- </tbody>
- </table>
- </div>
- </div>
- </div>
- <div class="fl-modal-footer">
- <button class="fl-btn-secondary" data-close="modal-admin-dashboard">Close</button>
- </div>
- </div>
-</div>
-
-<!-- Modal: User Sign In / Register -->
-<div id="modal-auth" class="fl-modal-overlay hidden">
- <div class="fl-modal-box">
- <div class="fl-modal-header">
- <div class="fl-modal-title"> Account & Authentication</div>
- <button class="fl-modal-close" data-close="modal-auth">&times;</button>
- </div>
- <div class="admin-tabs" style="padding:0 14px;">
- <button class="admin-tab-btn active" id="auth-tab-btn-login">Sign In</button>
- <button class="admin-tab-btn" id="auth-tab-btn-register">Register</button>
- </div>
- <div class="fl-modal-body">
- <!-- 1-Click Super Admin Login shortcut -->
- <div style="background:linear-gradient(135deg,rgba(255,106,0,0.15),rgba(168,85,247,0.15));border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;">
- <div>
- <div style="font-size:11px;font-weight:700;color:#ffffff;"> Rahul Sharma (Super Admin)</div>
- <div style="font-size:10px;color:var(--text-muted);">Quick sign in with Super Admin rights</div>
- </div>
- <button id="btn-quick-admin-login" class="fl-btn-primary" style="padding:4px 10px;font-size:10px;">Quick Sign In</button>
- </div>
-
- <!-- Sign In Form -->
- <div id="auth-form-login">
- <!-- Bot protection honeypot (hidden from real users) -->
- <input type="text" id="auth-login-hp" style="display:none!important;position:absolute;left:-9999px;" tabindex="-1" autocomplete="off">
- <div class="fl-form-group">
- <label class="fl-form-label">Username or Email</label>
- <input type="text" id="auth-login-user" class="fl-form-input" placeholder="e.g. rahul">
- </div>
- <div class="fl-form-group">
- <label class="fl-form-label">Password</label>
- <input type="password" id="auth-login-pass" class="fl-form-input" placeholder="Password">
- </div>
- <button id="btn-auth-login-submit" class="fl-btn-primary" style="width:100%;margin-top:8px;">Sign In</button>
- </div>
-
- <!-- Register Form -->
- <div id="auth-form-register" class="hidden">
- <!-- Bot protection honeypot (hidden from real users) -->
- <input type="text" id="auth-reg-hp" style="display:none!important;position:absolute;left:-9999px;" tabindex="-1" autocomplete="off">
- <div class="fl-form-group">
- <label class="fl-form-label">Username</label>
- <input type="text" id="auth-reg-user" class="fl-form-input" placeholder="e.g. beatmaker99 (alphanumeric, 3-30 chars)">
- </div>
- <div class="fl-form-group">
- <label class="fl-form-label">Full Name</label>
- <input type="text" id="auth-reg-fullname" class="fl-form-input" placeholder="e.g. Alex Producer">
- </div>
- <div class="fl-form-group">
- <label class="fl-form-label">Email</label>
- <input type="email" id="auth-reg-email" class="fl-form-input" placeholder="name@example.com">
- </div>
- <div class="fl-form-group">
- <label class="fl-form-label">Password</label>
- <input type="password" id="auth-reg-pass" class="fl-form-input" placeholder="Min 8 characters with numbers/symbols">
- </div>
- <button id="btn-auth-register-submit" class="fl-btn-primary" style="width:100%;margin-top:8px;">Create Account</button>
- </div>
- </div>
- <div class="fl-modal-footer">
- <button class="fl-btn-secondary" data-close="modal-auth">Cancel</button>
- </div>
- </div>
-</div>
-
-<!-- ── Scripts ──────────────────────────────────────────── -->
-<script src="js/mpg123-decoder.min.js"></script>
-<script src="js/audio-engine.js?v=20261125"></script>
-<script src="js/sequencer.js?v=20261125"></script>
-<script src="js/piano-roll.js?v=20261125"></script>
-<script src="js/mixer.js?v=20261125"></script>
-<script src="js/playlist.js?v=20261125"></script>
-<script src="js/ui.js?v=20261125"></script>
-<script src="js/auto-tune.js?v=20261125"></script>
-<script src="js/recorder.js?v=20261125"></script>
-<script src="js/ai-suggester.js?v=20261125"></script>
-<script src="js/music-tag-engine.js?v=20261125"></script>
-<script src="js/music-ai.js?v=20261125"></script>
-<script src="js/ai-producer.js?v=20261125"></script>
-<script src="js/backend-api.js?v=20261125"></script>
-<script src="js/sound-importer.js?v=20261125"></script>
-<script src="js/preset-samples.js?v=20261125"></script>
-<script src="js/song-trainer.js?v=20261125"></script>
-<script src="js/platform.js?v=20261125"></script>
-<script src="js/fl-features.js?v=20261125"></script>
-<script src="js/fl-graph-editor.js?v=20261125"></script>
-<script src="js/fl-piano-extras.js?v=20261125"></script>
-<script src="js/fl-parametric-eq.js?v=20261125"></script>
-<script src="js/fl-soundgoodizer.js?v=20261125"></script>
-<script src="js/fl-pattern-picker.js?v=20261125"></script>
-<script src="js/max-3d-avatar.js?v=20261125"></script>
-<script src="js/max-knowledge-engine.js?v=20261125"></script>
-<script src="js/max-ai-copilot.js?v=20261125"></script>
-<script src="js/drum-machine.js?v=20261125"></script>
-<script src="js/audio-editor.js?v=20261125"></script>
-<script src="js/app.js?v=20261125"></script>
-
-<!-- Global utility functions (called from inline HTML) -->
-<script>
- function sequencerRandomizeAll() {
- if (!window.app) return;
- app.sequencer.channels.forEach((_, i) => app.sequencer.randomizeChannel(i));
- app._refreshChannelRack();
- showToast(' All channels randomized!');
- }
- function sequencerClearAll() {
- if (!window.app) return;
- app.sequencer.channels.forEach((_, i) => app.sequencer.clearChannel(i));
- app._refreshChannelRack();
- showToast(' All channels cleared');
- }
-
- // Build piano roll channel selector dynamically
- document.addEventListener('DOMContentLoaded', () => {
- setTimeout(() => {
- const sel = document.getElementById('pr-channel-select');
- if (sel && window.app) {
- app.sequencer.channels.forEach((ch, i) => {
- const opt = document.createElement('option');
- opt.value = i;
- opt.textContent = ch.name;
- sel.appendChild(opt);
- });
- sel.value = app.sequencer.pianoRollChannel;
- }
- }, 200);
-
- // Mode toggle
- document.getElementById('mode-pattern')?.addEventListener('click', () => {
-   if (window.app) window.app.setPlaybackMode('pattern');
- });
- document.getElementById('mode-song')?.addEventListener('click', () => {
-   if (window.app) window.app.setPlaybackMode('song');
- });
-
- // Status step update
- document.addEventListener('keydown', () => {
- if (window.app) {
- document.getElementById('status-step').textContent =
- window.app.sequencer.isPlaying ? `${window.app.sequencer.currentStep + 1}` : '—';
- }
- });
-
- // Sync rack resize
- const rackEl = document.getElementById('channel-rack');
- const resizeHandle = document.getElementById('rack-resize');
- const rightPanel = document.getElementById('right-panel');
- if (resizeHandle && rackEl && rightPanel) {
- makeResizeHandle(resizeHandle, rackEl, rightPanel, 280, 350);
- }
-
- // CPU usage estimator (mock)
- setInterval(() => {
- const cpu = window.app && window.app.sequencer.isPlaying
- ? Math.round(5 + Math.random() * 8)
- : Math.round(1 + Math.random() * 2);
- const el = document.getElementById('status-cpu');
- if (el) el.textContent = `${cpu}%`;
- }, 1000);
- });
-</script>
-
-<!-- Modules loaded -->
-
-<!-- ═══════════════════════════════════════════════════════════
- PLATFORM MODAL OVERLAY
-═══════════════════════════════════════════════════════════ -->
-<div id="plat-modal-overlay" class="plat-modal-overlay hidden">
-
- <!-- EXPLORE MODAL -->
- <div id="explore-modal" class="plat-modal hidden">
- <div class="plat-modal-header">
- <div class="plat-modal-title">
- <span class="plat-modal-icon"></span>
- <span>Explore Beats</span>
- <span class="plat-modal-sub">Discover what the community is making</span>
- </div>
- <button class="plat-modal-close" onclick="window.platform.closeAll()">&times;</button>
- </div>
- <div class="plat-modal-toolbar">
- <div id="explore-sort-tabs" class="plat-tabs">
- <button class="plat-tab active" data-sort="recent"> Latest</button>
- <button class="plat-tab" data-sort="likes"> Top Liked</button>
- <button class="plat-tab" data-sort="plays">Most Played</button>
- </div>
- <select id="explore-genre-filter" class="plat-select">
- <option value="">All Genres</option>
- </select>
- </div>
- <div id="explore-grid" class="explore-grid plat-modal-body-scroll"></div>
- </div>
-
- <!-- PROFILE MODAL -->
- <div id="profile-modal" class="plat-modal hidden">
- <div class="plat-modal-header">
- <div class="plat-modal-title">
- <span class="plat-modal-icon"></span>
- <span>Producer Profile</span>
- </div>
- <button class="plat-modal-close" onclick="window.platform.closeAll()">&times;</button>
- </div>
- <div id="profile-modal-body" class="plat-modal-body-scroll"></div>
- </div>
-
- <!-- TRAIN MAX MODAL -->
- <div id="train-modal" class="plat-modal hidden" style="width: 860px; max-width: 95vw;">
- <div class="plat-modal-header">
- <div class="plat-modal-title">
- <span class="plat-modal-icon"></span>
- <span>Train Max AI Producer</span>
- <span class="plat-modal-sub">Teach Max real songs, audio files & custom grooves</span>
- </div>
- <button class="plat-modal-close" onclick="window.platform.closeAll()">&times;</button>
- </div>
-
- <!-- Train Max Navigation Tabs -->
- <div class="train-tabs-bar" id="train-tabs-bar">
- <button class="train-tab-btn active" data-tab="hours">Deep Music Trainer (Hours)</button>
- <button class="train-tab-btn" data-tab="song">Train from Song Audio</button>
- <button class="train-tab-btn" data-tab="daw">Train from DAW Beat</button>
- <button class="train-tab-btn" data-tab="brain">Max's Brain & Dataset</button>
- </div>
-
- <div class="plat-modal-body-scroll">
- <div id="train-stats-panel" class="train-stats-panel">
- <div class="plat-loading"><div class="plat-spinner"></div><span>Loading stats...</span></div>
- </div>
-
- <!-- TAB 0: MULTI-HOUR DEEP MUSIC TRAINER -->
- <div id="train-tab-hours" class="train-tab-pane">
- <div style="background: linear-gradient(135deg, rgba(255,106,0,0.12), rgba(0,0,0,0.4)); border: 1px solid rgba(255,106,0,0.3); border-radius: 12px; padding: 20px; margin-bottom: 18px;">
- <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px;">
- <div>
- <div style="display: flex; align-items: center; gap: 8px;">
- <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #00e676; box-shadow: 0 0 8px #00e676;" id="train-hours-status-dot"></span>
- <h3 style="margin: 0; color: #fff; font-size: 18px; font-weight: 700;">Deep Music Trainer — Hours on Music</h3>
- </div>
- <p style="margin: 6px 0 0 0; font-size: 13px; color: #a1a1aa; max-width: 620px; line-height: 1.5;">
- Train Max continuously on authentic music datasets for hours. Learns human drummer polyrhythms, ghost notes, 808 pitch slides, and harmonic cadences across 20 genres in background.
- </p>
- </div>
- <div style="display: flex; align-items: center; gap: 8px;">
- <label style="font-size: 12px; color: #a1a1aa; font-weight: 600;">Duration:</label>
- <select id="train-hours-duration-select" class="plat-input" style="width: 155px; padding: 6px 10px; font-size: 12px; font-weight: 700; background: #18181b; color: #fff;">
- <option value="1.0">1 Hour Session</option>
- <option value="2.0">2 Hours (Deep Run)</option>
- <option value="3.0" selected>3 Hours (Co-Pilot Deep Session)</option>
- <option value="4.0">4 Hours (Marathon)</option>
- <option value="8.0">8 Hours (Overnight)</option>
- <option value="0.0">Continuous (Uncapped)</option>
- <option value="0.25">15 Min (Quick Test)</option>
- </select>
- </div>
- </div>
-
- <!-- Action Controls -->
- <div style="display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap;">
- <button id="train-hours-start-btn" class="plat-btn-primary" style="background: #ffffff; color: #000000; font-weight: 700; border: none; padding: 9px 20px; font-size: 13px; cursor: pointer;">
- Start Multi-Hour Training
- </button>
- <button id="train-hours-stop-btn" class="plat-btn-secondary" style="border: 1px solid rgba(255,255,255,0.25); color: #fff; font-size: 13px; padding: 9px 18px; cursor: pointer; display: none;">
- Stop & Save Checkpoint
- </button>
- <button id="train-hours-audition-btn" class="plat-btn-secondary" style="border: 1px solid rgba(0,230,118,0.4); color: #00e676; font-size: 13px; padding: 9px 18px; cursor: pointer; background: rgba(0,230,118,0.08);">
- Audition Latest Learned Beat in DAW
- </button>
- </div>
- </div>
-
- <!-- Live Telemetry Grid -->
- <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 18px;">
- <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px; text-align: center;">
- <div style="font-size: 10px; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.5px;">Engine Status</div>
- <div id="th-stat-status" style="font-size: 15px; font-weight: 700; color: #00e676; margin-top: 4px;">Ready</div>
- </div>
- <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px; text-align: center;">
- <div style="font-size: 10px; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.5px;">Music Hours Analyzed</div>
- <div id="th-stat-audio-hours" style="font-size: 16px; font-weight: 700; color: #fff; margin-top: 4px;">0.0 hrs</div>
- </div>
- <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px; text-align: center;">
- <div style="font-size: 10px; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.5px;">Patterns Learned</div>
- <div id="th-stat-patterns" style="font-size: 16px; font-weight: 700; color: #ff9d00; margin-top: 4px;">0</div>
- </div>
- <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px; text-align: center;">
- <div style="font-size: 10px; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.5px;">Neural Loss</div>
- <div id="th-stat-loss" style="font-size: 16px; font-weight: 700; color: #00e676; margin-top: 4px;">0.014</div>
- </div>
- <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px; text-align: center;">
- <div style="font-size: 10px; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.5px;">Active Focus</div>
- <div id="th-stat-focus" style="font-size: 14px; font-weight: 700; color: #fff; margin-top: 4px;">All 20 Genres</div>
- </div>
- <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px; text-align: center;">
- <div style="font-size: 10px; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.5px;">Elapsed / Remaining</div>
- <div id="th-stat-time" style="font-size: 13px; font-weight: 700; color: #a1a1aa; margin-top: 4px; font-family: monospace;">00:00 / 02:00:00</div>
- </div>
- </div>
-
- <!-- Progress Bar -->
- <div style="background: rgba(0,0,0,0.5); border-radius: 6px; height: 10px; overflow: hidden; margin-bottom: 18px; border: 1px solid rgba(255,255,255,0.08);">
- <div id="th-progress-bar" style="height: 100%; width: 0%; background: linear-gradient(90deg, #ff5500, #ff9d00, #00e676); transition: width 0.4s ease;"></div>
- </div>
-
- <!-- Real-time Training Terminal Log -->
- <div style="background: #09090b; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 14px; font-family: JetBrains Mono, monospace;">
- <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 6px;">
- <div style="font-size: 11px; color: #a1a1aa; font-weight: 700; letter-spacing: 0.5px;">REAL-TIME NEURAL TRAINING TELEMETRY</div>
- <div style="font-size: 10px; color: #00e676;">LIVE FEED</div>
- </div>
- <div id="th-terminal-logs" style="height: 140px; overflow-y: auto; font-size: 11px; line-height: 1.6; color: #22c55e;">
- <div>[INIT] Ready to train Max on hours of music. Click 'Start Multi-Hour Training' above.</div>
- </div>
- </div>
- </div>
-
- <!-- TAB 1: SONG AUDIO TRAINER -->
- <div id="train-tab-song" class="train-tab-pane hidden">
- <div class="train-dropzone" id="train-song-dropzone">
- <div class="td-icon"></div>
- <div class="td-title">Drop any Song Audio File here (MP3, WAV, OGG, FLAC)</div>
- <div class="td-sub">or click to browse your songs — Max will extract the rhythm & tempo automatically</div>
- <input type="file" id="train-song-file-input" accept="audio/*,audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/ogg,audio/flac,audio/aac,audio/m4a,.mp3,.wav,.ogg,.flac,.m4a,.aif,.aiff" style="display:none;">
- </div>
-
- <div id="train-song-analysis-container" class="hidden" style="margin-top: 18px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,106,0,0.25); border-radius: 12px; padding: 18px;">
- <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
- <div>
- <h4 id="ts-song-name" style="margin: 0; color: #fff; font-size: 16px; font-weight: 700;">Song Name</h4>
- <span id="ts-song-meta" style="font-size: 12px; color: #a1a1aa;">Extracted 120 BPM · Hip-Hop</span>
- </div>
- <div style="display: flex; gap: 8px; align-items: center;">
- <label style="font-size: 11px; color: #a1a1aa;">Genre:</label>
- <select id="ts-genre-select" class="plat-input" style="width: 130px; padding: 5px 8px; font-size: 12px;">
- <option value="hip-hop">Hip-Hop</option>
- <option value="trap">Trap</option>
- <option value="drill">Drill</option>
- <option value="lo-fi">Lo-Fi</option>
- <option value="house">House</option>
- <option value="techno">Techno</option>
- <option value="afrobeats">Afrobeats</option>
- <option value="reggaeton">Reggaeton</option>
- <option value="r&b">R&B</option>
- <option value="pop">Pop</option>
- <option value="rock">Rock</option>
- </select>
- <label style="font-size: 11px; color: #a1a1aa;">BPM:</label>
- <input type="number" id="ts-bpm-input" class="plat-input" value="120" min="40" max="220" style="width: 65px; padding: 5px 8px; font-size: 12px;">
- </div>
- </div>
-
- <!-- Waveform Canvas -->
- <canvas id="ts-waveform-canvas" width="780" height="42" style="width: 100%; height: 42px; background: rgba(0,0,0,0.6); border-radius: 6px; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.05);"></canvas>
-
- <!-- Extracted 16-Step Pattern Grid Preview -->
- <div style="font-size: 11px; font-weight: 700; color: #ff9d00; letter-spacing: 0.5px; margin-bottom: 8px; display: flex; justify-content: space-between;">
- <span>EXTRACTED 16-STEP DRUM MATRIX</span>
- <span style="color: #a1a1aa;">Web Audio AI Rhythm Detection</span>
- </div>
- <div id="ts-matrix-grid" style="display: grid; gap: 4px; background: rgba(0,0,0,0.4); padding: 12px; border-radius: 8px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.06);"></div>
-
- <div style="display: flex; gap: 12px;">
- <button id="ts-teach-btn" class="plat-btn-primary" style="flex: 2; background: #ffffff; color: #000000; border: none; font-size: 14px; font-weight: 700; height: 38px; cursor: pointer;">
- Teach Max this Song's Beat
- </button>
- <button id="ts-load-daw-btn" class="plat-btn-secondary" style="flex: 1; border: 1px solid rgba(255,255,255,0.2); font-size: 13px; height: 38px; cursor: pointer; color: #fff;">
- Load into DAW
- </button>
- </div>
- <div id="ts-status-msg" class="plat-status hidden" style="margin-top: 10px;"></div>
- </div>
- </div>
-
- <!-- TAB 2: DAW BEAT TRAINER -->
- <div id="train-tab-daw" class="train-tab-pane hidden">
- <div class="train-submit-section">
- <div class="train-section-title"> Submit your current DAW beat to train Max</div>
- <p class="train-hint">Max learns from real beats made by the community. Your current active DAW step sequencer pattern will be saved and injected into Max's brain.</p>
-
- <div class="train-form">
- <label class="plat-label">Genre</label>
- <input class="plat-input" id="train-genre-input" placeholder="trap, lofi, drill, afrobeats, house..." maxlength="50">
-
- <label class="plat-label">Describe what makes this beat unique</label>
- <textarea class="plat-input plat-textarea" id="train-prompt-input" placeholder="e.g. Dark 808 trap with hi-hat rolls and heavy sub bass, perfect for drill" maxlength="500"></textarea>
-
- <button class="plat-btn-primary" id="train-submit-btn">
- Submit Pattern to Train Max
- </button>
- <div id="train-submit-status" class="plat-status hidden"></div>
- </div>
- </div>
- </div>
-
- <!-- TAB 3: MAX'S BRAIN & DATASET -->
- <div id="train-tab-brain" class="train-tab-pane hidden">
- <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 18px; margin-bottom: 20px;">
- <h4 style="margin: 0 0 8px 0; color: #ff9d00; font-size: 15px; font-weight: 700;"> Max's Learned Knowledge Base</h4>
- <p style="font-size: 12px; color: #a1a1aa; line-height: 1.5; margin: 0 0 14px 0;">
- Max uses dynamic pattern blending. Song uploads and submitted beats are analyzed and blended with dataset patterns to give you instant studio-grade beat generation.
- </p>
-
- <div id="brain-genres-container" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px;">
- <div class="plat-loading"><div class="plat-spinner"></div><span>Loading learned genres...</span></div>
- </div>
- </div>
-
- <div style="background: rgba(255,106,0,0.08); border: 1px solid rgba(255,106,0,0.25); border-radius: 12px; padding: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
- <div>
- <h5 style="margin: 0; color: #fff; font-size: 14px; font-weight: 700;">Google Magenta Groove MIDI Dataset</h5>
- <p style="margin: 3px 0 0 0; font-size: 12px; color: #a1a1aa;">
- Train Max on 1,000+ authentic real drummer performances across 20 genres.
- </p>
- </div>
- <button id="btn-run-groove-training" class="plat-btn-primary" style="background: #ffffff; color: #000000; border: none; white-space: nowrap; font-weight: 700;">
- Auto-Train Dataset
- </button>
- </div>
- <div id="groove-train-status" class="plat-status hidden" style="margin-top: 10px;"></div>
- </div>
-
- </div>
- </div>
-
-</div>
-
-<!-- ═══════════════════════════════════════════════════════════
- PLATFORM TOAST
-═══════════════════════════════════════════════════════════ -->
-<div id="plat-toast"></div>
-
-<!-- ═══════════════════════════════════════════════════════════
- PLATFORM CSS
-═══════════════════════════════════════════════════════════ -->
-<style>
-/* ── Overlay ──────────────────────────────────────────────────────────────── */
-.plat-modal-overlay {
- position: fixed; inset: 0; z-index: 20000;
- background: rgba(0,0,0,0.85);
- backdrop-filter: blur(10px);
- display: flex; align-items: center; justify-content: center;
- padding: 20px;
-}
-.plat-modal-overlay.hidden { display: none; }
-
-/* ── Modal Shell ──────────────────────────────────────────────────────────── */
-.plat-modal {
- background: #0f1117;
- border: 1px solid rgba(255,255,255,0.1);
- border-radius: 14px;
- box-shadow: 0 30px 80px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,106,0,0.12);
- width: 100%; max-width: 900px;
- max-height: 88vh;
- display: flex; flex-direction: column;
- overflow: hidden;
- animation: plat-pop 0.22s cubic-bezier(0.16,1,0.3,1);
-}
-.plat-modal.hidden { display: none; }
-@keyframes plat-pop {
- from { transform: scale(0.95) translateY(12px); opacity: 0; }
- to { transform: scale(1) translateY(0); opacity: 1; }
-}
-
-/* ── Modal Header ─────────────────────────────────────────────────────────── */
-.plat-modal-header {
- display: flex; align-items: center; justify-content: space-between;
- padding: 14px 18px;
- background: #0a0c11;
- border-bottom: 1px solid rgba(255,255,255,0.07);
- flex-shrink: 0;
-}
-.plat-modal-title {
- display: flex; align-items: center; gap: 9px;
- font-size: 15px; font-weight: 700; color: #fff;
-}
-.plat-modal-icon { font-size: 18px; }
-.plat-modal-sub { font-size: 11px; font-weight: 400; color: rgba(255,255,255,0.4); margin-left: 4px; }
-.plat-modal-close {
- background: none; border: none; color: rgba(255,255,255,0.4); font-size: 18px;
- cursor: pointer; border-radius: 6px; padding: 4px 8px; transition: all 0.15s;
-}
-.plat-modal-close:hover { background: rgba(255,255,255,0.1); color: #fff; }
-
-/* ── Modal Toolbar ────────────────────────────────────────────────────────── */
-.plat-modal-toolbar {
- display: flex; align-items: center; gap: 10px;
- padding: 8px 16px;
- background: #0d0f15;
- border-bottom: 1px solid rgba(255,255,255,0.06);
- flex-shrink: 0;
-}
-.plat-tabs { display: flex; gap: 3px; }
-.plat-tab {
- background: none; border: none;
- color: rgba(255,255,255,0.45); font-size: 12px; font-weight: 600;
- padding: 5px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s;
-}
-.plat-tab:hover { color: #fff; background: rgba(255,255,255,0.07); }
-.plat-tab.active { background: rgba(255,106,0,0.18); color: #ff8040; }
-.plat-select {
- background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
- border-radius: 6px; padding: 5px 10px; color: #fff; font-size: 11px;
- outline: none; cursor: pointer; margin-left: auto;
-}
-.plat-select option { background: #1a1d24; }
-
-/* ── Scrollable body ──────────────────────────────────────────────────────── */
-.plat-modal-body-scroll {
- flex: 1; overflow-y: auto; padding: 16px;
- scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.1) transparent;
-}
-
-/* ── Explore Grid ─────────────────────────────────────────────────────────── */
-.explore-grid {
- display: grid;
- grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
- gap: 12px;
-}
-.explore-card {
- background: rgba(255,255,255,0.03);
- border: 1px solid rgba(255,255,255,0.07);
- border-radius: 10px; overflow: hidden;
- transition: all 0.2s; cursor: pointer;
-}
-.explore-card:hover {
- border-color: rgba(255,106,0,0.3);
- transform: translateY(-2px);
- box-shadow: 0 8px 24px rgba(0,0,0,0.5);
-}
-/* Waveform viz */
-.ec-waveform {
- height: 64px; background: #0a0c10;
- display: flex; align-items: flex-end; gap: 2px;
- padding: 6px 10px; cursor: pointer;
-}
-.ec-bar {
- flex: 1; background: linear-gradient(to top, #ff6a00, #a855f7);
- border-radius: 2px 2px 0 0;
- animation: ec-wave 1.4s ease-in-out infinite alternate;
-}
-@keyframes ec-wave {
- from { opacity: 0.4; transform: scaleY(0.7); }
- to { opacity: 1; transform: scaleY(1); }
-}
-.explore-card:not(:hover) .ec-bar { animation-play-state: paused; }
-.ec-body { padding: 10px 12px; }
-.ec-title { font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ec-meta { display: flex; gap: 8px; margin-bottom: 8px; }
-.ec-genre { background: rgba(168,85,247,0.15); border: 1px solid rgba(168,85,247,0.25); color: #c084fc; font-size: 10px; padding: 2px 7px; border-radius: 10px; }
-.ec-bpm { font-size: 10px; color: rgba(255,255,255,0.35); font-family: monospace; align-self: center; }
-.ec-author { display: flex; align-items: center; gap: 6px; cursor: pointer; margin-bottom: 8px; }
-.ec-avatar { width: 20px; height: 20px; background: #27272a; color: #ffffff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #fff; flex-shrink: 0; }
-.ec-author span:last-child { font-size: 11px; color: rgba(255,255,255,0.55); }
-.ec-author:hover span:last-child { color: #ff8040; }
-.ec-stats { display: flex; align-items: center; gap: 10px; }
-.ec-like-btn { background: none; border: none; color: rgba(255,255,255,0.35); font-size: 11px; cursor: pointer; display: flex; align-items: center; gap: 3px; padding: 0; transition: color 0.15s; }
-.ec-like-btn:hover, .ec-like-btn.liked { color: #f43f5e; }
-.ec-plays { font-size: 11px; color: rgba(255,255,255,0.3); }
-
-/* ── Public Profile ───────────────────────────────────────────────────────── */
-.prof-header {
- display: flex; align-items: flex-start; gap: 16px;
- padding-bottom: 18px; border-bottom: 1px solid rgba(255,255,255,0.07);
- margin-bottom: 16px;
-}
-.prof-avatar-lg {
- width: 72px; height: 72px; flex-shrink: 0;
- background: #27272a; color: #ffffff;
- border-radius: 50%; display: flex; align-items: center; justify-content: center;
- font-size: 30px; font-weight: 800; color: #fff;
-}
-.prof-info { flex: 1; }
-.prof-name { font-size: 18px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 8px; }
-.prof-crown { font-size: 16px; }
-.prof-handle { font-size: 12px; color: rgba(255,255,255,0.4); margin: 2px 0 8px; }
-.prof-bio { font-size: 12.5px; color: rgba(255,255,255,0.6); line-height: 1.5; margin-bottom: 8px; }
-.prof-tags { display: flex; flex-wrap: wrap; gap: 5px; }
-.prof-tag { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: rgba(255,255,255,0.5); font-size: 10px; padding: 3px 9px; border-radius: 20px; }
-.prof-tag.muted { opacity: 0.4; }
-.prof-actions { flex-shrink: 0; }
-.prof-follow-btn {
- background: #ffffff; color: #000000;
- border: none; color: #fff; font-weight: 700; font-size: 12px;
- padding: 8px 18px; border-radius: 20px; cursor: pointer; transition: all 0.2s;
-}
-.prof-follow-btn.following { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: rgba(255,255,255,0.6); }
-.prof-follow-btn.following:hover { background: rgba(239,68,68,0.15); border-color: #ef4444; color: #ef4444; }
-.prof-edit-btn { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); color: rgba(255,255,255,0.7); font-size: 12px; padding: 7px 14px; border-radius: 8px; cursor: pointer; transition: all 0.15s; }
-.prof-edit-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
-
-.prof-stats-row { display: flex; gap: 0; border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; overflow: hidden; margin-bottom: 20px; }
-.prof-stat { flex: 1; text-align: center; padding: 12px 8px; border-right: 1px solid rgba(255,255,255,0.06); }
-.prof-stat:last-child { border-right: none; }
-.ps-val { display: block; font-size: 20px; font-weight: 800; color: #fff; font-family: monospace; }
-.ps-lbl { display: block; font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; color: rgba(255,255,255,0.35); margin-top: 2px; }
-
-.prof-section-title { font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 10px; }
-.prof-beats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
-.prof-beat-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 8px; padding: 12px; transition: all 0.18s; }
-.prof-beat-card:hover { border-color: rgba(255,106,0,0.3); background: rgba(255,106,0,0.04); }
-.pbc-title { font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pbc-meta { display: flex; gap: 8px; margin-bottom: 6px; }
-.pbc-genre { background: rgba(168,85,247,0.12); color: #c084fc; font-size: 9px; padding: 2px 6px; border-radius: 8px; }
-.pbc-stats { display: flex; gap: 8px; font-size: 11px; color: rgba(255,255,255,0.35); margin-bottom: 8px; }
-.pbc-load-btn { width: 100%; background: rgba(255,106,0,0.12); border: 1px solid rgba(255,106,0,0.25); color: #ff8040; font-size: 11px; font-weight: 600; padding: 6px; border-radius: 6px; cursor: pointer; transition: all 0.15s; }
-.pbc-load-btn:hover { background: rgba(255,106,0,0.22); }
-
-/* ── Profile edit form ────────────────────────────────────────────────────── */
-.prof-edit-section { border-top: 1px solid rgba(255,255,255,0.07); margin-top: 20px; padding-top: 16px; }
-.prof-form { display: flex; flex-direction: column; gap: 8px; max-width: 500px; }
-.char-hint { color: rgba(255,255,255,0.3); font-size: 10px; font-weight: 400; }
-
-/* ── Train Max ────────────────────────────────────────────────────────────── */
-.train-stats-panel { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 16px; margin-bottom: 20px; }
-.train-stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
-.train-stat { text-align: center; }
-.ts-val { display: block; font-size: 22px; font-weight: 800; color: #fff; font-family: monospace; }
-.ts-lbl { display: block; font-size: 9px; color: rgba(255,255,255,0.35); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
-.train-level-label { font-size: 10px; color: rgba(255,255,255,0.4); margin-bottom: 6px; }
-.train-level-track { height: 6px; background: rgba(255,255,255,0.07); border-radius: 3px; overflow: hidden; }
-.train-level-fill { height: 100%; background: linear-gradient(90deg, #ff6a00, #a855f7); border-radius: 3px; transition: width 1s ease; }
-.train-level-hint { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 6px; }
-
-.train-submit-section { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
-.train-section-title { font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 8px; }
-.train-hint { font-size: 12px; color: rgba(255,255,255,0.45); line-height: 1.6; margin-bottom: 14px; }
-.train-form { display: flex; flex-direction: column; gap: 8px; }
-
-.train-how-it-works { margin-top: 20px; }
-.train-steps { display: flex; flex-direction: column; gap: 8px; }
-.train-step { display: flex; align-items: center; gap: 10px; font-size: 12px; color: rgba(255,255,255,0.6); }
-.ts-num { width: 24px; height: 24px; background: #27272a; color: #ffffff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; flex-shrink: 0; }
-
-/* ── Shared inputs ────────────────────────────────────────────────────────── */
-.plat-label { font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 0.4px; }
-.plat-input {
- background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
- border-radius: 8px; padding: 9px 12px; font-size: 12.5px; color: #fff;
- outline: none; font-family: inherit; transition: border-color 0.2s; width: 100%; box-sizing: border-box;
-}
-.plat-input:focus { border-color: rgba(255,106,0,0.5); }
-.plat-input::placeholder { color: rgba(255,255,255,0.2); }
-.plat-textarea { resize: vertical; min-height: 80px; }
-.plat-btn-primary {
- background: #ffffff; color: #000000;
- border: none; color: #fff; font-weight: 700; font-size: 13px;
- padding: 10px 20px; border-radius: 8px; cursor: pointer;
- transition: all 0.18s; align-self: flex-start;
-}
-.plat-btn-primary:hover { filter: brightness(1.12); box-shadow: 0 0 16px rgba(255,106,0,0.4); }
-
-/* ── Status messages ──────────────────────────────────────────────────────── */
-.plat-status { font-size: 12px; font-weight: 600; padding: 7px 12px; border-radius: 6px; }
-.plat-status.hidden { display: none; }
-.plat-status.success { background: rgba(34,197,94,0.12); color: #4ade80; border: 1px solid rgba(34,197,94,0.25); }
-.plat-status.error { background: rgba(239,68,68,0.12); color: #f87171; border: 1px solid rgba(239,68,68,0.25); }
-.plat-status.loading { background: rgba(255,106,0,0.1); color: #fb923c; border: 1px solid rgba(255,106,0,0.2); }
-
-/* ── Loading / empty / error states ──────────────────────────────────────── */
-.plat-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 40px; color: rgba(255,255,255,0.4); font-size: 13px; }
-.plat-spinner { width: 28px; height: 28px; border: 3px solid rgba(255,255,255,0.1); border-top-color: #ff6a00; border-radius: 50%; animation: plat-spin 0.7s linear infinite; }
-@keyframes plat-spin { to { transform: rotate(360deg); } }
-.plat-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 48px 20px; color: rgba(255,255,255,0.3); text-align: center; font-size: 13px; }
-.plat-empty span { font-size: 36px; }
-.plat-error { color: #f87171; font-size: 13px; padding: 20px; text-align: center; }
-
-/* ── Toast ────────────────────────────────────────────────────────────────── */
-#plat-toast {
- position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
- z-index: 30000; background: #1a1d24; border: 1px solid rgba(255,255,255,0.12);
- color: #fff; font-size: 13px; font-weight: 600; padding: 10px 20px;
- border-radius: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.6);
- opacity: 0; transition: opacity 0.2s; pointer-events: none; white-space: nowrap;
-}
-#plat-toast.visible { opacity: 1; }
-
-/* ── Platform explore button in toolbar ──────────────────────────────────── */
-#plat-explore-tab {
- display: inline-flex; align-items: center; gap: 3px;
- background: rgba(168,85,247,0.12); border: 1px solid rgba(168,85,247,0.3);
- color: #c084fc; font-size: 10px; font-weight: 700;
- padding: 2px 6px; border-radius: 4px; cursor: pointer; transition: all 0.18s; height: 24px;
- white-space: nowrap; flex-shrink: 0;
-}
-#plat-explore-tab:hover { background: rgba(168,85,247,0.22); color: #fff; }
-
-#plat-train-btn {
- display: inline-flex; align-items: center; gap: 3px;
- background: rgba(255,106,0,0.12); border: 1px solid rgba(255,106,0,0.3);
- color: #fb923c; font-size: 10px; font-weight: 700;
- padding: 2px 6px; border-radius: 4px; cursor: pointer; transition: all 0.18s; height: 24px;
- white-space: nowrap; flex-shrink: 0;
-}
-#plat-train-btn:hover { background: rgba(255,106,0,0.22); color: #fff; }
-
-.hidden { display: none !important; }
-</style>
-
-<script>
-  if ('serviceWorker' in navigator && !window.electronAPI) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(err => {
-        console.warn('[SW] ServiceWorker registration failed:', err);
-      });
-    });
-  }
-</script>
+  <!-- Hidden Native File Inputs -->
+  <input type="file" id="hidden-open-project" accept=".beyou,.flclone,.json" hidden>
+  <input type="file" id="hidden-import-audio" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" hidden>
+
+  <!-- Native Popover: File Menu -->
+  <div id="menu-file" popover="auto" class="studio-menu" role="menu" aria-label="File Actions">
+    <button type="button" role="menuitem" data-file-action="new">New Empty Session</button>
+    <button type="button" role="menuitem" data-file-action="open">Open Project (.beyou)...</button>
+    <button type="button" role="menuitem" data-file-action="save">Save Project (.beyou)...</button>
+    <button type="button" role="menuitem" data-file-action="cloud">Cloud Sessions...</button>
+    <hr class="menu-sep">
+    <button type="button" role="menuitem" data-file-action="import-audio">Import Audio Sample...</button>
+    <button type="button" role="menuitem" data-file-action="export-wav">Export Mix (.wav)...</button>
+    <button type="button" role="menuitem" data-file-action="export-stems">Export Track Stems (.wav)...</button>
+    <hr class="menu-sep">
+    <button type="button" role="menuitem" data-file-action="quick-start">Starter Kits...</button>
+  </div>
+
+  <!-- Native Popover: Add Channel -->
+  <div id="menu-add-channel" popover="auto" class="studio-menu" role="menu" aria-label="Add Instrument Channel"></div>
+
+  <!-- Modal Dialog: Starter Kits -->
+  <dialog id="dialog-quick-start" class="studio-dialog" closedby="any" aria-labelledby="qs-title">
+    <div class="dialog-header">
+      <h2 id="qs-title">Starter Kits</h2>
+      <form method="dialog">
+        <button type="submit" class="dialog-close" aria-label="Close Starter Kits">Close</button>
+      </form>
+    </div>
+    <p class="dialog-desc">Load a ready-to-play groove directly into the current session.</p>
+    <div id="quick-start-grid" class="kit-grid"></div>
+  </dialog>
+
+  <!-- Modal Dialog: Cloud Projects -->
+  <dialog id="dialog-cloud-projects" class="studio-dialog" closedby="any" aria-labelledby="cloud-title">
+    <div class="dialog-header">
+      <h2 id="cloud-title">Cloud Sessions</h2>
+      <form method="dialog">
+        <button type="submit" class="dialog-close" aria-label="Close Cloud Sessions">Close</button>
+      </form>
+    </div>
+    <div class="cloud-save-row">
+      <button type="button" id="btn-cloud-save-now" class="tb-btn tb-accent">Save Current Session to Server</button>
+    </div>
+    <div id="cloud-projects-list" class="cloud-list"></div>
+  </dialog>
+
+  <!-- Toast Notification Region -->
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="/src/main.js?v=20261204"></script>
 </body>
 </html>

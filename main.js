@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * BeYou Studio — Native Desktop Application Main Process
- * Electron architecture engineered for high-performance low-latency pro audio.
+ * Low-latency Electron shell with Python AI backend orchestration and native file dialogs.
  */
 
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
@@ -15,16 +15,11 @@ let pyServerProcess = null;
 const SERVER_PORT = Number(process.env.PORT || 8000);
 const SERVER_URL = `http://127.0.0.1:${SERVER_PORT}`;
 
-// ── Audio & Real-time DAW Chromium Flags ──────────────────────────────
-// Disable throttling when window is backgrounded/minimized so audio never glitches or drops buffers
+// Real-time audio Chromium flags
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
-
-// Remove autoplay restrictions completely in desktop app mode
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-
-// Force highest priority audio thread scheduling
 app.commandLine.appendSwitch('enable-exclusive-audio');
 app.commandLine.appendSwitch('high-dpi-support', '1');
 
@@ -37,8 +32,8 @@ function createWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 680,
-    title: 'BeYou Studio — Desktop Edition',
-    backgroundColor: '#121214',
+    title: 'BeYou Studio',
+    backgroundColor: '#13161a',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 14, y: 14 },
     webPreferences: {
@@ -46,29 +41,27 @@ function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       webSecurity: true,
-      backgroundThrottling: false // Keep Web Audio synthesis running full speed in background
+      backgroundThrottling: false,
     },
-    show: false
+    show: false,
   });
 
-  // Load the live backend-served BeYou Studio app, with offline file fallback
   checkServerReady().then((ok) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (ok) {
-      mainWindow.loadURL(SERVER_URL).catch(() => mainWindow.loadFile('index.html'));
+      mainWindow.loadURL(SERVER_URL).catch(() => mainWindow?.loadFile('index.html'));
     } else {
       mainWindow.loadFile('index.html');
     }
   });
 
   mainWindow.once('ready-to-show', () => {
-    if (mainWindow) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.show();
       mainWindow.focus();
     }
   });
 
-  // Handle external link openings safely
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http:') || url.startsWith('https:')) {
       shell.openExternal(url);
@@ -83,80 +76,80 @@ function createWindow() {
   createApplicationMenu();
 }
 
-// ── Native Application Menu with Pro DAW Hotkeys ─────────────────────
 function createApplicationMenu() {
   const isMac = process.platform === 'darwin';
 
   /** @type {Array<Electron.MenuItemConstructorOptions>} */
-  const template = [
-    ...(isMac ? [{
+  const template = [];
+
+  if (isMac) {
+    template.push({
       label: 'BeYou Studio',
       submenu: [
-        { role: 'about' },
-        { type: 'separator' },
+        { role: /** @type {const} */ ('about') },
+        { type: /** @type {const} */ ('separator') },
         {
-          label: 'Preferences...',
-          accelerator: 'CmdOrCtrl+,',
-          click: () => mainWindow?.webContents.send('menu:action', 'preferences')
+          label: 'Soft Reboot Studio Window',
+          click: async () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.reloadIgnoringCache();
+            }
+          },
         },
-        { type: 'separator' },
-        { role: 'services' },
-        { type: 'separator' },
-        { role: 'hide' },
-        { role: 'hideOthers' },
-        { role: 'unhide' },
-        { type: 'separator' },
-        { role: 'quit' }
-      ]
-    }] : []),
+        { type: /** @type {const} */ ('separator') },
+        { role: /** @type {const} */ ('hide') },
+        { role: /** @type {const} */ ('hideOthers') },
+        { role: /** @type {const} */ ('unhide') },
+        { type: /** @type {const} */ ('separator') },
+        { role: /** @type {const} */ ('quit') },
+      ],
+    });
+  }
+
+  template.push(
     {
       label: 'File',
       submenu: [
         {
-          label: 'New Project',
+          label: 'New Empty Session',
           accelerator: 'CmdOrCtrl+N',
-          click: () => mainWindow?.webContents.send('menu:action', 'new-project')
+          click: () => mainWindow?.webContents.send('menu:action', 'new'),
         },
         {
-          label: 'Open Project...',
+          label: 'Open Project (.beyou)...',
           accelerator: 'CmdOrCtrl+O',
-          click: () => handleOpenProjectDialog()
+          click: async () => {
+            const opened = await pickProjectFile();
+            if (opened) mainWindow?.webContents.send('project:load-data', opened);
+          },
         },
         {
-          label: 'Save Project',
+          label: 'Save Project (.beyou)...',
           accelerator: 'CmdOrCtrl+S',
-          click: () => mainWindow?.webContents.send('menu:action', 'save-project')
+          click: () => mainWindow?.webContents.send('menu:action', 'save'),
         },
+        { type: /** @type {const} */ ('separator') },
         {
-          label: 'Save Project As...',
-          accelerator: 'CmdOrCtrl+Shift+S',
-          click: () => mainWindow?.webContents.send('menu:action', 'save-project-as')
-        },
-        { type: 'separator' },
-        {
-          label: 'Import Audio / Sample...',
+          label: 'Import Audio Sample...',
           accelerator: 'CmdOrCtrl+I',
-          click: () => handleImportAudioDialog()
+          click: async () => {
+            const audio = await pickAudioFile();
+            if (audio) mainWindow?.webContents.send('audio:imported', audio);
+          },
         },
         {
-          label: 'Sample Library / Presets',
-          accelerator: 'CmdOrCtrl+L',
-          click: () => mainWindow?.webContents.send('menu:action', 'open-library')
-        },
-        { type: 'separator' },
-        {
-          label: 'Export Master WAV...',
+          label: 'Export Mix (.wav)...',
           accelerator: 'CmdOrCtrl+E',
-          click: () => mainWindow?.webContents.send('menu:action', 'export-wav')
+          click: () => mainWindow?.webContents.send('menu:action', 'export-wav'),
         },
         {
-          label: 'Export Track Stems...',
+          label: 'Export Track Stems (.wav)...',
           accelerator: 'CmdOrCtrl+Shift+E',
-          click: () => mainWindow?.webContents.send('menu:action', 'export-stems')
+          click: () => mainWindow?.webContents.send('menu:action', 'export-stems'),
         },
-        { type: 'separator' },
-        isMac ? { role: 'close' } : { role: 'quit' }
-      ]
+        { type: /** @type {const} */ ('separator') },
+        isMac ? { role: /** @type {const} */ ('close') } : { role: /** @type {const} */ ('quit') },
+      ],
     },
     {
       label: 'Edit',
@@ -164,215 +157,119 @@ function createApplicationMenu() {
         {
           label: 'Undo',
           accelerator: 'CmdOrCtrl+Z',
-          click: () => mainWindow?.webContents.send('menu:action', 'undo')
+          click: () => mainWindow?.webContents.send('menu:action', 'undo'),
         },
         {
           label: 'Redo',
           accelerator: isMac ? 'Shift+CmdOrCtrl+Z' : 'CmdOrCtrl+Y',
-          click: () => mainWindow?.webContents.send('menu:action', 'redo')
+          click: () => mainWindow?.webContents.send('menu:action', 'redo'),
         },
-        { type: 'separator' },
-        {
-          label: 'Clear Current Pattern',
-          accelerator: 'CmdOrCtrl+Delete',
-          click: () => mainWindow?.webContents.send('menu:action', 'clear-pattern')
-        },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'selectAll' }
-      ]
+        { type: /** @type {const} */ ('separator') },
+        { role: /** @type {const} */ ('cut') },
+        { role: /** @type {const} */ ('copy') },
+        { role: /** @type {const} */ ('paste') },
+        { role: /** @type {const} */ ('selectAll') },
+      ],
     },
     {
       label: 'View',
       submenu: [
-        {
-          label: 'Channel Rack (Beat)',
-          accelerator: 'F6',
-          click: () => mainWindow?.webContents.send('menu:tab', 'channel-rack')
-        },
-        {
-          label: 'Piano Roll (Melody)',
-          accelerator: 'F7',
-          click: () => mainWindow?.webContents.send('menu:tab', 'piano-roll')
-        },
-        {
-          label: 'Playlist (Song Arrange)',
-          accelerator: 'F5',
-          click: () => mainWindow?.webContents.send('menu:tab', 'playlist')
-        },
-        {
-          label: 'Multi-Track Mixer',
-          accelerator: 'F9',
-          click: () => mainWindow?.webContents.send('menu:tab', 'mixer')
-        },
-        {
-          label: 'Audio Editor',
-          accelerator: 'F8',
-          click: () => mainWindow?.webContents.send('menu:tab', 'audio-editor')
-        },
-        { type: 'separator' },
-        {
-          label: 'Parametric EQ',
-          accelerator: 'CmdOrCtrl+K',
-          click: () => mainWindow?.webContents.send('menu:action', 'toggle-eq')
-        },
-        {
-          label: 'Soundgoodizer',
-          accelerator: 'CmdOrCtrl+G',
-          click: () => mainWindow?.webContents.send('menu:action', 'toggle-soundgoodizer')
-        },
-        { type: 'separator' },
-        { role: 'reload' },
-        { role: 'forceReload' },
-        { role: 'toggleDevTools' },
-        { type: 'separator' },
-        { role: 'togglefullscreen' }
-      ]
-    },
-    {
-      label: 'Playback',
-      submenu: [
-        {
-          label: 'Play / Pause',
-          accelerator: 'Space',
-          click: () => mainWindow?.webContents.send('menu:action', 'toggle-play')
-        },
-        {
-          label: 'Stop & Reset',
-          accelerator: 'CmdOrCtrl+.',
-          click: () => mainWindow?.webContents.send('menu:action', 'stop-play')
-        },
-        {
-          label: 'Record / Arms',
-          accelerator: 'R',
-          click: () => mainWindow?.webContents.send('menu:action', 'toggle-record')
-        },
-        {
-          label: 'Toggle Metronome',
-          accelerator: 'M',
-          click: () => mainWindow?.webContents.send('menu:action', 'toggle-metronome')
-        },
-        { type: 'separator' },
-        {
-          label: 'Switch to Pattern Mode',
-          click: () => mainWindow?.webContents.send('menu:action', 'mode-pattern')
-        },
-        {
-          label: 'Switch to Song Mode',
-          click: () => mainWindow?.webContents.send('menu:action', 'mode-song')
-        }
-      ]
-    },
-    {
-      label: 'AI Studio',
-      submenu: [
-        {
-          label: 'Open Max AI Co-Pilot',
-          accelerator: 'CmdOrCtrl+P',
-          click: () => mainWindow?.webContents.send('menu:action', 'open-copilot')
-        },
-        {
-          label: 'Generate AI Beat',
-          accelerator: 'CmdOrCtrl+B',
-          click: () => mainWindow?.webContents.send('menu:action', 'ai-beat')
-        },
-        {
-          label: 'Generate AI Melody',
-          accelerator: 'CmdOrCtrl+M',
-          click: () => mainWindow?.webContents.send('menu:action', 'ai-melody')
-        },
-        {
-          label: 'Auto-Arrange Song (48 Bars)',
-          accelerator: 'CmdOrCtrl+Shift+A',
-          click: () => mainWindow?.webContents.send('menu:action', 'auto-arrange')
-        }
-      ]
+        { label: 'Piano Roll', accelerator: 'F7', click: () => mainWindow?.webContents.send('menu:tab', 'piano-roll') },
+        { label: 'Playlist',   accelerator: 'F5', click: () => mainWindow?.webContents.send('menu:tab', 'playlist') },
+        { label: 'Mixer',      accelerator: 'F9', click: () => mainWindow?.webContents.send('menu:tab', 'mixer') },
+        { label: 'AI Studio',  accelerator: 'F8', click: () => mainWindow?.webContents.send('menu:tab', 'ai-studio') },
+        { type: /** @type {const} */ ('separator') },
+        { label: 'Reset Audio Engine', click: () => mainWindow?.webContents.send('menu:action', 'reset-audio') },
+        { type: /** @type {const} */ ('separator') },
+        { role: /** @type {const} */ ('reload') },
+        { role: /** @type {const} */ ('forceReload') },
+        { role: /** @type {const} */ ('toggleDevTools') },
+        { type: /** @type {const} */ ('separator') },
+        { role: /** @type {const} */ ('togglefullscreen') },
+      ],
     },
     {
       label: 'Window',
-      submenu: [
-        { role: 'minimize' },
-        { role: 'zoom' },
-        ...(isMac ? [
-          { type: 'separator' },
-          { role: 'front' },
-          { type: 'separator' },
-          { role: 'window' }
-        ] : [
-          { role: 'close' }
-        ])
-      ]
-    }
-  ];
+      submenu: isMac
+        ? [
+            { role: /** @type {const} */ ('minimize') },
+            { role: /** @type {const} */ ('zoom') },
+            { type: /** @type {const} */ ('separator') },
+            { role: /** @type {const} */ ('front') },
+          ]
+        : [
+            { role: /** @type {const} */ ('minimize') },
+            { role: /** @type {const} */ ('zoom') },
+            { role: /** @type {const} */ ('close') },
+          ],
+    },
+  );
 
-  const menu = Menu.buildFromTemplate(template);
-  Menu.setApplicationMenu(menu);
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-// ── Native File Dialog Handlers ─────────────────────────────────────
-async function handleOpenProjectDialog() {
-  if (!mainWindow) return;
+async function pickProjectFile() {
+  if (!mainWindow) return null;
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Open BeYou Studio Project',
     filters: [
       { name: 'BeYou Studio Project (*.beyou, *.json)', extensions: ['beyou', 'json'] },
-      { name: 'All Files (*.*)', extensions: ['*'] }
+      { name: 'All Files (*.*)', extensions: ['*'] },
     ],
-    properties: ['openFile']
+    properties: ['openFile'],
   });
-
-  if (!result.canceled && result.filePaths.length > 0) {
-    const filePath = result.filePaths[0];
-    try {
-      const content = fs.readFileSync(filePath, 'utf-8');
-      mainWindow.webContents.send('project:load-data', {
-        filePath,
-        fileName: path.basename(filePath),
-        data: JSON.parse(content)
-      });
-    } catch (err) {
-      dialog.showErrorBox('Failed to Open Project', `Error loading ${filePath}:\n${err.message}`);
-    }
+  if (result.canceled || !result.filePaths.length) return null;
+  const filePath = result.filePaths[0];
+  try {
+    const content = fs.readFileSync(filePath, 'utf-8');
+    return { filePath, fileName: path.basename(filePath), content };
+  } catch (err) {
+    dialog.showErrorBox('Failed to Open Project', `Error loading ${filePath}:\n${err instanceof Error ? err.message : String(err)}`);
+    return null;
   }
 }
 
-async function handleImportAudioDialog() {
-  if (!mainWindow) return;
+async function pickAudioFile() {
+  if (!mainWindow) return null;
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Import Audio Sample',
     filters: [
-      { name: 'Audio Files (*.wav, *.mp3, *.ogg, *.flac)', extensions: ['wav', 'mp3', 'ogg', 'flac'] },
-      { name: 'All Files (*.*)', extensions: ['*'] }
+      { name: 'Audio Files (*.wav, *.mp3, *.ogg, *.flac, *.m4a)', extensions: ['wav', 'mp3', 'ogg', 'flac', 'm4a'] },
+      { name: 'All Files (*.*)', extensions: ['*'] },
     ],
-    properties: ['openFile']
+    properties: ['openFile'],
   });
-
-  if (!result.canceled && result.filePaths.length > 0) {
-    const filePath = result.filePaths[0];
-    try {
-      const buffer = fs.readFileSync(filePath);
-      mainWindow.webContents.send('audio:imported', {
-        filePath,
-        fileName: path.basename(filePath),
-        buffer: buffer.buffer
-      });
-    } catch (err) {
-      dialog.showErrorBox('Audio Import Failed', `Could not read file:\n${err.message}`);
-    }
+  if (result.canceled || !result.filePaths.length) return null;
+  const filePath = result.filePaths[0];
+  try {
+    const buffer = fs.readFileSync(filePath);
+    return { filePath, fileName: path.basename(filePath), dataBase64: buffer.toString('base64') };
+  } catch (err) {
+    dialog.showErrorBox('Audio Import Failed', `Could not read file:\n${err instanceof Error ? err.message : String(err)}`);
+    return null;
   }
 }
 
-// ── IPC Listeners for Native Desktop Actions ────────────────────────
 ipcMain.handle('app:get-info', () => ({
-  name: 'BeYou Studio Desktop',
-  version: '2.0.0-desktop',
+  name: 'BeYou Studio',
+  version: '3.0.0',
   platform: process.platform,
-  isDesktop: true
+  isDesktop: true,
 }));
 
-ipcMain.handle('dialog:save-file', async (_event, { defaultName, content, filterType = 'project' }) => {
-  if (!mainWindow) return { canceled: true };
+ipcMain.handle('app:soft-reboot', async () => {
+  await ensureBackendServer();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.reloadIgnoringCache();
+  }
+  return { ok: true };
+});
+
+ipcMain.handle(
+  'dialog:save-file',
+  /** @param {Electron.IpcMainInvokeEvent} _event @param {{ defaultName?: string, content: string | ArrayBuffer | Uint8Array | Buffer, filterType?: string }} args */
+  async (_event, { defaultName, content, filterType = 'project' }) => {
+  if (!mainWindow) return { canceled: true, success: false };
 
   const filters = filterType === 'audio'
     ? [{ name: 'Wave Audio File (*.wav)', extensions: ['wav'] }]
@@ -380,11 +277,10 @@ ipcMain.handle('dialog:save-file', async (_event, { defaultName, content, filter
 
   const result = await dialog.showSaveDialog(mainWindow, {
     title: 'Save File',
-    defaultPath: defaultName || 'Project.beyou',
-    filters
+    defaultPath: defaultName || 'Session.beyou',
+    filters,
   });
-
-  if (result.canceled || !result.filePath) return { canceled: true };
+  if (result.canceled || !result.filePath) return { canceled: true, success: false };
 
   try {
     if (typeof content === 'string') {
@@ -392,21 +288,16 @@ ipcMain.handle('dialog:save-file', async (_event, { defaultName, content, filter
     } else if (Buffer.isBuffer(content)) {
       fs.writeFileSync(result.filePath, content);
     } else {
-      fs.writeFileSync(result.filePath, Buffer.from(content));
+      fs.writeFileSync(result.filePath, Buffer.from(/** @type {any} */ (content)));
     }
-    return { canceled: false, filePath: result.filePath };
+    return { canceled: false, success: true, filePath: result.filePath };
   } catch (err) {
-    return { canceled: false, error: err.message };
+    return { canceled: false, success: false, error: err instanceof Error ? err.message : String(err) };
   }
 });
 
-ipcMain.handle('dialog:open-project-dialog', async () => {
-  await handleOpenProjectDialog();
-});
-
-ipcMain.handle('dialog:import-audio-dialog', async () => {
-  await handleImportAudioDialog();
-});
+ipcMain.handle('dialog:open-project-dialog', () => pickProjectFile());
+ipcMain.handle('dialog:import-audio-dialog', () => pickAudioFile());
 
 /**
  * Checks whether the local BeYou Studio backend server is responding.
@@ -435,7 +326,8 @@ function checkServerReady(url = `${SERVER_URL}/health`, timeoutMs = 800) {
 async function ensureBackendServer() {
   if (await checkServerReady()) return true;
   try {
-    const pythonCmd = process.platform === 'win32' ? 'python' : 'python3';
+    const venvPy = path.join(__dirname, '.venv', 'bin', 'python');
+    const pythonCmd = fs.existsSync(venvPy) ? venvPy : (process.platform === 'win32' ? 'python' : 'python3');
     const child = spawnServerProcess(pythonCmd, [path.join(__dirname, 'server.py')], {
       cwd: __dirname,
       env: { ...process.env, PORT: String(SERVER_PORT), PYTHONUNBUFFERED: '1' },
@@ -462,7 +354,6 @@ function cleanupBackendServer() {
   }
 }
 
-// App Lifecycle
 app.whenReady().then(async () => {
   await ensureBackendServer();
   createWindow();
@@ -482,4 +373,3 @@ app.on('window-all-closed', () => {
     app.quit();
   }
 });
-

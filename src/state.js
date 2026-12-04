@@ -1,0 +1,439 @@
+/**
+ * BeYou Studio — Single Source of Truth State Store
+ * Manages channels, Pattern A-D+ banks, Playlist arrangement, Mixer/EQ, Undo/Redo, and persistence.
+ */
+
+export const INSTRUMENT_PRESETS = [
+  { id: 'kick',       name: 'Punch Kick',  type: 'drum',  color: '#ff5252', steps: [0, 4, 8, 12] },
+  { id: 'clap',       name: 'Studio Clap', type: 'drum',  color: '#ffa502', steps: [4, 12] },
+  { id: 'hihat',      name: 'Closed Hat',  type: 'drum',  color: '#2ed573', steps: [0, 2, 4, 6, 8, 10, 12, 14] },
+  { id: 'hihat_open', name: 'Open Hat',    type: 'drum',  color: '#1e90ff', steps: [6, 14] },
+  { id: 'snare',      name: 'Crisp Snare', type: 'drum',  color: '#ff6b81', steps: [4, 12] },
+  { id: 'tom',        name: 'Warm Tom',    type: 'drum',  color: '#a855f7', steps: [10, 15] },
+  { id: '808',        name: '808 Sub',     type: 'synth', color: '#00d2d3', steps: [0, 4, 8], baseMidi: 36 },
+  { id: 'rhodes',     name: 'Rhodes Keys', type: 'synth', color: '#a29bfe', steps: [0, 8], baseMidi: 60 },
+  { id: 'piano',      name: 'Felt Piano',  type: 'synth', color: '#70a1ff', steps: [0, 4, 8, 12], baseMidi: 60 },
+  { id: 'pad',        name: 'Lush Pad',    type: 'synth', color: '#6366f1', steps: [0, 8], baseMidi: 60 },
+  { id: 'pluck',      name: 'Bell Pluck',  type: 'synth', color: '#10b981', steps: [0, 3, 6, 10, 12], baseMidi: 72 },
+  { id: 'supersaw',   name: 'SuperSaw',    type: 'synth', color: '#ff7700', steps: [0, 2, 5, 9, 12], baseMidi: 72 },
+];
+
+export const DEFAULT_EQ_BANDS = [
+  { label: 'HP',  type: 'highpass',  freq: 32,    gain: 0, q: 0.7 },
+  { label: 'LS',  type: 'lowshelf',  freq: 95,    gain: 0, q: 0.7 },
+  { label: 'PK',  type: 'peaking',   freq: 320,   gain: 0, q: 1.1 },
+  { label: 'PK',  type: 'peaking',   freq: 1000,  gain: 0, q: 1.0 },
+  { label: 'PK',  type: 'peaking',   freq: 3200,  gain: 0, q: 1.0 },
+  { label: 'HS',  type: 'highshelf', freq: 8500,  gain: 0, q: 0.7 },
+  { label: 'LP',  type: 'lowpass',   freq: 18500, gain: 0, q: 0.7 },
+];
+
+function createChannel(cfg, stepsCount = 16) {
+  const steps = Array(stepsCount).fill(false);
+  (cfg.steps || []).forEach((s) => { if (s >= 0 && s < stepsCount) steps[s] = true; });
+  return {
+    id: cfg.id || `ch_${Math.random().toString(36).slice(2, 8)}`,
+    name: cfg.name,
+    color: cfg.color || '#ff7700',
+    type: cfg.type || 'drum',
+    instrument: cfg.instrument || cfg.id || 'kick',
+    steps,
+    velocity: Array(stepsCount).fill(cfg.type === 'drum' ? 0.85 : 0.80),
+    volume: cfg.volume ?? 0.85,
+    pan: cfg.pan ?? 0,
+    reverbSend: cfg.reverbSend ?? (cfg.instrument === 'rhodes' ? 0.25 : (cfg.instrument === 'supersaw' ? 0.18 : 0)),
+    delaySend: cfg.delaySend ?? (cfg.instrument === 'supersaw' ? 0.14 : (cfg.instrument === 'rhodes' ? 0.08 : 0)),
+    eq: { low: 0, mid: 0, high: 0 },
+    filterFreq: 18000,
+    muted: false,
+    solo: false,
+    notes: Array.isArray(cfg.notes) ? JSON.parse(JSON.stringify(cfg.notes)) : [],
+    audioBuffer: cfg.audioBuffer || null,
+  };
+}
+
+export function buildDefaultChannels(stepsCount = 16) {
+  return [
+    createChannel({ id: 'kick',       name: 'Kick',     type: 'drum',  instrument: 'kick',       color: '#ff5252', steps: [0, 4, 8, 12],        volume: 0.92 }, stepsCount),
+    createChannel({ id: 'clap',       name: 'Clap',     type: 'drum',  instrument: 'clap',       color: '#ffa502', steps: [4, 12],              volume: 0.78, reverbSend: 0.12 }, stepsCount),
+    createChannel({ id: 'hihat',      name: 'Hi-Hat C', type: 'drum',  instrument: 'hihat',      color: '#2ed573', steps: [0,2,4,6,8,10,12,14], volume: 0.70, pan: 0.16 }, stepsCount),
+    createChannel({ id: 'hihat_open', name: 'Hi-Hat O', type: 'drum',  instrument: 'hihat_open', color: '#1e90ff', steps: [6, 14],              volume: 0.62, pan: -0.18, reverbSend: 0.1 }, stepsCount),
+    createChannel({ id: 'snare',      name: 'Snare',    type: 'drum',  instrument: 'snare',      color: '#ff6b81', steps: [4, 12],              volume: 0.82, reverbSend: 0.10 }, stepsCount),
+    createChannel({ id: 'tom',        name: 'Tom',      type: 'drum',  instrument: 'tom',        color: '#a855f7', steps: [10, 15],             volume: 0.70, pan: -0.14 }, stepsCount),
+    createChannel({
+      id: 'bass', name: 'Bass', type: 'synth', instrument: '808', color: '#00d2d3',
+      steps: [0, 6, 8], volume: 0.90,
+      notes: [
+        { step: 0, midi: 36, length: 4, velocity: 0.90, slide: false },
+        { step: 6, midi: 39, length: 2, velocity: 0.82, slide: true },
+        { step: 8, midi: 43, length: 4, velocity: 0.88, slide: false },
+      ],
+    }, stepsCount),
+    createChannel({
+      id: 'keys', name: 'Keys', type: 'synth', instrument: 'rhodes', color: '#a29bfe',
+      steps: [0, 8], volume: 0.74, pan: -0.12, reverbSend: 0.24, delaySend: 0.08,
+      notes: [
+        { step: 0, midi: 60, length: 6, velocity: 0.72 },
+        { step: 0, midi: 63, length: 6, velocity: 0.70 },
+        { step: 0, midi: 67, length: 6, velocity: 0.70 },
+        { step: 8, midi: 58, length: 6, velocity: 0.72 },
+        { step: 8, midi: 62, length: 6, velocity: 0.70 },
+        { step: 8, midi: 65, length: 6, velocity: 0.70 },
+      ],
+    }, stepsCount),
+    createChannel({
+      id: 'lead', name: 'Lead', type: 'synth', instrument: 'supersaw', color: '#ff7700',
+      steps: [0, 3, 6, 10, 12], volume: 0.72, pan: 0.14, reverbSend: 0.20, delaySend: 0.15,
+      notes: [
+        { step: 0,  midi: 72, length: 2, velocity: 0.82 },
+        { step: 3,  midi: 75, length: 2, velocity: 0.76 },
+        { step: 6,  midi: 79, length: 2, velocity: 0.84 },
+        { step: 10, midi: 74, length: 2, velocity: 0.78 },
+        { step: 12, midi: 72, length: 3, velocity: 0.85 },
+      ],
+    }, stepsCount),
+  ];
+}
+
+export class StudioStore {
+  constructor() {
+    this._listeners = new Map();
+    this._undoStack = [];
+    this._redoStack = [];
+    this.reset(false);
+  }
+
+  reset(notify = true) {
+    this.projectTitle = 'Untitled Project';
+    this.bpm = 140;
+    this.swing = 0.04;
+    this.steps = 16;
+    this.masterVolume = 0.88;
+    this.playbackMode = 'pattern'; // 'pattern' | 'song'
+    this.metronome = false;
+    this.activePattern = 'Pattern A';
+    this.activeTab = 'piano-roll';
+    this.selectedChannelIdx = 7; // Keys by default
+    this.channels = buildDefaultChannels(this.steps);
+    this.patterns = {};
+    this.patterns[this.activePattern] = this.snapshotPattern();
+    this.playlist = {
+      bars: 48,
+      tracks: this.channels.map((ch) => ({ name: ch.name, color: ch.color, blocks: [] })),
+      sectionMarkers: [
+        { bar: 0,  length: 8,  name: 'INTRO' },
+        { bar: 8,  length: 8,  name: 'HOOK' },
+        { bar: 16, length: 16, name: 'VERSE' },
+        { bar: 32, length: 8,  name: 'CHORUS' },
+        { bar: 40, length: 8,  name: 'OUTRO' },
+      ],
+    };
+    this.eqBands = JSON.parse(JSON.stringify(DEFAULT_EQ_BANDS));
+    this.warmth = { amount: 0.18, mode: 'A' };
+    this.recordedClips = [];
+    this._undoStack = [];
+    this._redoStack = [];
+    if (notify) this.emit('reset', this);
+  }
+
+  on(event, fn) {
+    if (!this._listeners.has(event)) this._listeners.set(event, new Set());
+    this._listeners.get(event).add(fn);
+    return () => this._listeners.get(event)?.delete(fn);
+  }
+
+  emit(event, payload = null) {
+    this._listeners.get(event)?.forEach((fn) => {
+      try { fn(payload); } catch (err) { console.error(`[Store:${event}]`, err); }
+    });
+  }
+
+  snapshotPattern() {
+    return {
+      steps: this.steps,
+      patternName: this.activePattern,
+      channels: this.channels.map((c) => ({
+        name: c.name,
+        instrument: c.instrument,
+        steps: [...c.steps],
+        velocity: [...c.velocity],
+        notes: JSON.parse(JSON.stringify(c.notes || [])),
+      })),
+    };
+  }
+
+  applyPatternSnapshot(snap) {
+    if (!snap || !Array.isArray(snap.channels)) return;
+    if (snap.steps && snap.steps !== this.steps) {
+      this.steps = snap.steps;
+    }
+    this.channels.forEach((ch, idx) => {
+      const src = snap.channels[idx] || snap.channels.find((c) => c.name === ch.name);
+      if (src) {
+        ch.steps = Array.from({ length: this.steps }, (_, i) => !!src.steps?.[i]);
+        ch.velocity = Array.from({ length: this.steps }, (_, i) => src.velocity?.[i] ?? 0.8);
+        ch.notes = JSON.parse(JSON.stringify(src.notes || []));
+        if (src.instrument) ch.instrument = src.instrument;
+      } else {
+        ch.steps = Array(this.steps).fill(false);
+        ch.velocity = Array(this.steps).fill(0.8);
+        ch.notes = [];
+      }
+    });
+  }
+
+  getPatternData(patternName) {
+    if (!patternName || patternName === this.activePattern) {
+      return this.snapshotPattern();
+    }
+    return this.patterns[patternName] || null;
+  }
+
+  getPatternNames() {
+    const base = ['Pattern A', 'Pattern B', 'Pattern C', 'Pattern D'];
+    const all = new Set([...base, ...Object.keys(this.patterns || {}), this.activePattern]);
+    return Array.from(all);
+  }
+
+  switchPattern(targetName) {
+    if (!targetName || targetName === this.activePattern) return;
+    this.patterns[this.activePattern] = this.snapshotPattern();
+    if (this.patterns[targetName]) {
+      this.applyPatternSnapshot(this.patterns[targetName]);
+    } else {
+      this.channels.forEach((ch) => {
+        ch.steps = Array(this.steps).fill(false);
+        ch.velocity = Array(this.steps).fill(0.82);
+        ch.notes = [];
+      });
+      this.patterns[targetName] = this.snapshotPattern();
+    }
+    this.activePattern = targetName;
+    this.emit('pattern-changed', targetName);
+    this.emit('rack-changed');
+  }
+
+  clonePattern(sourceName = this.activePattern) {
+    this.patterns[this.activePattern] = this.snapshotPattern();
+    const src = this.getPatternData(sourceName);
+    if (!src) return null;
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    let nextName = 'Pattern B';
+    for (const l of letters) {
+      const candidate = `Pattern ${l}`;
+      if (candidate !== this.activePattern && !this.patterns[candidate]) {
+        nextName = candidate;
+        break;
+      }
+    }
+    this.patterns[nextName] = JSON.parse(JSON.stringify(src));
+    this.patterns[nextName].patternName = nextName;
+    this.switchPattern(nextName);
+    return nextName;
+  }
+
+  extendPattern(newSteps, repeat = true) {
+    newSteps = Math.max(16, Math.min(64, parseInt(newSteps, 10) || 16));
+    const oldSteps = this.steps;
+    if (newSteps === oldSteps) return;
+    this.pushUndo(`Pattern Length ${newSteps}`);
+    this.channels.forEach((ch) => {
+      const nextSteps = Array(newSteps).fill(false);
+      const nextVel = Array(newSteps).fill(0.8);
+      for (let i = 0; i < newSteps; i++) {
+        if (i < oldSteps) {
+          nextSteps[i] = !!ch.steps[i];
+          nextVel[i] = ch.velocity[i] ?? 0.8;
+        } else if (repeat) {
+          const srcIdx = i % oldSteps;
+          nextSteps[i] = !!ch.steps[srcIdx];
+          nextVel[i] = ch.velocity[srcIdx] ?? 0.8;
+        }
+      }
+      ch.steps = nextSteps;
+      ch.velocity = nextVel;
+      if (repeat && newSteps > oldSteps && ch.notes?.length) {
+        const added = [];
+        for (let offset = oldSteps; offset < newSteps; offset += oldSteps) {
+          ch.notes.forEach((n) => {
+            if (n.step + offset < newSteps) added.push({ ...n, step: n.step + offset });
+          });
+        }
+        ch.notes = ch.notes.filter((n) => n.step < newSteps).concat(added);
+      } else {
+        ch.notes = (ch.notes || []).filter((n) => n.step < newSteps);
+      }
+    });
+    this.steps = newSteps;
+    this.emit('rack-changed');
+  }
+
+  addChannel(preset) {
+    this.pushUndo(`Add ${preset.name}`);
+    const ch = createChannel({
+      ...preset,
+      steps: preset.steps || [],
+      notes: preset.notes || (preset.type === 'synth' && preset.steps?.length
+        ? preset.steps.map((s) => ({ step: s, midi: preset.baseMidi || 60, length: preset.instrument === 'pad' ? 4 : 2, velocity: 0.82 }))
+        : []),
+    }, this.steps);
+    this.channels.push(ch);
+    this.playlist.tracks.push({ name: ch.name, color: ch.color, blocks: [] });
+    this.selectedChannelIdx = this.channels.length - 1;
+    this.emit('channels-changed');
+    return this.selectedChannelIdx;
+  }
+
+  removeChannel(idx) {
+    if (this.channels.length <= 1 || idx < 0 || idx >= this.channels.length) return;
+    this.pushUndo(`Delete ${this.channels[idx].name}`);
+    this.channels.splice(idx, 1);
+    this.playlist.tracks.splice(idx, 1);
+    if (this.selectedChannelIdx >= this.channels.length) {
+      this.selectedChannelIdx = this.channels.length - 1;
+    }
+    this.emit('channels-changed');
+  }
+
+  syncChannelStepsFromNotes(channelIdx) {
+    const ch = this.channels[channelIdx];
+    if (!ch || ch.type === 'drum') return;
+    ch.steps.fill(false);
+    (ch.notes || []).forEach((n) => {
+      if (n.step >= 0 && n.step < this.steps) ch.steps[n.step] = true;
+    });
+  }
+
+  _captureFullHistory(label) {
+    this.patterns[this.activePattern] = this.snapshotPattern();
+    return {
+      label,
+      projectTitle: this.projectTitle,
+      bpm: this.bpm,
+      swing: this.swing,
+      steps: this.steps,
+      activePattern: this.activePattern,
+      selectedChannelIdx: this.selectedChannelIdx,
+      patterns: JSON.parse(JSON.stringify(this.patterns)),
+      channelsMeta: this.channels.map((c) => ({
+        id: c.id, name: c.name, color: c.color, type: c.type, instrument: c.instrument,
+        volume: c.volume, pan: c.pan, reverbSend: c.reverbSend, delaySend: c.delaySend,
+        eq: { ...c.eq }, filterFreq: c.filterFreq, muted: c.muted, solo: c.solo,
+      })),
+      playlist: JSON.parse(JSON.stringify(this.playlist)),
+    };
+  }
+
+  _restoreFullHistory(snap) {
+    if (!snap) return;
+    this.projectTitle = snap.projectTitle || this.projectTitle;
+    this.bpm = snap.bpm || 140;
+    this.swing = snap.swing ?? 0.04;
+    this.steps = snap.steps || 16;
+    this.activePattern = snap.activePattern || 'Pattern A';
+    this.patterns = JSON.parse(JSON.stringify(snap.patterns || {}));
+    if (Array.isArray(snap.channelsMeta)) {
+      while (this.channels.length < snap.channelsMeta.length) {
+        this.channels.push(createChannel(snap.channelsMeta[this.channels.length], this.steps));
+      }
+      if (this.channels.length > snap.channelsMeta.length) {
+        this.channels.length = snap.channelsMeta.length;
+      }
+      snap.channelsMeta.forEach((m, i) => Object.assign(this.channels[i], m));
+    }
+    this.selectedChannelIdx = Math.max(
+      0,
+      Math.min(this.channels.length - 1, Number(snap.selectedChannelIdx ?? this.selectedChannelIdx) || 0)
+    );
+    if (this.patterns[this.activePattern]) {
+      this.applyPatternSnapshot(this.patterns[this.activePattern]);
+    }
+    if (snap.playlist) {
+      this.playlist = JSON.parse(JSON.stringify(snap.playlist));
+    }
+    this.emit('channels-changed');
+    this.emit('pattern-changed', this.activePattern);
+    this.emit('playlist-changed');
+    this.emit('mixer-changed');
+  }
+
+  pushUndo(label = 'Edit') {
+    this._undoStack.push(this._captureFullHistory(label));
+    if (this._undoStack.length > 40) this._undoStack.shift();
+    this._redoStack = [];
+    this.emit('history-changed');
+  }
+
+  undo() {
+    if (!this._undoStack.length) return null;
+    const prev = this._undoStack.pop();
+    this._redoStack.push(this._captureFullHistory(prev.label));
+    this._restoreFullHistory(prev);
+    this.emit('history-changed');
+    return prev.label;
+  }
+
+  redo() {
+    if (!this._redoStack.length) return null;
+    const next = this._redoStack.pop();
+    this._undoStack.push(this._captureFullHistory(next.label));
+    this._restoreFullHistory(next);
+    this.emit('history-changed');
+    return next.label;
+  }
+
+  toJSON() {
+    this.patterns[this.activePattern] = this.snapshotPattern();
+    return {
+      version: '3.0.0',
+      title: this.projectTitle,
+      bpm: this.bpm,
+      swing: this.swing,
+      steps: this.steps,
+      masterVolume: this.masterVolume,
+      playbackMode: this.playbackMode,
+      activePattern: this.activePattern,
+      patterns: JSON.parse(JSON.stringify(this.patterns)),
+      channels: this.channels.map((c) => ({
+        id: c.id, name: c.name, color: c.color, type: c.type, instrument: c.instrument,
+        steps: [...c.steps], velocity: [...c.velocity], volume: c.volume, pan: c.pan,
+        reverbSend: c.reverbSend, delaySend: c.delaySend, eq: { ...c.eq },
+        filterFreq: c.filterFreq, muted: c.muted, solo: c.solo, notes: c.notes,
+      })),
+      playlist: JSON.parse(JSON.stringify(this.playlist)),
+      eqBands: JSON.parse(JSON.stringify(this.eqBands)),
+      warmth: { ...this.warmth },
+      savedAt: new Date().toISOString(),
+    };
+  }
+
+  fromJSON(data) {
+    if (!data || typeof data !== 'object') return;
+    this.projectTitle = data.title || 'Untitled Project';
+    this.bpm = Math.max(40, Math.min(260, Number(data.bpm) || 140));
+    this.swing = Math.max(0, Math.min(0.6, Number(data.swing) || 0));
+    this.steps = Math.max(16, Math.min(64, Number(data.steps) || 16));
+    this.masterVolume = Number(data.masterVolume ?? 0.88);
+    this.playbackMode = data.playbackMode === 'song' ? 'song' : 'pattern';
+    this.activePattern = data.activePattern || 'Pattern A';
+    if (Array.isArray(data.channels) && data.channels.length) {
+      this.channels = data.channels.map((c) => createChannel(c, this.steps));
+    }
+    this.selectedChannelIdx = Math.max(0, Math.min(this.channels.length - 1, this.selectedChannelIdx));
+    this.patterns = data.patterns ? JSON.parse(JSON.stringify(data.patterns)) : {};
+    this.patterns[this.activePattern] = this.snapshotPattern();
+    if (data.playlist) {
+      this.playlist = JSON.parse(JSON.stringify(data.playlist));
+    } else {
+      this.playlist.tracks = this.channels.map((c) => ({ name: c.name, color: c.color, blocks: [] }));
+    }
+    if (Array.isArray(data.eqBands) && data.eqBands.length === 7) {
+      this.eqBands = JSON.parse(JSON.stringify(data.eqBands));
+    }
+    if (data.warmth) this.warmth = { ...this.warmth, ...data.warmth };
+    this.emit('channels-changed');
+    this.emit('pattern-changed', this.activePattern);
+    this.emit('playlist-changed');
+    this.emit('mixer-changed');
+  }
+}

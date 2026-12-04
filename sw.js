@@ -1,86 +1,51 @@
 /**
- * BeYou Studio — Service Worker
- * Enables offline caching, background resilience, and desktop PWA installation.
+ * BeYou Studio — Service Worker (Network-first for app assets)
  */
 
-const CACHE_NAME = 'beyou-studio-daw-v20261125';
-const ASSETS_TO_CACHE = [
-  './',
-  './index.html',
-  './css/main.css?v=20261125',
-  './js/mpg123-decoder.min.js',
-  './js/audio-engine.js?v=20261125',
-  './js/sequencer.js?v=20261125',
-  './js/piano-roll.js?v=20261125',
-  './js/mixer.js?v=20261125',
-  './js/playlist.js?v=20261125',
-  './js/ui.js?v=20261125',
-  './js/auto-tune.js?v=20261125',
-  './js/recorder.js?v=20261125',
-  './js/ai-suggester.js?v=20261125',
-  './js/music-tag-engine.js?v=20261125',
-  './js/music-ai.js?v=20261125',
-  './js/ai-producer.js?v=20261125',
-  './js/backend-api.js?v=20261125',
-  './js/sound-importer.js?v=20261125',
-  './js/preset-samples.js?v=20261125',
-  './js/song-trainer.js?v=20261125',
-  './js/platform.js?v=20261125',
-  './js/fl-features.js?v=20261125',
-  './js/fl-graph-editor.js?v=20261125',
-  './js/fl-piano-extras.js?v=20261125',
-  './js/fl-parametric-eq.js?v=20261125',
-  './js/fl-soundgoodizer.js?v=20261125',
-  './js/fl-pattern-picker.js?v=20261125',
-  './js/max-3d-avatar.js?v=20261125',
-  './js/max-knowledge-engine.js?v=20261125',
-  './js/max-ai-copilot.js?v=20261125',
-  './js/drum-machine.js?v=20261125',
-  './js/audio-editor.js?v=20261125',
-  './js/app.js?v=20261125'
+const CACHE_NAME = 'beyou-studio-v20261204';
+const APP_SHELL = [
+  '/',
+  '/index.html',
+  '/manifest.json',
+  '/css/studio.css?v=20261204',
+  '/src/main.js?v=20261204',
+  '/src/state.js',
+  '/src/audio/engine.js',
+  '/src/audio/exporter.js',
+  '/src/ai/client.js'
 ];
 
-self.addEventListener('install', event => {
+self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll(ASSETS_TO_CACHE).catch(err => {
-        console.warn('[SW] Pre-caching partial failure (expected during dev):', err);
-      });
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(APP_SHELL).catch(() => null))
+      .then(() => self.skipWaiting())
   );
 });
 
-self.addEventListener('activate', event => {
+self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then(keys => {
-      return Promise.all(
-        keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
-      );
-    }).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', event => {
+self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
 
-  // Cache first for static local assets, network fallback
-  if (url.origin === location.origin) {
-    event.respondWith(
-      caches.match(event.request).then(cached => {
-        if (cached) return cached;
-        return fetch(event.request).then(response => {
-          if (!response || response.status !== 200 || response.type !== 'basic') {
-            return response;
-          }
-          const responseToCache = response.clone();
-          caches.open(CACHE_NAME).then(cache => {
-            cache.put(event.request, responseToCache);
-          });
-          return response;
-        });
+  // Network-first strategy so code edits take effect immediately without stale cache issues.
+  event.respondWith(
+    fetch(event.request)
+      .then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return res;
       })
-    );
-  }
+      .catch(() => caches.match(event.request))
+  );
 });
-
