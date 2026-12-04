@@ -102,7 +102,7 @@ function bootstrap() {
   const transport = initTransportUI({ store, engine, exporter, aiClient, onSelectTab: selectTab });
   initBrowserUI({ store, engine, aiClient });
   initChannelRackUI({ store, engine, onSelectTab: selectTab });
-  initPianoRollUI({ store, engine });
+  initPianoRollUI({ store, engine, aiClient });
   initPlaylistUI({ store, engine, aiClient });
   initMixerUI({ store, engine });
   initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab: selectTab });

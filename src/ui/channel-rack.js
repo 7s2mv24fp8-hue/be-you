@@ -1,5 +1,5 @@
 /**
- * BeYou Studio — FL-Style Channel Rack & Step Sequencer
+ * BeYou Studio — Hardware FL-Style Channel Rack & Step Sequencer
  */
 import { INSTRUMENT_PRESETS } from '../state.js';
 import { showToast, setStatusHint } from './utils.js';
@@ -10,7 +10,6 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
   const btnClearPattern = document.getElementById('btn-clear-pattern');
   const menuAddChannel = document.getElementById('menu-add-channel');
 
-  // Create reusable Channel Actions Popover dynamically once
   const chActionMenu = document.createElement('div');
   chActionMenu.id = 'menu-channel-actions';
   chActionMenu.setAttribute('popover', 'auto');
@@ -69,7 +68,6 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
     }
   });
 
-  // Populate Add Instrument Popover
   function renderAddMenu() {
     menuAddChannel.innerHTML = '';
     INSTRUMENT_PRESETS.forEach((preset) => {
@@ -106,19 +104,19 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
       row.className = 'rack-row';
       row.setAttribute('role', 'listitem');
       if (chIdx === store.selectedChannelIdx) row.classList.add('selected');
-      row.style.setProperty('--ch-color', ch.color || '#ff7700');
+      row.style.setProperty('--ch-color', ch.color || '#ff881a');
 
-      // Left Channel Controls
       const meta = document.createElement('div');
       meta.className = 'rack-ch-meta';
 
-      const muteBtn = document.createElement('button');
-      muteBtn.type = 'button';
-      muteBtn.className = `rack-ms-btn${ch.muted ? ' muted' : ''}`;
-      muteBtn.textContent = 'M';
-      muteBtn.title = `Mute ${ch.name}`;
-      muteBtn.setAttribute('aria-pressed', String(!!ch.muted));
-      muteBtn.addEventListener('click', () => {
+      // Iconic FL Green Mute LED + Solo toggle + Micro Pan/Vol Sliders
+      const ledBtn = document.createElement('button');
+      ledBtn.type = 'button';
+      ledBtn.className = `rack-led-btn${ch.muted ? ' muted' : ''}`;
+      ledBtn.title = `Mute / Unmute ${ch.name}`;
+      ledBtn.setAttribute('aria-label', `Toggle ${ch.name} mute`);
+      ledBtn.setAttribute('aria-pressed', String(!ch.muted));
+      ledBtn.addEventListener('click', () => {
         ch.muted = !ch.muted;
         engine.syncTracksFromStore();
         store.emit('mixer-changed');
@@ -138,10 +136,43 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
         render();
       });
 
+      const microMix = document.createElement('div');
+      microMix.className = 'rack-micro-mix';
+
+      const panSlider = document.createElement('input');
+      panSlider.type = 'range';
+      panSlider.className = 'rack-micro-slider';
+      panSlider.min = '-1';
+      panSlider.max = '1';
+      panSlider.step = '0.05';
+      panSlider.value = String(ch.pan || 0);
+      panSlider.title = `${ch.name} Pan`;
+      panSlider.setAttribute('aria-label', `${ch.name} pan`);
+      panSlider.addEventListener('input', () => {
+        ch.pan = Number(panSlider.value);
+        engine.syncTracksFromStore();
+      });
+
+      const volSlider = document.createElement('input');
+      volSlider.type = 'range';
+      volSlider.className = 'rack-micro-slider';
+      volSlider.min = '0';
+      volSlider.max = '1.2';
+      volSlider.step = '0.02';
+      volSlider.value = String(ch.volume ?? 0.85);
+      volSlider.title = `${ch.name} Volume`;
+      volSlider.setAttribute('aria-label', `${ch.name} volume`);
+      volSlider.addEventListener('input', () => {
+        ch.volume = Number(volSlider.value);
+        engine.syncTracksFromStore();
+      });
+
+      microMix.append(panSlider, volSlider);
+
       const chBtn = document.createElement('button');
       chBtn.type = 'button';
       chBtn.className = 'rack-ch-btn';
-      chBtn.title = `Select ${ch.name} and edit Piano Roll`;
+      chBtn.title = `Select ${ch.name} -> Piano Roll`;
       const nameSpan = document.createElement('span');
       nameSpan.className = 'rack-ch-name';
       nameSpan.textContent = ch.name;
@@ -156,28 +187,27 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
         });
         store.emit('channels-changed');
         onSelectTab('piano-roll');
-        setStatusHint(`Selected ${ch.name} in Piano Roll.`);
+        setStatusHint(`Editing ${ch.name} in Piano Roll.`);
       });
 
       const moreBtn = document.createElement('button');
       moreBtn.type = 'button';
       moreBtn.className = 'rack-more-btn';
       moreBtn.textContent = '...';
-      moreBtn.title = `Channel options for ${ch.name}`;
+      moreBtn.title = `Options for ${ch.name}`;
       moreBtn.addEventListener('click', (event) => {
         targetChannelIdx = chIdx;
         if (typeof chActionMenu.showPopover === 'function') {
           const rect = moreBtn.getBoundingClientRect();
           chActionMenu.style.position = 'fixed';
-          chActionMenu.style.top = `${Math.min(window.innerHeight - 240, rect.bottom + 4)}px`;
-          chActionMenu.style.left = `${Math.min(window.innerWidth - 210, rect.left)}px`;
+          chActionMenu.style.top = `${Math.min(window.innerHeight - 220, rect.bottom + 4)}px`;
+          chActionMenu.style.left = `${Math.min(window.innerWidth - 200, rect.left)}px`;
           chActionMenu.showPopover({ source: event.currentTarget });
         }
       });
 
-      meta.append(muteBtn, soloBtn, chBtn, moreBtn);
+      meta.append(ledBtn, soloBtn, microMix, chBtn, moreBtn);
 
-      // Step Pads Grid (no numbers printed on pads; visual 4-beat grouping in CSS)
       const stepGrid = document.createElement('div');
       stepGrid.className = 'step-grid';
       stepGrid.style.setProperty('--step-cols', String(store.steps));
@@ -213,7 +243,6 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
           store.emit('rack-changed');
         });
 
-        // Right-click erases step & any matching notes cleanly
         pad.addEventListener('contextmenu', (e) => {
           e.preventDefault();
           if (!ch.steps[s]) return;
@@ -234,8 +263,7 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
   function updatePlayhead(step) {
     const pads = rowsContainer.querySelectorAll('.step-pad');
     pads.forEach((pad) => {
-      const active = Number(pad.dataset.step) === step;
-      pad.classList.toggle('playhead', active);
+      pad.classList.toggle('playhead', Number(pad.dataset.step) === step);
     });
   }
 

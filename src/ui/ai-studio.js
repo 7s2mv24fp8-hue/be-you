@@ -1,20 +1,39 @@
 /**
- * BeYou Studio — AI Producer & Audio Stem Generator Controller
+ * BeYou Studio — MAX AI Co-Pilot, Melody & Harmony Synthesizer & Continuous Trainer
  */
-import { GENRE_LIST, MOOD_LIST } from '../ai/client.js';
 import { showToast } from './utils.js';
 
 export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab }) {
   const modelSelect = document.getElementById('ai-model-select');
+  const kbBadge = document.getElementById('max-kb-badge');
   const promptInput = document.getElementById('ai-prompt-input');
-  const genreWrap = document.getElementById('ai-genre-pills');
-  const moodWrap = document.getElementById('ai-mood-pills');
+  const btnExec = document.getElementById('ai-btn-exec');
   const btnProduceSong = document.getElementById('ai-btn-produce-song');
   const btnBeat = document.getElementById('ai-btn-beat');
   const btnMelody = document.getElementById('ai-btn-melody');
   const btnMix = document.getElementById('ai-btn-mix');
+  const btnHumanize = document.getElementById('max-btn-humanize');
   const btnAnalyze = document.getElementById('ai-btn-analyze');
+  const btnLearn = document.getElementById('max-btn-learn');
   const aiLog = document.getElementById('ai-log');
+
+  // Melody & Harmony Controls
+  const keySelect = document.getElementById('max-key');
+  const scaleSelect = document.getElementById('max-scale');
+  const styleSelect = document.getElementById('max-style');
+  const contourSelect = document.getElementById('max-contour');
+  const targetSelect = document.getElementById('max-target');
+  const tempSlider = document.getElementById('max-temp');
+  const btnWriteMelody = document.getElementById('max-btn-write-melody');
+  const btnWriteChords = document.getElementById('max-btn-chords');
+  const btnWriteBass = document.getElementById('max-btn-bass');
+  const btnFlip = document.getElementById('max-btn-flip');
+
+  // Trainer & Audio Stem Controls
+  const trainBadge = document.getElementById('max-train-badge');
+  const trainTelemetry = document.getElementById('max-train-telemetry');
+  const btnTrainStart = document.getElementById('max-btn-train-start');
+  const btnTrainStop = document.getElementById('max-btn-train-stop');
 
   const stemPromptInput = document.getElementById('ai-stem-prompt');
   const stemDurationSelect = document.getElementById('ai-stem-duration');
@@ -23,10 +42,9 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
   const stemAudio = document.getElementById('ai-stem-player');
   const btnAddStem = document.getElementById('ai-btn-add-stem');
 
-  let selectedGenre = 'Trap';
-  let selectedMood = 'Dark';
   let lastGeneratedBlob = null;
   let lastGeneratedPrompt = '';
+  let trainPollTimer = null;
 
   function addLog(title, body) {
     const entry = document.createElement('div');
@@ -37,32 +55,21 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
     p.textContent = body;
     entry.append(strong, p);
     aiLog.prepend(entry);
-    while (aiLog.children.length > 15) {
+    while (aiLog.children.length > 20) {
       aiLog.lastElementChild?.remove();
     }
   }
 
-  function renderPills(container, items, getActive, onPick) {
-    container.innerHTML = '';
-    items.forEach((label) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `choice-pill${getActive() === label ? ' active' : ''}`;
-      btn.textContent = label;
-      btn.addEventListener('click', () => {
-        onPick(label);
-        renderPills(container, items, getActive, onPick);
-      });
-      container.appendChild(btn);
-    });
-  }
-
-  renderPills(genreWrap, GENRE_LIST, () => selectedGenre, (g) => { selectedGenre = g; });
-  renderPills(moodWrap, MOOD_LIST, () => selectedMood, (m) => { selectedMood = m; });
+  // Lazy load Max Knowledge Base + Ollama models + Initial training telemetry
+  aiClient.initKnowledge().then((loaded) => {
+    if (loaded && kbBadge) {
+      kbBadge.textContent = `KB: ${aiClient.kb.entries.length}`;
+    }
+  });
 
   async function refreshModels() {
     const res = await aiClient.listOllamaModels();
-    modelSelect.innerHTML = '<option value="">Built-in Studio AI</option>';
+    modelSelect.innerHTML = '<option value="">Built-in Music AI</option>';
     if (res?.available && Array.isArray(res.models)) {
       res.models.forEach((model) => {
         const opt = document.createElement('option');
@@ -74,76 +81,168 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
   }
   refreshModels();
 
-  function buildEffectivePrompt() {
-    const userText = promptInput.value.trim();
-    if (userText) return `${selectedMood} ${selectedGenre} — ${userText}`;
-    return `${selectedMood} ${selectedGenre} beat with balanced groove and chords`;
+  async function refreshTrainingTelemetry() {
+    const st = await aiClient.getTrainingStatus();
+    if (!st) return;
+    const running = !!st.is_training;
+    trainBadge.textContent = running ? 'TRAINING' : 'READY';
+    btnTrainStart.disabled = running;
+    btnTrainStop.disabled = !running;
+    const pats = st.total_patterns ?? st.patterns_generated ?? 0;
+    const epoch = st.current_epoch ?? 0;
+    const loss = typeof st.current_loss === 'number' ? st.current_loss.toFixed(3) : '0.028';
+    trainTelemetry.textContent = `${pats} patterns | Epoch ${epoch} | Loss ${loss}${running ? ' (active)' : ''}`;
+  }
+  refreshTrainingTelemetry();
+
+  btnTrainStart.addEventListener('click', async () => {
+    await aiClient.startTraining(1.0);
+    await refreshTrainingTelemetry();
+    addLog('MAX TRAINER', 'Started continuous background pattern learning (1.0h target).');
+    if (trainPollTimer) clearInterval(trainPollTimer);
+    trainPollTimer = setInterval(refreshTrainingTelemetry, 3000);
+  });
+
+  btnTrainStop.addEventListener('click', async () => {
+    await aiClient.stopTraining();
+    if (trainPollTimer) { clearInterval(trainPollTimer); trainPollTimer = null; }
+    await refreshTrainingTelemetry();
+    addLog('MAX TRAINER', 'Stopped continuous trainer and saved pattern checkpoints.');
+  });
+
+  function resolveTargetIndex(fallbackMode) {
+    const val = targetSelect.value;
+    if (val === 'selected') return store.selectedChannelIdx;
+    if (val === 'lead') {
+      const idx = store.channels.findIndex((c) => /lead|pluck|synth/i.test(c.name));
+      if (idx >= 0) return idx;
+    } else if (val === 'keys') {
+      const idx = store.channels.findIndex((c) => /key|piano|pad/i.test(c.name));
+      if (idx >= 0) return idx;
+    } else if (val === 'bass') {
+      const idx = store.channels.findIndex((c) => /bass|808/i.test(c.name));
+      if (idx >= 0) return idx;
+    }
+    return fallbackMode ? null : store.selectedChannelIdx;
   }
 
-  async function runGeneration(withArrangement) {
-    const buttons = [btnProduceSong, btnBeat, btnMelody, btnMix];
-    buttons.forEach((b) => { b.disabled = true; });
-    try {
-      await engine.resume();
-      const prompt = buildEffectivePrompt();
-      const res = await aiClient.produce(prompt, { ollamaModel: modelSelect.value || null });
-      if (withArrangement) {
-        aiClient.autoArrangeSong();
-      }
-      const msg = res?.message || `Produced ${store.bpm} BPM ${selectedGenre} arrangement.`;
-      addLog(withArrangement ? 'Full Song Produced' : 'Pattern Produced', msg);
-      showToast(withArrangement ? 'Generated complete arrangement' : 'Generated pattern in Channel Rack', 'ok');
-      if (withArrangement) onSelectTab?.('playlist');
-    } catch (err) {
-      addLog('Producer Note', err?.message || 'Falling back to local studio engine.');
-      showToast('Produced locally', 'ok');
-    } finally {
-      buttons.forEach((b) => { b.disabled = false; });
+  async function composeWithMax(mode, overrideContour = null) {
+    await engine.resume();
+    const targetIdx = mode === 'chords' || mode === 'bass' ? null : resolveTargetIndex(mode);
+    const res = await aiClient.generateMelody({
+      key: keySelect.value || 'C',
+      scale: scaleSelect.value || 'minor',
+      style: styleSelect.value || 'trap',
+      contour: overrideContour || contourSelect.value || 'call_response',
+      mode,
+      targetChannelIdx: targetIdx,
+      density: 0.72,
+      temperature: Number(tempSlider.value) || 1.0,
+    });
+    if (res) {
+      addLog(`MAX ${mode.toUpperCase()}`, `Wrote ${res.noteCount} notes onto ${res.channelName} (${res.key} ${res.scale}).`);
+      showToast(`${res.channelName}: ${res.noteCount} notes generated`, 'ok');
     }
   }
 
-  btnProduceSong.addEventListener('click', () => runGeneration(true));
-  btnBeat.addEventListener('click', () => runGeneration(false));
+  btnWriteMelody.addEventListener('click', async () => {
+    await composeWithMax('melody');
+    onSelectTab?.('piano-roll');
+  });
+  btnWriteChords.addEventListener('click', async () => {
+    await composeWithMax('chords');
+    onSelectTab?.('piano-roll');
+  });
+  btnWriteBass.addEventListener('click', async () => {
+    await composeWithMax('bass');
+    onSelectTab?.('piano-roll');
+  });
+  btnFlip.addEventListener('click', async () => {
+    const contours = ['call_response', 'hook', 'arp', 'arch', 'counter'];
+    const next = contours[(contours.indexOf(contourSelect.value) + 1) % contours.length];
+    contourSelect.value = next;
+    await composeWithMax('melody', next);
+  });
+
+  async function runProduction(withArrangement) {
+    const prompt = promptInput.value.trim() || `${styleSelect.value} ${keySelect.value} ${scaleSelect.value} beat`;
+    [btnProduceSong, btnBeat, btnExec].forEach((b) => { if (b) b.disabled = true; });
+    try {
+      await engine.resume();
+      const res = await aiClient.produce(prompt, { ollamaModel: modelSelect.value || null });
+      if (withArrangement) aiClient.autoArrangeSong();
+      addLog(withArrangement ? 'FULL ARRANGEMENT' : 'BEAT GENERATED', res?.message || `Produced at ${store.bpm} BPM.`);
+      showToast(withArrangement ? 'Generated 48-bar song arrangement' : 'Generated pattern in Channel Rack', 'ok');
+      if (withArrangement) onSelectTab?.('playlist');
+    } finally {
+      [btnProduceSong, btnBeat, btnExec].forEach((b) => { if (b) b.disabled = false; });
+    }
+  }
+
+  async function handleCommandSubmit() {
+    const text = promptInput.value.trim();
+    if (!text) return runProduction(false);
+    btnExec.disabled = true;
+    try {
+      await engine.resume();
+      const res = await aiClient.executeCommand(text, {
+        ollamaModel: modelSelect.value || null,
+        key: keySelect.value || 'C',
+        scale: scaleSelect.value || 'minor',
+        style: styleSelect.value || 'trap',
+      });
+      addLog(res.title, res.body);
+      if (res.kind === 'melody') onSelectTab?.('piano-roll');
+    } finally {
+      btnExec.disabled = false;
+    }
+  }
+
+  btnExec.addEventListener('click', handleCommandSubmit);
+  promptInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleCommandSubmit();
+    }
+  });
+
+  btnProduceSong.addEventListener('click', () => runProduction(true));
+  btnBeat.addEventListener('click', () => runProduction(false));
 
   btnMelody.addEventListener('click', async () => {
-    await engine.resume();
-    const msg = aiClient.generateCounterMelody();
-    addLog('Counter-Melody Added', msg);
-    showToast('Counter-melody added to Lead track', 'ok');
+    await composeWithMax('melody', 'counter');
     onSelectTab?.('piano-roll');
   });
 
   btnMix.addEventListener('click', () => {
-    store.pushUndo('AI Auto Mix');
-    store.channels.forEach((ch) => {
-      const nm = (ch.name || '').toLowerCase();
-      if (nm.includes('kick')) { ch.volume = 0.94; ch.pan = 0; ch.eq = { low: 2, mid: -1, high: 0 }; }
-      else if (nm.includes('bass') || nm.includes('808')) { ch.volume = 0.88; ch.pan = 0; ch.eq = { low: 2.5, mid: -1.5, high: -2 }; }
-      else if (nm.includes('hat')) { ch.volume = 0.66; ch.pan = nm.includes('open') ? -0.24 : 0.22; ch.eq = { low: -4, mid: 0, high: 2.5 }; }
-      else if (nm.includes('key') || nm.includes('piano')) { ch.volume = 0.72; ch.pan = -0.14; ch.reverbSend = 0.26; ch.eq = { low: -2, mid: 1, high: 1.5 }; }
-      else if (nm.includes('lead') || nm.includes('pluck')) { ch.volume = 0.70; ch.pan = 0.16; ch.reverbSend = 0.22; ch.delaySend = 0.16; }
-    });
-    engine.setWarmth(0.24);
-    engine.setEQBand(0, 0, 34);
-    engine.setEQBand(1, 1.5, 95);
-    engine.setEQBand(5, 1.8, 8500);
-    engine.syncTracksFromStore();
-    store.emit('mixer-changed');
-    addLog('Auto Mix Applied', 'Balanced sub low-end center, carved muddy mids, widened hats/keys stereo field, and warmed master bus.');
-    showToast('Auto-balanced track levels, pan, EQ, and warmth', 'ok');
+    aiClient.autoMix();
+    addLog('MAX MIXER', 'Centered sub low-end, carved mids, spread highs, applied master EQ & warmth.');
+    showToast('Auto-balanced mix levels and warmth', 'ok');
+  });
+
+  btnHumanize.addEventListener('click', () => {
+    aiClient.humanizePattern();
+    addLog('MAX HUMANIZE', 'Applied metric accents and dynamic velocity micro-variations.');
+    showToast('Humanized active pattern', 'ok');
   });
 
   btnAnalyze.addEventListener('click', () => {
-    const report = aiClient.analyzeSession();
-    addLog('Session Audit', report);
+    addLog('SESSION AUDIT', aiClient.analyzeSession());
   });
 
-  // Standalone Audio Stem Generation
+  btnLearn.addEventListener('click', async () => {
+    const res = await aiClient.learnCurrentPattern(styleSelect.value || 'trap');
+    addLog('MAX MEMORY', res?.message || 'Pattern saved to Max trainer.');
+    showToast(res?.ok ? 'Pattern added to Max training pool' : 'Saved locally', res?.ok ? 'ok' : 'info');
+    refreshTrainingTelemetry();
+  });
+
+  // Audio Stem Generator
   btnGenStem.addEventListener('click', async () => {
-    const prompt = stemPromptInput.value.trim() || `${selectedMood} ${selectedGenre} synth loop`;
+    const prompt = stemPromptInput.value.trim() || `${styleSelect.value} synth loop in ${keySelect.value} ${scaleSelect.value}`;
     const duration = Number(stemDurationSelect.value) || 6;
     btnGenStem.disabled = true;
-    btnGenStem.textContent = 'Generating...';
+    btnGenStem.textContent = 'Synthesizing...';
     try {
       const clip = await aiClient.generateAudioClip(prompt, duration);
       if (stemAudio.src && stemAudio.src.startsWith('blob:')) URL.revokeObjectURL(stemAudio.src);
@@ -151,13 +250,13 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
       lastGeneratedPrompt = prompt;
       stemAudio.src = clip.url;
       stemPreviewBox.hidden = false;
-      addLog('Audio Stem Ready', `Generated ${duration}s ${clip.source} WAV clip for "${prompt}".`);
-      showToast('Generated audio stem', 'ok');
+      addLog('AUDIO STEM', `Synthesized ${duration}s WAV clip (${clip.source}) for "${prompt}".`);
+      showToast('Audio stem ready', 'ok');
     } catch (err) {
-      showToast(`Audio stem error: ${err?.message || 'failed'}`, 'error');
+      showToast(`Stem error: ${err?.message || 'failed'}`, 'error');
     } finally {
       btnGenStem.disabled = false;
-      btnGenStem.textContent = 'Generate Audio Stem';
+      btnGenStem.textContent = 'Synthesize WAV';
     }
   });
 

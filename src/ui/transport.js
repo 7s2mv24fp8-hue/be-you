@@ -26,6 +26,7 @@ export function initTransportUI({ store, engine, exporter, aiClient, onSelectTab
   const masterVuBar = document.getElementById('master-vu-bar');
   const titleInput = document.getElementById('project-title-input');
   const btnQuickStart = document.getElementById('btn-quick-start');
+  const btnOpenMax = document.getElementById('max-btn-open');
   const btnSoftReboot = document.getElementById('btn-soft-reboot');
   const statusBadge = document.getElementById('backend-status-badge');
 
@@ -237,6 +238,10 @@ export function initTransportUI({ store, engine, exporter, aiClient, onSelectTab
   btnQuickStart.addEventListener('click', () => {
     populateQuickStart();
     dialogQuickStart.showModal();
+  });
+
+  btnOpenMax?.addEventListener('click', () => {
+    onSelectTab?.('ai-studio');
   });
 
   // Local Saved Sessions Dialog

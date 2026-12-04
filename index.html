@@ -4,71 +4,65 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#13161a">
+  <meta name="theme-color" content="#1e2126">
   <title>BeYou Studio</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/css/studio.css?v=20261204">
+  <link rel="stylesheet" href="/css/studio.css?v=20261204b">
 </head>
 <body>
   <div id="app-shell">
-    <!-- Top Transport & Navigation Toolbar -->
+    <!-- Top FL-Style Machined Transport & Toolbar -->
     <header id="toolbar" aria-label="Studio Transport Bar">
       <div class="tb-group tb-brand">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7"></polygon>
-            <path d="M8 12v3M12 8v8M16 10v5"></path>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square">
+            <path d="M5 14V9M9 17V6M13 15V8M17 18V5M21 13v-3"></path>
           </svg>
         </span>
         <strong class="brand-title">BeYou Studio</strong>
-        <span id="backend-status-badge" class="status-pill" data-state="checking" title="Local AI Backend Status">Local</span>
+        <span id="backend-status-badge" class="hw-led-pill" data-state="checking" title="Backend Status">LOCAL</span>
       </div>
 
       <div class="tb-group">
         <button type="button" id="btn-file-menu" class="tb-btn" popovertarget="menu-file">File</button>
         <input type="text" id="project-title-input" class="project-title-input" value="Untitled Session" aria-label="Project title" maxlength="64">
-        <button type="button" id="btn-undo" class="tb-btn tb-icon" title="Undo (Cmd/Ctrl+Z)" disabled>Undo</button>
-        <button type="button" id="btn-redo" class="tb-btn tb-icon" title="Redo (Cmd/Ctrl+Shift+Z)" disabled>Redo</button>
+        <button type="button" id="btn-undo" class="tb-btn" title="Undo (Cmd/Ctrl+Z)" disabled>Undo</button>
+        <button type="button" id="btn-redo" class="tb-btn" title="Redo (Cmd/Ctrl+Shift+Z)" disabled>Redo</button>
       </div>
 
       <div class="tb-group tb-transport">
         <button type="button" id="btn-play" class="tb-btn tb-play" aria-pressed="false" title="Play / Pause (Space)">Play</button>
         <button type="button" id="btn-stop" class="tb-btn" title="Stop and Rewind">Stop</button>
-        <button type="button" id="btn-rec" class="tb-btn tb-rec" aria-pressed="false" title="Record Microphone Clip">Rec</button>
-        <button type="button" id="btn-mode-toggle" class="tb-btn tb-mode" data-mode="pattern" title="Switch Pattern vs Song Mode">PAT</button>
+        <button type="button" id="btn-rec" class="tb-btn tb-rec" aria-pressed="false" title="Record Microphone">Rec</button>
+        <button type="button" id="btn-mode-toggle" class="tb-btn tb-mode" data-mode="pattern" title="Pattern vs Song Playback">PAT</button>
       </div>
 
-      <div class="tb-group tb-tempo">
-        <button type="button" id="btn-bpm-down" class="tb-btn tb-mini" aria-label="Decrease BPM">-</button>
-        <label class="tb-field" for="input-bpm">
-          <span class="tb-label">BPM</span>
-          <input type="number" id="input-bpm" class="tb-num" min="40" max="260" step="1" value="128">
-        </label>
-        <button type="button" id="btn-bpm-up" class="tb-btn tb-mini" aria-label="Increase BPM">+</button>
-        <button type="button" id="btn-tap-tempo" class="tb-btn" title="Tap Tempo">Tap</button>
-
-        <label class="tb-slider-field" for="input-swing" title="Step Sequencer Swing">
-          <span class="tb-label">Swing</span>
-          <input type="range" id="input-swing" class="studio-slider slider-sm" min="0" max="75" value="0">
-        </label>
-
-        <button type="button" id="btn-metronome" class="tb-btn" aria-pressed="false" title="Toggle Metronome Click">Click</button>
-      </div>
-
-      <div class="tb-group">
+      <!-- Hardware LCD Time, Tempo & Swing Bay -->
+      <div class="tb-group tb-tempo-lcd">
         <output id="lcd-clock" class="lcd-readout" aria-live="off">001:01:1</output>
+        <div class="bpm-box">
+          <button type="button" id="btn-bpm-down" class="tb-btn tb-mini" aria-label="Decrease BPM">-</button>
+          <input type="number" id="input-bpm" class="tb-num" min="40" max="260" step="1" value="140" aria-label="Tempo BPM">
+          <button type="button" id="btn-bpm-up" class="tb-btn tb-mini" aria-label="Increase BPM">+</button>
+          <button type="button" id="btn-tap-tempo" class="tb-btn" title="Tap Tempo">Tap</button>
+        </div>
+        <label class="tb-slider-field" for="input-swing" title="Step Swing">
+          <span class="tb-label">SWG</span>
+          <input type="range" id="input-swing" class="studio-slider slider-sm" min="0" max="75" value="4">
+        </label>
+        <button type="button" id="btn-metronome" class="tb-btn" aria-pressed="false" title="Metronome">Click</button>
       </div>
 
       <div class="tb-group tb-pattern">
         <label class="tb-field" for="select-pattern">
-          <span class="tb-label">Pat</span>
+          <span class="tb-label">PAT</span>
           <select id="select-pattern" class="tb-select" aria-label="Active Pattern"></select>
         </label>
         <button type="button" id="btn-clone-pattern" class="tb-btn tb-mini" title="Clone Pattern">+</button>
         <label class="tb-field" for="select-bars">
-          <span class="tb-label">Len</span>
+          <span class="tb-label">LEN</span>
           <select id="select-bars" class="tb-select" aria-label="Pattern Length">
             <option value="16">1 Bar</option>
             <option value="32">2 Bars</option>
@@ -78,38 +72,39 @@
       </div>
 
       <div class="tb-group tb-master">
-        <label class="tb-slider-field" for="input-master-vol" title="Master Output Level">
-          <span class="tb-label">Out</span>
-          <input type="range" id="input-master-vol" class="studio-slider slider-sm" min="0" max="1" step="0.01" value="0.82">
+        <label class="tb-slider-field" for="input-master-vol" title="Master Level">
+          <span class="tb-label">OUT</span>
+          <input type="range" id="input-master-vol" class="studio-slider slider-sm" min="0" max="1" step="0.01" value="0.88">
         </label>
-        <div class="master-vu-wrap" title="Master Output Peak" aria-hidden="true">
+        <div class="master-vu-wrap" title="Master Peak" aria-hidden="true">
           <div id="master-vu-bar" class="master-vu-fill"></div>
         </div>
-        <button type="button" id="btn-quick-start" class="tb-btn tb-accent">Kits</button>
-        <button type="button" id="btn-soft-reboot" class="tb-btn" title="Reset Audio Engine cleanly without losing work">Reset Audio</button>
+        <button type="button" id="btn-quick-start" class="tb-btn">Kits</button>
+        <button type="button" id="max-btn-open" class="tb-btn tb-accent">Max AI</button>
+        <button type="button" id="btn-soft-reboot" class="tb-btn" title="Reset Audio Engine">Reset Audio</button>
       </div>
     </header>
 
-    <!-- Main 3-Column Studio Workspace -->
+    <!-- Main 3-Pane FL Hardware Workspace -->
     <main id="studio-grid">
-      <!-- Left Collapsible Instrument & Sample Browser -->
+      <!-- Left Collapsible Browser -->
       <aside id="browser-pane" aria-label="Sound Browser">
         <div class="pane-header">
           <h2 class="pane-title">Browser</h2>
           <button type="button" id="btn-toggle-browser" class="pane-action-btn" aria-expanded="true" title="Collapse Browser">Hide</button>
         </div>
         <div class="browser-search-wrap">
-          <input type="search" id="browser-search" class="studio-input" placeholder="Search instruments, kits..." aria-label="Search browser">
+          <input type="search" id="browser-search" class="studio-input" placeholder="Filter packs, instruments..." aria-label="Filter browser">
         </div>
         <div id="browser-content" class="browser-scroll"></div>
       </aside>
 
-      <!-- Center-Left Channel Rack -->
+      <!-- Center Channel Rack -->
       <section id="rack-pane" aria-label="Channel Rack">
         <div class="pane-header">
           <div class="pane-title-row">
             <h2 class="pane-title">Channel Rack</h2>
-            <span id="rack-pattern-badge" class="badge-pill">Pattern A</span>
+            <span id="rack-pattern-badge" class="rack-pat-tag">Pattern A</span>
           </div>
           <div class="pane-actions">
             <button type="button" id="btn-add-channel" class="pane-action-btn accent" popovertarget="menu-add-channel">+ Channel</button>
@@ -119,16 +114,16 @@
         <div id="rack-rows" class="rack-scroll" role="list"></div>
       </section>
 
-      <!-- Right Tabbed Main View -->
+      <!-- Right Tabbed Main Rack -->
       <section id="work-pane" aria-label="Detail Workspace">
         <div class="pane-header work-header">
           <div id="work-tablist" class="work-tablist" role="tablist" aria-label="Studio Views">
             <button type="button" role="tab" id="tab-piano-roll" aria-controls="panel-piano-roll" aria-selected="true" class="work-tab">Piano Roll</button>
             <button type="button" role="tab" id="tab-playlist" aria-controls="panel-playlist" aria-selected="false" tabindex="-1" class="work-tab">Playlist</button>
             <button type="button" role="tab" id="tab-mixer" aria-controls="panel-mixer" aria-selected="false" tabindex="-1" class="work-tab">Mixer</button>
-            <button type="button" role="tab" id="tab-ai-studio" aria-controls="panel-ai-studio" aria-selected="false" tabindex="-1" class="work-tab">AI Studio</button>
+            <button type="button" role="tab" id="tab-ai-studio" aria-controls="panel-ai-studio" aria-selected="false" tabindex="-1" class="work-tab">Max AI</button>
           </div>
-          <button type="button" id="btn-show-browser" class="pane-action-btn" hidden>Show Browser</button>
+          <button type="button" id="btn-show-browser" class="pane-action-btn" hidden>Browser</button>
         </div>
 
         <!-- TabPanel 1: Piano Roll -->
@@ -138,7 +133,7 @@
               <span>Track</span>
               <select id="pr-channel-select" class="tb-select"></select>
             </label>
-            <div class="seg-group" role="group" aria-label="Piano Roll Tool">
+            <div class="seg-group" role="group" aria-label="Tool">
               <button type="button" id="pr-tool-draw" class="seg-btn active" data-tool="draw">Draw</button>
               <button type="button" id="pr-tool-erase" class="seg-btn" data-tool="erase">Erase</button>
             </div>
@@ -157,6 +152,8 @@
                 <option value="chromatic">Chromatic</option>
                 <option value="minor" selected>Minor</option>
                 <option value="major">Major</option>
+                <option value="dorian">Dorian</option>
+                <option value="harmonic_minor">Harm Min</option>
                 <option value="pentatonic">Pentatonic</option>
               </select>
             </label>
@@ -177,19 +174,22 @@
                 <option value="11">B</option>
               </select>
             </label>
-            <button type="button" id="pr-fold-btn" class="tb-btn" aria-pressed="false" title="Show only notes inside selected scale">Fold</button>
-            <button type="button" id="pr-ghost-btn" class="tb-btn" aria-pressed="true" title="Show ghost notes from other channels">Ghost</button>
+            <button type="button" id="pr-fold-btn" class="tb-btn" aria-pressed="false" title="Fold Grid to Scale">Fold</button>
+            <button type="button" id="pr-ghost-btn" class="tb-btn" aria-pressed="true" title="Show Ghost Notes">Ghost</button>
             <label class="sub-field" for="pr-chord-select">
               <span>Stamp</span>
               <select id="pr-chord-select" class="tb-select">
-                <option value="single">Single Note</option>
-                <option value="minor">Minor Triad</option>
-                <option value="major">Major Triad</option>
-                <option value="min7">Minor 7th</option>
-                <option value="maj7">Major 7th</option>
+                <option value="single">Single</option>
+                <option value="minor">Min</option>
+                <option value="major">Maj</option>
+                <option value="min7">Min7</option>
+                <option value="maj7">Maj7</option>
               </select>
             </label>
-            <button type="button" id="pr-progression-btn" class="tb-btn tb-accent">Progression</button>
+            <button type="button" id="pr-strum-btn" class="tb-btn" title="Strum Chords (Alt+S)">Strum</button>
+            <button type="button" id="pr-chop-btn" class="tb-btn" title="Subdivide Notes (Alt+A)">Chop</button>
+            <button type="button" id="pr-humanize-btn" class="tb-btn" title="Humanize Velocities">Humanize</button>
+            <button type="button" id="pr-progression-btn" class="tb-btn tb-accent" title="Generate Max Motif / Progression">Max Riff</button>
             <button type="button" id="pr-clear-btn" class="tb-btn">Clear</button>
           </div>
           <div class="pr-stage">
@@ -200,8 +200,8 @@
               </div>
             </div>
             <div class="pr-velocity-bar">
-              <div class="pr-vel-label">Vel</div>
-              <canvas id="pr-vel-canvas" width="960" height="58" aria-label="Note Velocity Editor"></canvas>
+              <div class="pr-vel-label">VEL</div>
+              <canvas id="pr-vel-canvas" width="960" height="54" aria-label="Note Velocity Editor"></canvas>
             </div>
           </div>
         </section>
@@ -210,13 +210,13 @@
         <section id="panel-playlist" role="tabpanel" aria-labelledby="tab-playlist" class="work-panel" hidden>
           <div class="sub-toolbar">
             <label class="sub-field" for="pl-paint-select">
-              <span>Paint</span>
+              <span>Source</span>
               <select id="pl-paint-select" class="tb-select"></select>
             </label>
-            <button type="button" id="pl-new-pat-btn" class="tb-btn">+ New Pattern</button>
-            <button type="button" id="pl-arrange-btn" class="tb-btn tb-accent">Auto-Arrange Song</button>
-            <button type="button" id="pl-clear-btn" class="tb-btn">Clear Timeline</button>
-            <span class="toolbar-hint">Click bar to place block, drag edge to resize, right-click to remove, Shift+Click to cycle.</span>
+            <button type="button" id="pl-new-pat-btn" class="tb-btn">+ Pattern</button>
+            <button type="button" id="pl-arrange-btn" class="tb-btn tb-accent">Auto-Arrange</button>
+            <button type="button" id="pl-clear-btn" class="tb-btn">Clear</button>
+            <span class="toolbar-hint">Click bar: paint | Drag edge: length | Shift+Click: cycle | Right-Click: erase</span>
           </div>
           <div class="pl-split">
             <aside class="pl-picker" aria-label="Pattern Picker">
@@ -229,13 +229,13 @@
           </div>
         </section>
 
-        <!-- TabPanel 3: Mixer + Master Rack -->
+        <!-- TabPanel 3: Mixer & Master Rack -->
         <section id="panel-mixer" role="tabpanel" aria-labelledby="tab-mixer" class="work-panel" hidden>
           <div class="mixer-rack-top">
             <div class="rack-fx-card">
               <div class="rack-fx-head">
                 <h3>Master Warmth</h3>
-                <select id="mx-warmth-mode" class="tb-select" aria-label="Warmth Character">
+                <select id="mx-warmth-mode" class="tb-select" aria-label="Warmth Mode">
                   <option value="soft">Soft</option>
                   <option value="warm">Warm</option>
                   <option value="crunch">Crunch</option>
@@ -250,8 +250,8 @@
 
             <div class="rack-fx-card rack-eq-card">
               <div class="rack-fx-head">
-                <h3>Master Equalizer</h3>
-                <button type="button" id="mx-eq-reset" class="tb-btn tb-mini">Reset</button>
+                <h3>Parametric Master EQ</h3>
+                <button type="button" id="mx-eq-reset" class="tb-btn">Flat</button>
               </div>
               <div id="mx-eq-bands" class="eq-bands-row"></div>
             </div>
@@ -260,75 +260,152 @@
           <div id="mixer-strips" class="mixer-strips-scroll" aria-label="Mixer Channel Strips"></div>
         </section>
 
-        <!-- TabPanel 4: AI Studio -->
+        <!-- TabPanel 4: MAX AI Co-Pilot & Melody Synthesizer -->
         <section id="panel-ai-studio" role="tabpanel" aria-labelledby="tab-ai-studio" class="work-panel" hidden>
-          <div class="ai-layout">
-            <div class="ai-card ai-producer-card">
-              <div class="ai-card-head">
-                <div>
-                  <h3>BeYou AI Producer</h3>
-                  <p class="ai-subtext">Generate full arrangements, drum grooves, chord progressions, counter-melodies, and mix settings.</p>
+          <div class="max-rack-grid">
+            <!-- Left Console: Max Command Terminal + Knowledge Base -->
+            <div class="max-unit max-console-unit">
+              <div class="max-unit-head">
+                <div class="max-title-wrap">
+                  <span class="hw-led-dot" aria-hidden="true"></span>
+                  <h3>MAX // AI STUDIO BRAIN</h3>
                 </div>
-                <label class="sub-field" for="ai-model-select">
-                  <span>Engine</span>
-                  <select id="ai-model-select" class="tb-select">
-                    <option value="">Built-in Studio AI</option>
+                <div class="max-head-controls">
+                  <span id="max-kb-badge" class="hw-badge">KB READY</span>
+                  <select id="ai-model-select" class="tb-select" aria-label="AI Engine">
+                    <option value="">Built-in Music AI</option>
                   </select>
-                </label>
-              </div>
-
-              <label class="ai-prompt-label" for="ai-prompt-input">Describe the track you want to produce</label>
-              <textarea id="ai-prompt-input" class="ai-textarea" rows="3" placeholder="e.g., Dark atmospheric trap beat at 142 BPM in F minor with punchy 808 glides and bell counter-melody..."></textarea>
-
-              <div class="ai-pills-section">
-                <span class="ai-pill-heading">Genre</span>
-                <div id="ai-genre-pills" class="pill-wrap"></div>
-              </div>
-
-              <div class="ai-pills-section">
-                <span class="ai-pill-heading">Mood</span>
-                <div id="ai-mood-pills" class="pill-wrap"></div>
-              </div>
-
-              <div class="ai-action-row">
-                <button type="button" id="ai-btn-produce-song" class="tb-btn tb-accent">Produce Full Song</button>
-                <button type="button" id="ai-btn-beat" class="tb-btn">Beat &amp; Chords</button>
-                <button type="button" id="ai-btn-melody" class="tb-btn">Counter-Melody</button>
-                <button type="button" id="ai-btn-mix" class="tb-btn">Auto Mix</button>
-                <button type="button" id="ai-btn-analyze" class="tb-btn">Analyze Session</button>
+                </div>
               </div>
 
               <div id="ai-log" class="ai-log" aria-live="polite">
                 <div class="ai-log-entry">
-                  <strong>Studio AI Ready</strong>
-                  <p>Pick a genre or describe a sound, then generate directly into your Channel Rack, Piano Roll, Mixer, and Song Playlist.</p>
+                  <strong>MAX</strong>
+                  <p>Online. Enter a beat command, melody request, or DAW production question below.</p>
                 </div>
+              </div>
+
+              <div class="max-cmd-bar">
+                <input type="text" id="ai-prompt-input" class="studio-input max-cmd-input" placeholder="Command or question (e.g. F# minor trap melody, sidechain tips...)" aria-label="Max AI prompt">
+                <button type="button" id="ai-btn-exec" class="tb-btn tb-accent">Execute</button>
+              </div>
+
+              <div class="max-action-bar">
+                <button type="button" id="ai-btn-beat" class="tb-btn">Beat</button>
+                <button type="button" id="ai-btn-produce-song" class="tb-btn tb-accent">Full Song</button>
+                <button type="button" id="ai-btn-melody" class="tb-btn">Counter-Melody</button>
+                <button type="button" id="ai-btn-mix" class="tb-btn">Auto Mix</button>
+                <button type="button" id="max-btn-humanize" class="tb-btn">Humanize</button>
+                <button type="button" id="ai-btn-analyze" class="tb-btn">Audit</button>
+                <button type="button" id="max-btn-learn" class="tb-btn" title="Teach Max the active pattern">Learn Pattern</button>
               </div>
             </div>
 
-            <div class="ai-card ai-stem-card">
-              <h3>AI Audio Stem Generator</h3>
-              <p class="ai-subtext">Synthesize a standalone WAV audio clip and import it directly into the Channel Rack.</p>
+            <!-- Right Column: Melody Synthesizer + Trainer + Audio Stem -->
+            <div class="max-side-col">
+              <!-- Max Melody & Harmony Engine -->
+              <div class="max-unit">
+                <div class="max-unit-head">
+                  <h3>MAX MELODY &amp; HARMONY ENGINE</h3>
+                  <span class="hw-badge">MOTIF + VOICE-LEAD</span>
+                </div>
 
-              <label class="ai-prompt-label" for="ai-stem-prompt">Audio stem description</label>
-              <input type="text" id="ai-stem-prompt" class="studio-input" placeholder="e.g., Warm analog synth pad loop in C minor">
+                <div class="max-param-grid">
+                  <label class="max-param">
+                    <span>KEY</span>
+                    <select id="max-key" class="tb-select">
+                      <option>C</option><option>C#</option><option>D</option><option>D#</option>
+                      <option>E</option><option>F</option><option>F#</option><option>G</option>
+                      <option>G#</option><option>A</option><option>A#</option><option>B</option>
+                    </select>
+                  </label>
+                  <label class="max-param">
+                    <span>SCALE</span>
+                    <select id="max-scale" class="tb-select">
+                      <option value="minor">Natural Minor</option>
+                      <option value="harmonic_minor">Harmonic Min</option>
+                      <option value="dorian">Dorian</option>
+                      <option value="phrygian">Phrygian</option>
+                      <option value="major">Major</option>
+                      <option value="pentatonic_min">Pentatonic</option>
+                      <option value="blues">Blues</option>
+                    </select>
+                  </label>
+                  <label class="max-param">
+                    <span>STYLE</span>
+                    <select id="max-style" class="tb-select">
+                      <option value="trap">Trap</option>
+                      <option value="lofi">Lo-Fi</option>
+                      <option value="r&b">R&amp;B</option>
+                      <option value="drill">Drill</option>
+                      <option value="house">House</option>
+                      <option value="synthwave">Synthwave</option>
+                      <option value="afrobeats">Afrobeats</option>
+                    </select>
+                  </label>
+                  <label class="max-param">
+                    <span>CONTOUR</span>
+                    <select id="max-contour" class="tb-select">
+                      <option value="call_response">Call &amp; Response</option>
+                      <option value="hook">Catchy Hook</option>
+                      <option value="arp">Arpeggio</option>
+                      <option value="arch">Lyrical Arch</option>
+                      <option value="counter">Counter-Line</option>
+                    </select>
+                  </label>
+                  <label class="max-param">
+                    <span>TARGET</span>
+                    <select id="max-target" class="tb-select">
+                      <option value="lead">Lead</option>
+                      <option value="keys">Keys</option>
+                      <option value="bass">Bass</option>
+                      <option value="selected">Selected Track</option>
+                    </select>
+                  </label>
+                  <label class="max-param">
+                    <span>VARIETY</span>
+                    <input type="range" id="max-temp" class="studio-slider" min="0.5" max="1.6" step="0.05" value="1.0">
+                  </label>
+                </div>
 
-              <div class="ai-stem-controls">
-                <label class="sub-field" for="ai-stem-duration">
-                  <span>Length</span>
-                  <select id="ai-stem-duration" class="tb-select">
+                <div class="max-action-bar">
+                  <button type="button" id="max-btn-write-melody" class="tb-btn tb-accent">Write Melody</button>
+                  <button type="button" id="max-btn-chords" class="tb-btn">Harmonize Chords</button>
+                  <button type="button" id="max-btn-bass" class="tb-btn">808 / Bassline</button>
+                  <button type="button" id="max-btn-flip" class="tb-btn">Flip Variation</button>
+                </div>
+              </div>
+
+              <!-- Max Continuous Trainer & Stem Generator -->
+              <div class="max-unit">
+                <div class="max-unit-head">
+                  <h3>CONTINUOUS TRAINER &amp; STEM SYNTH</h3>
+                  <span id="max-train-badge" class="hw-badge">IDLE</span>
+                </div>
+
+                <div class="max-trainer-strip">
+                  <output id="max-train-telemetry" class="trainer-readout">Brain Ready | Checkpoints loaded from data/learned_patterns.json</output>
+                  <div class="pane-actions">
+                    <button type="button" id="max-btn-train-start" class="tb-btn">Start 1h Train</button>
+                    <button type="button" id="max-btn-train-stop" class="tb-btn" disabled>Stop</button>
+                  </div>
+                </div>
+
+                <div class="max-stem-strip">
+                  <input type="text" id="ai-stem-prompt" class="studio-input" placeholder="Audio stem prompt (e.g. warm synth pad loop)">
+                  <select id="ai-stem-duration" class="tb-select" aria-label="Stem duration">
                     <option value="4">4s</option>
                     <option value="6" selected>6s</option>
                     <option value="8">8s</option>
                     <option value="12">12s</option>
                   </select>
-                </label>
-                <button type="button" id="ai-btn-gen-stem" class="tb-btn tb-accent">Generate Audio Stem</button>
-              </div>
+                  <button type="button" id="ai-btn-gen-stem" class="tb-btn">Synthesize WAV</button>
+                </div>
 
-              <div id="ai-stem-preview-box" class="ai-stem-preview" hidden>
-                <audio id="ai-stem-player" controls></audio>
-                <button type="button" id="ai-btn-add-stem" class="tb-btn">Add Clip to Rack</button>
+                <div id="ai-stem-preview-box" class="ai-stem-preview" hidden>
+                  <audio id="ai-stem-player" controls></audio>
+                  <button type="button" id="ai-btn-add-stem" class="tb-btn tb-accent">Send to Rack</button>
+                </div>
               </div>
             </div>
           </div>
@@ -338,8 +415,8 @@
 
     <!-- Footer Status Bar -->
     <footer id="statusbar">
-      <span id="status-hint">Ready — Click step pads or draw notes in Piano Roll to compose.</span>
-      <span class="status-shortcuts">Space: Play/Stop | Cmd/Ctrl+Z: Undo | Cmd/Ctrl+S: Save</span>
+      <span id="status-hint">Ready — Left-click steps or double-click channel nameplate for Piano Roll.</span>
+      <span class="status-shortcuts">Space: Play/Stop | Alt+S: Strum | Alt+A: Chop | Cmd/Ctrl+Z: Undo | Cmd/Ctrl+S: Save</span>
     </footer>
   </div>
 
@@ -352,7 +429,7 @@
     <button type="button" role="menuitem" data-file-action="new">New Empty Session</button>
     <button type="button" role="menuitem" data-file-action="open">Open Project (.beyou)...</button>
     <button type="button" role="menuitem" data-file-action="save">Save Project (.beyou)...</button>
-    <button type="button" role="menuitem" data-file-action="cloud">Cloud Sessions...</button>
+    <button type="button" role="menuitem" data-file-action="cloud">Saved Sessions...</button>
     <hr class="menu-sep">
     <button type="button" role="menuitem" data-file-action="import-audio">Import Audio Sample...</button>
     <button type="button" role="menuitem" data-file-action="export-wav">Export Mix (.wav)...</button>
@@ -372,27 +449,25 @@
         <button type="submit" class="dialog-close" aria-label="Close Starter Kits">Close</button>
       </form>
     </div>
-    <p class="dialog-desc">Load a ready-to-play groove directly into the current session.</p>
     <div id="quick-start-grid" class="kit-grid"></div>
   </dialog>
 
-  <!-- Modal Dialog: Cloud Projects -->
+  <!-- Modal Dialog: Saved Sessions -->
   <dialog id="dialog-cloud-projects" class="studio-dialog" closedby="any" aria-labelledby="cloud-title">
     <div class="dialog-header">
-      <h2 id="cloud-title">Cloud Sessions</h2>
+      <h2 id="cloud-title">Saved Sessions</h2>
       <form method="dialog">
-        <button type="submit" class="dialog-close" aria-label="Close Cloud Sessions">Close</button>
+        <button type="submit" class="dialog-close" aria-label="Close Saved Sessions">Close</button>
       </form>
     </div>
     <div class="cloud-save-row">
-      <button type="button" id="btn-cloud-save-now" class="tb-btn tb-accent">Save Current Session to Server</button>
+      <button type="button" id="btn-cloud-save-now" class="tb-btn tb-accent">Save Current Session</button>
     </div>
     <div id="cloud-projects-list" class="cloud-list"></div>
   </dialog>
 
-  <!-- Toast Notification Region -->
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="/src/main.js?v=20261204"></script>
+  <script type="module" src="/src/main.js?v=20261204b"></script>
 </body>
 </html>

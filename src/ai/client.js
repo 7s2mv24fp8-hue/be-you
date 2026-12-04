@@ -1,17 +1,32 @@
 /**
- * BeYou Studio — AI Music Engine Client & Composition Helpers
- * Connects to /api/ai/produce, /api/music/generate, and local Ollama via /api/ai/llm-chat,
- * with full theory-driven client fallback when offline.
+ * BeYou Studio — Max AI Client, Melody Composer & Continuous Training Client
  */
+import { MaxKnowledgeEngine } from './max-knowledge.js';
 
 export const GENRE_LIST = ['Trap', 'Lo-Fi', 'House', 'Drill', 'R&B', 'Hip-Hop', 'Afrobeats', 'Synthwave', 'Phonk', 'Drum & Bass'];
 export const MOOD_LIST = ['Dark', 'Dreamy', 'Energetic', 'Chill', 'Groovy', 'Atmospheric'];
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const SCALES = {
+  minor:          [0, 2, 3, 5, 7, 8, 10],
+  major:          [0, 2, 4, 5, 7, 9, 11],
+  dorian:         [0, 2, 3, 5, 7, 9, 10],
+  phrygian:       [0, 1, 3, 5, 7, 8, 10],
+  harmonic_minor: [0, 2, 3, 5, 7, 8, 11],
+  pentatonic_min: [0, 3, 5, 7, 10],
+  blues:          [0, 3, 5, 6, 7, 10],
+};
 
 export class StudioAIClient {
   constructor(store, engine) {
     this.store = store;
     this.engine = engine;
+    this.kb = new MaxKnowledgeEngine();
     this._var = 0;
+  }
+
+  async initKnowledge() {
+    return this.kb.load();
   }
 
   async produce(prompt, { ollamaModel = null } = {}) {
@@ -59,6 +74,293 @@ export class StudioAIClient {
     const fb = this.composeLocal(prompt);
     this.applyProduction(fb);
     return fb;
+  }
+
+  async generateMelody({
+    key = 'C',
+    scale = 'minor',
+    style = 'trap',
+    contour = 'call_response',
+    mode = 'melody',
+    targetChannelIdx = null,
+    density = 0.68,
+    temperature = 1.0,
+  } = {}) {
+    const chIdx = targetChannelIdx != null
+      ? targetChannelIdx
+      : (mode === 'chords'
+          ? this.store.channels.findIndex((c) => /key|piano|pad/i.test(c.name))
+          : (mode === 'bass'
+              ? this.store.channels.findIndex((c) => /bass|808/i.test(c.name))
+              : this.store.channels.findIndex((c) => /lead|pluck|synth/i.test(c.name))));
+
+    const resolvedIdx = chIdx >= 0 ? chIdx : this.store.selectedChannelIdx;
+    const targetCh = this.store.channels[resolvedIdx];
+    if (!targetCh) return null;
+
+    const keysCh = this.store.channels.find((c) => /key|piano|pad/i.test(c.name));
+    const chordNotes = Array.isArray(keysCh?.notes) ? keysCh.notes : [];
+
+    let data = null;
+    try {
+      const res = await fetch('/api/ai/melody', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          key,
+          scale,
+          style,
+          contour,
+          mode,
+          steps: this.store.steps || 16,
+          density,
+          temperature,
+          chord_notes: chordNotes,
+        }),
+      });
+      if (res.ok) data = await res.json();
+    } catch (_) {}
+
+    if (!data?.notes?.length) {
+      data = this._composeLocalMelody({ key, scale, style, contour, mode, stepsCount: this.store.steps || 16, chordNotes });
+    }
+
+    this.store.pushUndo(`Max ${mode} (${targetCh.name})`);
+    targetCh.notes = data.notes.map((n) => ({ ...n }));
+    targetCh.steps.fill(false);
+    targetCh.notes.forEach((n) => {
+      const st = Math.floor(n.step);
+      if (st >= 0 && st < this.store.steps) {
+        targetCh.steps[st] = true;
+        targetCh.velocity[st] = n.velocity ?? 0.8;
+      }
+    });
+    this.store.selectedChannelIdx = resolvedIdx;
+    this.store.emit('channels-changed');
+    this.store.emit('rack-changed');
+
+    return {
+      channelName: targetCh.name,
+      channelIdx: resolvedIdx,
+      noteCount: targetCh.notes.length,
+      key: data.key || key,
+      scale: data.scale || scale,
+      mode,
+    };
+  }
+
+  _composeLocalMelody({ key = 'C', scale = 'minor', style = 'trap', contour = 'call_response', mode = 'melody', stepsCount = 16, chordNotes = [] }) {
+    this._var++;
+    const rootPc = Math.max(0, NOTE_NAMES.indexOf(key.toUpperCase()));
+    const intervals = SCALES[scale] || SCALES.minor;
+    const degToMidi = (base, deg) => {
+      const n = intervals.length;
+      return base + rootPc + intervals[((deg % n) + n) % n] + Math.floor(deg / n) * 12;
+    };
+
+    if (mode === 'chords') {
+      const notes = [];
+      const degs = [0, 5, 3, 4];
+      for (let s = 0; s < stepsCount; s += 4) {
+        const d = degs[(s / 4) % degs.length];
+        [0, 2, 4, 6].forEach((off, idx) => {
+          notes.push({ step: s, midi: Math.max(48, Math.min(76, degToMidi(48, d + off))), length: 4, velocity: Number((0.76 - idx * 0.04).toFixed(2)) });
+        });
+      }
+      return { notes, key, scale, mode };
+    }
+
+    if (mode === 'bass') {
+      const rhythm = [0, 3, 6, 8, 10, 14];
+      const notes = [];
+      for (let b = 0; b < stepsCount; b += 16) {
+        rhythm.forEach((rel) => {
+          const step = b + rel;
+          if (step >= stepsCount) return;
+          const slide = (rel === 6 || rel === 14) && (style === 'trap' || style === 'drill');
+          notes.push({ step, midi: 36 + rootPc + (slide ? 12 : 0), length: rel % 4 === 0 ? 2 : 1, slide, velocity: rel % 4 === 0 ? 0.92 : 0.78 });
+        });
+      }
+      return { notes, key, scale, mode };
+    }
+
+    const motif = contour === 'arp'
+      ? [0, 2, 4, 7, 4, 2, 0, 4]
+      : (this._var % 2 === 0 ? [0, 2, 4, 3, 2, 1, 2, 0] : [0, 4, 3, 5, 4, 2, 1, 0]);
+    const rhythm = style === 'house' ? [0, 2, 4, 6, 8, 10, 12, 14] : [0, 2, 3, 6, 8, 10, 11, 14];
+    const baseOct = contour === 'counter' ? 60 : 72;
+    const notes = [];
+
+    for (let b = 0; b < Math.max(1, stepsCount / 16); b++) {
+      const barShift = b % 2 === 1 ? 1 : 0;
+      rhythm.forEach((rel, i) => {
+        const step = b * 16 + rel;
+        if (step >= stepsCount) return;
+        let midi = degToMidi(baseOct, motif[i % motif.length] + barShift);
+        if (chordNotes.length && rel % 4 === 0) {
+          const matching = chordNotes.find((cn) => Math.abs(cn.step - (step % 16)) <= 2);
+          if (matching) midi = baseOct + (matching.midi % 12);
+        }
+        notes.push({
+          step,
+          midi: Math.max(55, Math.min(88, midi)),
+          length: rel % 8 === 0 ? 2 : 1,
+          velocity: rel % 4 === 0 ? 0.88 : 0.74,
+        });
+      });
+    }
+    return { notes, key, scale, mode };
+  }
+
+  async generateCounterMelody(opts = {}) {
+    const res = await this.generateMelody({
+      key: opts.key || 'C',
+      scale: opts.scale || 'minor',
+      style: opts.style || 'trap',
+      contour: 'counter',
+      mode: 'melody',
+      temperature: opts.temperature ?? 1.05,
+    });
+    return res?.noteCount || 0;
+  }
+
+  humanizePattern() {
+    this.store.pushUndo('Humanize Groove');
+    this.store.channels.forEach((ch) => {
+      ch.velocity = ch.velocity.map((v, i) => {
+        const base = i % 4 === 0 ? 0.88 : (i % 2 === 0 ? 0.76 : 0.64);
+        const jitter = (Math.random() - 0.5) * 0.14;
+        return Number(Math.max(0.35, Math.min(1.0, (v ? base : 0.75) + jitter)).toFixed(2));
+      });
+      if (Array.isArray(ch.notes)) {
+        ch.notes.forEach((n) => {
+          const metric = Math.floor(n.step) % 4 === 0 ? 0.88 : 0.75;
+          n.velocity = Number(Math.max(0.42, Math.min(0.98, metric + (Math.random() - 0.5) * 0.16)).toFixed(2));
+        });
+      }
+    });
+    this.store.emit('rack-changed');
+  }
+
+  autoMix() {
+    this.store.pushUndo('Max Auto Mix');
+    this.store.channels.forEach((ch) => {
+      const nm = (ch.name || '').toLowerCase();
+      if (nm.includes('kick')) { ch.volume = 0.94; ch.pan = 0; ch.eq = { low: 2, mid: -1, high: 0 }; }
+      else if (nm.includes('bass') || nm.includes('808')) { ch.volume = 0.88; ch.pan = 0; ch.eq = { low: 2.5, mid: -1.5, high: -2 }; }
+      else if (nm.includes('hat')) { ch.volume = 0.66; ch.pan = nm.includes('open') ? -0.24 : 0.22; ch.eq = { low: -4, mid: 0, high: 2.5 }; }
+      else if (nm.includes('key') || nm.includes('piano')) { ch.volume = 0.72; ch.pan = -0.14; ch.reverbSend = 0.26; ch.eq = { low: -2, mid: 1, high: 1.5 }; }
+      else if (nm.includes('lead') || nm.includes('pluck')) { ch.volume = 0.70; ch.pan = 0.16; ch.reverbSend = 0.22; ch.delaySend = 0.16; }
+    });
+    this.engine.setWarmth(0.24);
+    this.engine.setEQBand(0, 0, 34);
+    this.engine.setEQBand(1, 1.5, 95);
+    this.engine.setEQBand(5, 1.8, 8500);
+    this.engine.syncTracksFromStore();
+    this.store.emit('mixer-changed');
+  }
+
+  async executeCommand(text, { ollamaModel = null, key = 'C', scale = 'minor', style = 'trap' } = {}) {
+    const q = String(text || '').trim();
+    const low = q.toLowerCase();
+
+    // Music question -> Max Knowledge Engine / Ollama Q&A
+    const looksLikeQuestion = /\?$/.test(q) || /^(how|what|why|when|explain|tips?|best|should)\b/.test(low) || /(sidechain|compress|eq|reverb|master|mixing|gain staging|clipping)/.test(low);
+    if (looksLikeQuestion && !/(make|create|generate|write|compose)\s+(a\s+)?(beat|melody|chord|song)/.test(low)) {
+      await this.kb.load();
+      const hits = this.kb.search(q, 2);
+      if (hits.length) {
+        return { kind: 'knowledge', title: `MAX KB [${hits[0].topic}]`, body: hits[0].answer };
+      }
+      if (ollamaModel) {
+        try {
+          const res = await fetch('/api/ai/llm-chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ provider: 'ollama', model: ollamaModel, messages: [{ role: 'user', content: q }], temperature: 0.5 }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.content) return { kind: 'knowledge', title: `MAX (${ollamaModel})`, body: data.content };
+          }
+        } catch (_) {}
+      }
+    }
+
+    if (/(melody|counter|hook|arp|riff)/.test(low) && !/(beat|drums|full song)/.test(low)) {
+      const m = await this.generateMelody({ key, scale, style, contour: /arp/.test(low) ? 'arp' : (/hook/.test(low) ? 'hook' : 'call_response') });
+      return { kind: 'melody', title: 'MAX MELODY', body: `Generated ${m.noteCount} chord-synced notes on ${m.channelName} (${m.key} ${m.scale}).` };
+    }
+    if (/chord|harmony/.test(low) && !/beat/.test(low)) {
+      const c = await this.generateMelody({ key, scale, style, mode: 'chords' });
+      return { kind: 'melody', title: 'MAX HARMONY', body: `Generated ${c.noteCount} voiced chord notes on ${c.channelName} (${c.key} ${c.scale}).` };
+    }
+    if (/humanize|groove/.test(low)) {
+      this.humanizePattern();
+      return { kind: 'action', title: 'MAX HUMANIZE', body: 'Applied natural metric accents and velocity dynamics across active tracks.' };
+    }
+    if (/auto.?mix|balance mix/.test(low)) {
+      this.autoMix();
+      return { kind: 'action', title: 'MAX MIXER', body: 'Balanced low-end center, stereo highs, sends, and master warmth.' };
+    }
+
+    const res = await this.produce(q, { ollamaModel });
+    return { kind: 'production', title: 'MAX PRODUCER', body: res?.message || `Produced pattern at ${this.store.bpm} BPM.` };
+  }
+
+  async learnCurrentPattern(genre = 'trap') {
+    const snap = this.store.snapshotPattern();
+    const patternObj = {};
+    snap.channels.forEach((c) => { patternObj[c.name] = c.steps.map((x) => (x ? 1 : 0)); });
+    try {
+      const res = await fetch('/api/train/song', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          song_name: this.store.projectTitle || 'Studio Pattern',
+          genre,
+          bpm: Math.round(this.store.bpm || 140),
+          pattern_json: JSON.stringify(patternObj),
+          auto_approve: true,
+        }),
+      });
+      if (res.ok) return await res.json();
+    } catch (_) {}
+    return { ok: false, message: 'Server unavailable — pattern kept locally.' };
+  }
+
+  async getTrainingStatus() {
+    try {
+      const [hRes, pRes] = await Promise.all([
+        fetch('/api/train/hours/status'),
+        fetch('/api/train/learned-patterns'),
+      ]);
+      const hours = hRes.ok ? await hRes.json() : {};
+      const pat = pRes.ok ? await pRes.json() : {};
+      return { ...hours, total_patterns: pat.total_patterns ?? hours.patterns_generated ?? 0 };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async startTraining(durationHours = 1.0) {
+    try {
+      const res = await fetch('/api/train/hours/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ duration_hours: durationHours }),
+      });
+      if (res.ok) return await res.json();
+    } catch (_) {}
+    return null;
+  }
+
+  async stopTraining() {
+    try {
+      const res = await fetch('/api/train/hours/stop', { method: 'POST' });
+      if (res.ok) return await res.json();
+    } catch (_) {}
+    return null;
   }
 
   _safeJsonParse(text) {
@@ -115,51 +417,31 @@ export class StudioAIClient {
       },
     };
     const g = grooves[genre] || grooves.trap;
-    const root = genre === 'lo-fi' || genre === 'r&b' ? 41 : (genre === 'house' ? 45 : 38);
-    const prog = genre === 'lo-fi' || genre === 'r&b'
-      ? [[2, 5, 9, 12], [7, 11, 14, 17], [0, 4, 7, 11], [-3, 0, 4, 7]]
-      : [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]];
+    const key = genre === 'lo-fi' || genre === 'r&b' ? 'F' : (genre === 'house' ? 'A' : 'D');
+    const chordRes = this._composeLocalMelody({ key, scale: 'minor', style: genre, mode: 'chords', stepsCount: 16 });
+    const bassRes = this._composeLocalMelody({ key, scale: 'minor', style: genre, mode: 'bass', stepsCount: 16, chordNotes: chordRes.notes });
+    const leadRes = this._composeLocalMelody({ key, scale: 'minor', style: genre, mode: 'melody', stepsCount: 16, chordNotes: chordRes.notes });
 
-    const keysSteps = [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0];
-    const keysNotes = [];
-    keysSteps.forEach((on, s) => {
-      if (!on) return;
-      const chord = prog[Math.floor(s / 4) % prog.length];
-      chord.forEach((iv, ci) => keysNotes.push({ step: s, midi: root + 24 + iv, length: 4, velocity: 0.72 - ci * 0.04 }));
-    });
-
-    const bassSteps = g.Bass;
-    const bassNotes = [];
-    bassSteps.forEach((on, s) => {
-      if (!on) return;
-      const chordRoot = root + prog[Math.floor(s / 4) % prog.length][0];
-      const slide = (s === 6 || s === 14) && genre === 'trap';
-      bassNotes.push({ step: s, midi: slide ? chordRoot + 12 : chordRoot, length: s % 4 === 0 ? 3 : 1, slide, velocity: 0.9 });
-    });
-
-    const leadSteps = [1,0,0,1, 0,0,1,0, 1,0,0,0, 1,0,1,0];
-    const scale = [0, 2, 3, 5, 7, 8, 10, 12];
-    const leadNotes = [];
-    leadSteps.forEach((on, s) => {
-      if (!on) return;
-      const deg = (s * 2 + this._var) % scale.length;
-      leadNotes.push({ step: s, midi: root + 36 + scale[deg], length: s % 4 === 0 ? 2 : 1, velocity: 0.82 });
-    });
+    const toSteps = (notes) => {
+      const s = Array(16).fill(0);
+      notes.forEach((n) => { if (n.step >= 0 && n.step < 16) s[Math.floor(n.step)] = 1; });
+      return s;
+    };
 
     return {
-      message: `Composed ${genre.toUpperCase()} production at ${bpm} BPM with synced Chords, 808/Bass, Lead & FX.`,
+      message: `Max produced ${genre.toUpperCase()} (${key} minor @ ${bpm} BPM) with motif Lead, Chords, 808/Bass & FX.`,
       beat: {
         bpm, genre, swing,
         channels: [
-          { name: 'Kick',     steps: g.Kick,       velocity: g.Kick.map((x) => x ? 0.92 : 0) },
-          { name: 'Clap',     steps: g.Clap,       velocity: g.Clap.map((x) => x ? 0.78 : 0) },
-          { name: 'Hi-Hat C', steps: g['Hi-Hat C'],velocity: g['Hi-Hat C'].map((x, i) => x ? (i % 2 === 0 ? 0.78 : 0.54) : 0) },
-          { name: 'Hi-Hat O', steps: g['Hi-Hat O'],velocity: g['Hi-Hat O'].map((x) => x ? 0.68 : 0) },
-          { name: 'Snare',    steps: g.Snare,      velocity: g.Snare.map((x) => x ? 0.84 : 0) },
+          { name: 'Kick',     steps: g.Kick,        velocity: g.Kick.map((x) => x ? 0.92 : 0) },
+          { name: 'Clap',     steps: g.Clap,        velocity: g.Clap.map((x) => x ? 0.78 : 0) },
+          { name: 'Hi-Hat C', steps: g['Hi-Hat C'], velocity: g['Hi-Hat C'].map((x, i) => x ? (i % 2 === 0 ? 0.78 : 0.54) : 0) },
+          { name: 'Hi-Hat O', steps: g['Hi-Hat O'], velocity: g['Hi-Hat O'].map((x) => x ? 0.68 : 0) },
+          { name: 'Snare',    steps: g.Snare,       velocity: g.Snare.map((x) => x ? 0.84 : 0) },
           { name: 'Tom',      steps: [0,0,0,0, 0,0,0,0, 0,0,1,0, 0,0,0,1], velocity: Array(16).fill(0.7) },
-          { name: 'Bass',     instrument: genre === 'house' || genre === 'lo-fi' ? 'bass' : '808', steps: bassSteps, notes: bassNotes },
-          { name: 'Keys',     instrument: genre === 'house' ? 'piano' : 'rhodes', steps: keysSteps, notes: keysNotes },
-          { name: 'Lead',     instrument: genre === 'trap' ? 'pluck' : 'supersaw', steps: leadSteps, notes: leadNotes },
+          { name: 'Bass',     instrument: genre === 'house' || genre === 'lo-fi' ? 'bass' : '808', steps: toSteps(bassRes.notes), notes: bassRes.notes },
+          { name: 'Keys',     instrument: genre === 'house' ? 'piano' : 'rhodes', steps: toSteps(chordRes.notes), notes: chordRes.notes },
+          { name: 'Lead',     instrument: genre === 'trap' ? 'pluck' : 'supersaw', steps: toSteps(leadRes.notes), notes: leadRes.notes },
         ],
       },
       mix: {
@@ -216,27 +498,6 @@ export class StudioAIClient {
     this.engine.setDelayTempo(this.store.bpm);
     this.store.emit('channels-changed');
     this.store.emit('mixer-changed');
-  }
-
-  generateCounterMelody() {
-    const keysCh = this.store.channels.find((c) => /key|piano|pad/i.test(c.name));
-    const leadCh = this.store.channels.find((c) => /lead|pluck|synth/i.test(c.name)) || this.store.channels[this.store.selectedChannelIdx];
-    if (!leadCh) return;
-    this.store.pushUndo('Counter Melody');
-    const baseMidi = keysCh?.notes?.length ? (keysCh.notes[0].midi + 12) : 72;
-    const scale = [0, 2, 3, 5, 7, 8, 10, 12];
-    const rhythm = [0, 3, 6, 8, 10, 12, 14];
-    const shift = (this._var++ % 4);
-    leadCh.notes = rhythm.map((step, i) => ({
-      step,
-      midi: Math.max(55, Math.min(88, baseMidi + scale[(i + shift) % scale.length])),
-      length: step % 4 === 0 ? 2 : 1,
-      velocity: i % 2 === 0 ? 0.85 : 0.72,
-    }));
-    leadCh.steps.fill(false);
-    leadCh.notes.forEach((n) => { leadCh.steps[n.step] = true; });
-    this.store.emit('rack-changed');
-    return leadCh.notes.length;
   }
 
   autoArrangeSong() {
@@ -302,7 +563,6 @@ export class StudioAIClient {
         return { blob, url: URL.createObjectURL(blob), source: 'server' };
       }
     } catch (_) {}
-    // Client PCM WAV fallback
     const sr = 22050;
     const frames = sr * duration;
     const off = new OfflineAudioContext(2, frames, sr);

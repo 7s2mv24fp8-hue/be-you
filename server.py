@@ -77,7 +77,7 @@ from backend.auth import (
     verify_not_bot,
     validate_password_strength,
 )
-from backend.beat_ai import generate_beat_response
+from backend.beat_ai import generate_beat_response, generate_max_melody
 try:
     from backend.pattern_learner import get_status as get_training_status
 except ImportError:
@@ -147,6 +147,19 @@ class AIProduceRequest(BaseModel):
     rhythmic_density: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     bpm: Optional[int] = Field(default=None, ge=30, le=300)
     genre: Optional[str] = None
+
+
+class AIMelodyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    key: str = Field(default="C", min_length=1, max_length=4)
+    scale: str = Field(default="minor", min_length=1, max_length=32)
+    style: str = Field(default="trap", min_length=1, max_length=32)
+    contour: str = Field(default="call_response", min_length=1, max_length=32)
+    mode: str = Field(default="melody", min_length=1, max_length=16)
+    steps: int = Field(default=16, ge=16, le=64)
+    density: float = Field(default=0.65, ge=0.2, le=1.0)
+    temperature: float = Field(default=1.0, ge=0.2, le=2.0)
+    chord_notes: Optional[List[dict]] = None
 
 
 class GenerateMusicRequest(BaseModel):
@@ -700,6 +713,25 @@ def music_generate(req: GenerateMusicRequest):
     wav_bytes = generate_synthesized_wav(req.prompt, req.duration)
     return Response(content=wav_bytes, media_type="audio/wav")
 
+
+
+@app.post("/api/ai/melody")
+def ai_melody(req: AIMelodyRequest):
+    """Generates motif-driven melodies, chord progressions, or basslines synchronized to the session key/chords."""
+    try:
+        return generate_max_melody(
+            key=req.key,
+            scale=req.scale,
+            style=req.style,
+            contour=req.contour,
+            mode=req.mode,
+            steps_count=req.steps,
+            density=req.density,
+            temperature=req.temperature,
+            chord_notes=req.chord_notes,
+        )
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=f"Melody engine error: {str(err)}")
 
 
 @app.post("/api/ai/produce")

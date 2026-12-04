@@ -1082,58 +1082,183 @@ def generate_melodic_notes(
                 'velocity': round(min(1.0, (0.92 if step % 4 == 0 else 0.80) * (0.92 + random.random() * 0.12)), 2)
             })
     elif ch_name == 'Lead':
-        lead_root = base_root + 36  # Distinct octave above Keys (chords at +24)
-        scale_name = GENRE_SCALES.get(genre, ['minor'])[0]
-        scale_intervals = SCALES.get(scale_name, SCALES['minor'])
-        scale_notes = [lead_root + interval for interval in scale_intervals]
-        scale_notes += [n + 12 for n in scale_notes]
-
-        # Dynamic Call & Response contour pools instead of a single fixed loop
-        call_response_motifs = [
-            [0, 2, 4, 2,  1, 3, 2, 0,  4, 5, 6, 4,  3, 2, 1, 0],
-            [2, 4, 5, 4,  2, 1, 0, 2,  4, 6, 7, 5,  4, 3, 2, 0],
-            [4, 2, 0, 2,  3, 4, 2, 1,  5, 4, 3, 2,  4, 2, 1, 0],
-            [0, 3, 4, 5,  4, 2, 3, 1,  4, 5, 7, 5,  4, 2, 0, 0],
-        ]
-        contour = random.choice(call_response_motifs)
-        for step, active in enumerate(steps):
-            if not active:
-                continue
-            bar_idx = min(3, step // 4)
-            chord_tones = [lead_root + (iv % 12) for iv in prog[bar_idx % len(prog)]]
-            base_deg_idx = contour[step % len(contour)]
-            target_scale = scale_notes[base_deg_idx % len(scale_notes)]
-            # Strong metric beats favor chord tones for musical cohesion
-            candidates = (chord_tones[:2] + [target_scale, scale_notes[(base_deg_idx + 1) % len(scale_notes)]]) if (step % 4 == 0) else [
-                target_scale,
-                scale_notes[(base_deg_idx + 1) % len(scale_notes)],
-                scale_notes[(base_deg_idx - 1) % len(scale_notes)],
-                chord_tones[0],
-            ]
-            scores = [3.2, 2.2, 1.8, 1.4]
-            for idx, cand in enumerate(candidates):
-                if cand in recent_pitches[-2:]:
-                    scores[idx] /= repetition_penalty
-
-            exp_scores = [math.exp(s / max(0.1, temperature)) for s in scores]
-            probs = [e / sum(exp_scores) for e in exp_scores]
-            cum_p = 0.0
-            valid_cands = []
-            for c_val, p_val in sorted(zip(candidates, probs), key=lambda x: x[1], reverse=True):
-                valid_cands.append(c_val)
-                cum_p += p_val
-                if cum_p >= top_p:
-                    break
-            chosen_pitch = random.choice(valid_cands) if valid_cands else candidates[0]
-            recent_pitches.append(chosen_pitch)
-
-            notes.append({
-                'step': step,
-                'midi': max(60, min(90, chosen_pitch)),
-                'length': 2 if (step % 4 == 0) else 1,
-                'velocity': round(min(1.0, (0.86 if (step % 2 == 0) else 0.72) * (0.9 + random.random() * 0.16)), 2)
-            })
+        lead_res = generate_max_melody(
+            key=NOTES[(GENRE_ROOTS.get(genre, 38) - 36) % 12],
+            scale=GENRE_SCALES.get(genre, ['minor'])[0],
+            style=genre,
+            contour='call_response',
+            mode='melody',
+            steps_count=max(16, len(steps)),
+            density=0.65,
+            temperature=temperature,
+            chord_notes=generate_chord_progression_notes(genre, [1 if i % 4 == 0 else 0 for i in range(max(16, len(steps)))], mood),
+        )
+        return lead_res.get('notes', [])
     return notes
+
+
+_STYLE_RHYTHMS = {
+    'trap':      [0, 2, 3, 6, 8, 10, 11, 14],
+    'drill':     [0, 3, 6, 7, 10, 12, 14, 15],
+    'lo-fi':     [0, 3, 5, 8, 11, 13],
+    'r&b':       [0, 1, 3, 6, 8, 11, 12, 14],
+    'house':     [0, 2, 4, 6, 8, 10, 12, 14],
+    'synthwave': [0, 2, 4, 6, 8, 10, 12, 14],
+    'afrobeats': [0, 3, 4, 7, 8, 10, 13, 14],
+    'hip-hop':   [0, 3, 6, 8, 10, 13, 14],
+    'pop':       [0, 2, 4, 7, 8, 10, 12, 15],
+}
+
+_CONTOUR_MOTIFS = {
+    'call_response': [[0, 2, 4, 3,  2, 1, 2, 0],  [0, 4, 3, 5,  4, 2, 1, 0]],
+    'arch':          [[0, 1, 2, 4,  5, 4, 2, 1],  [0, 2, 3, 5,  6, 4, 2, 0]],
+    'hook':          [[0, 0, 4, 2,  0, 5, 4, 2],  [4, 4, 2, 0,  4, 5, 3, 0]],
+    'arp':           [[0, 2, 4, 7,  4, 2, 0, 4],  [0, 2, 4, 6,  7, 4, 2, 0]],
+    'counter':       [[4, 3, 2, 4,  5, 4, 2, 1],  [2, 4, 5, 3,  2, 0, 1, 2]],
+}
+
+
+def generate_max_melody(
+    key: str = 'C',
+    scale: str = 'minor',
+    style: str = 'trap',
+    contour: str = 'call_response',
+    mode: str = 'melody',
+    steps_count: int = 16,
+    density: float = 0.65,
+    temperature: float = 1.0,
+    chord_notes: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """
+    Max AI Composer: Generates coherent musical motifs (A - A' - B - Cadence),
+    harmonized 7th/9th chord progressions, or chord-locked basslines.
+    """
+    key_norm = key.strip().upper()
+    root_pc = NOTES.index(key_norm) if key_norm in NOTES else 0
+    scale_key = scale if scale in SCALES else 'minor'
+    intervals = SCALES[scale_key]
+    steps_count = max(16, min(64, int(steps_count or 16)))
+
+    def deg_to_midi(base_oct: int, deg: int) -> int:
+        n = len(intervals)
+        oct_shift = deg // n
+        idx = deg % n
+        return base_oct + root_pc + intervals[idx] + oct_shift * 12
+
+    # Derive 4-beat chord roots from existing Piano Roll Keys if supplied
+    bar_chords: List[List[int]] = []
+    chord_prog_degrees = CHORD_PROGRESSIONS.get(style, CHORD_PROGRESSIONS['default'])[0]
+    for b in range(4):
+        if chord_notes:
+            win_start, win_end = b * 4, (b + 1) * 4
+            matches = sorted({int(n['midi']) % 12 for n in chord_notes if win_start <= float(n.get('step', 0)) < win_end})
+            if matches:
+                bar_chords.append(matches)
+                continue
+        root_deg = chord_prog_degrees[b % len(chord_prog_degrees)] - 1
+        chord_pcs = [(deg_to_midi(0, root_deg + off)) % 12 for off in (0, 2, 4, 6)]
+        bar_chords.append(chord_pcs)
+
+    if mode == 'chords':
+        out_notes = []
+        chord_dur = 6 if style in ('lo-fi', 'r&b', 'ambient') else 4
+        for step in range(0, steps_count, 4):
+            chord_deg = chord_prog_degrees[(step // 4) % len(chord_prog_degrees)] - 1
+            offsets = (0, 2, 4, 6) if style in ('lo-fi', 'r&b', 'jazz', 'house') else (0, 2, 4)
+            for j, off in enumerate(offsets):
+                midi_val = deg_to_midi(48, chord_deg + off)
+                # Keep comfortable piano/pad voicing C3-G5
+                while midi_val > 76:
+                    midi_val -= 12
+                while midi_val < 48:
+                    midi_val += 12
+                out_notes.append({
+                    'step': step,
+                    'midi': midi_val,
+                    'length': chord_dur if step + chord_dur <= steps_count else max(1, steps_count - step),
+                    'velocity': round(0.76 - j * 0.04, 2),
+                })
+        return {'notes': out_notes, 'key': NOTES[root_pc], 'scale': scale_key, 'mode': 'chords'}
+
+    if mode == 'bass':
+        out_notes = []
+        rhythm_base = [0, 3, 6, 8, 10, 14] if style in ('trap', 'drill', 'r&b') else [0, 2, 6, 8, 12, 14]
+        for bar_offset in range(0, steps_count, 16):
+            for idx, rel in enumerate(rhythm_base):
+                step = bar_offset + rel
+                if step >= steps_count:
+                    continue
+                chord_pcs = bar_chords[(step // 4) % len(bar_chords)]
+                bass_pc = chord_pcs[0]
+                midi_val = 36 + bass_pc
+                is_slide = (rel in (6, 14)) and style in ('trap', 'drill', 'r&b') and random.random() < 0.65
+                if is_slide:
+                    midi_val += 12
+                elif idx % 3 == 2 and len(chord_pcs) > 2:
+                    midi_val = 36 + chord_pcs[min(2, len(chord_pcs) - 1)]
+                out_notes.append({
+                    'step': step,
+                    'midi': max(28, min(58, midi_val)),
+                    'length': 2 if rel % 4 == 0 else 1,
+                    'slide': is_slide,
+                    'velocity': round(0.92 if rel % 4 == 0 else 0.78, 2),
+                })
+        return {'notes': out_notes, 'key': NOTES[root_pc], 'scale': scale_key, 'mode': 'bass'}
+
+    # Lead / Counter-melody: A - A' - B - Cadence form
+    base_rhythm = list(_STYLE_RHYTHMS.get(style, _STYLE_RHYTHMS['trap']))
+    if density < 0.45:
+        base_rhythm = [s for i, s in enumerate(base_rhythm) if i % 2 == 0 or s % 4 == 0]
+    elif density > 0.8 and contour == 'arp':
+        base_rhythm = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    elif density > 0.78:
+        extra = [s for s in (1, 5, 9, 13) if s not in base_rhythm]
+        base_rhythm = sorted(base_rhythm + extra[:2])
+
+    motif_pool = _CONTOUR_MOTIFS.get(contour, _CONTOUR_MOTIFS['call_response'])
+    motif = list(random.choice(motif_pool))
+    octave_base = 60 if contour == 'counter' else 72
+
+    out_notes = []
+    bars = max(1, steps_count // 16)
+    for b_idx in range(bars):
+        bar_shift = 0 if b_idx in (0, 2) else (1 if b_idx == 1 else -1)
+        for i, rel_step in enumerate(base_rhythm):
+            step = b_idx * 16 + rel_step
+            if step >= steps_count:
+                continue
+            deg = motif[i % len(motif)] + bar_shift
+            # Add expressive variation proportional to temperature
+            if i > 0 and random.random() < max(0.05, min(0.45, (temperature - 0.6) * 0.35)):
+                deg += random.choice([-1, 1, 2])
+            candidate_midi = deg_to_midi(octave_base, deg)
+            # Snap strong beat notes toward active chord tone when harmonious
+            chord_pcs = bar_chords[(step // 4) % len(bar_chords)]
+            if rel_step % 4 == 0 and (candidate_midi % 12) not in chord_pcs:
+                target_pc = random.choice(chord_pcs[:3]) if chord_pcs else candidate_midi % 12
+                nearest = min(
+                    range(octave_base - 5, octave_base + 19),
+                    key=lambda m: (abs(m - candidate_midi) + (0 if m % 12 == target_pc else 50)),
+                )
+                if nearest % 12 == target_pc:
+                    candidate_midi = nearest
+
+            candidate_midi = max(55, min(88, candidate_midi))
+            next_step = base_rhythm[i + 1] if i + 1 < len(base_rhythm) else 16
+            gap = max(1, next_step - rel_step)
+            note_len = 2 if (rel_step % 8 == 0 and gap >= 2) or (i == len(base_rhythm) - 1 and gap >= 2) else (0.5 if gap == 1 and contour == 'arp' else 1)
+            vel = 0.88 if rel_step % 4 == 0 else (0.78 if rel_step % 2 == 0 else 0.68)
+            vel = round(max(0.45, min(0.98, vel + random.uniform(-0.05, 0.05))), 2)
+            out_notes.append({'step': step, 'midi': candidate_midi, 'length': note_len, 'velocity': vel})
+
+    return {
+        'notes': out_notes,
+        'key': NOTES[root_pc],
+        'scale': scale_key,
+        'style': style,
+        'contour': contour,
+        'mode': mode,
+    }
 
 
 def generate_beat_response(
@@ -1238,6 +1363,14 @@ def generate_beat_response(
                 ch_name, steps, genre, mood,
                 temperature=temperature, top_p=top_p, repetition_penalty=repetition_penalty
             )
+            if ch_name == 'Lead' and ch_notes:
+                steps = [0] * len(steps)
+                velocities = [0.0] * len(steps)
+                for n in ch_notes:
+                    st = int(n['step'])
+                    if 0 <= st < len(steps):
+                        steps[st] = 1
+                        velocities[st] = n.get('velocity', 0.8)
 
             ch_payload = {
                 'name': ch_name,

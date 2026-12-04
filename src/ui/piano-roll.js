@@ -5,10 +5,12 @@ import { midiToFreq } from '../audio/engine.js';
 import { midiToName, showToast } from './utils.js';
 
 const SCALES = {
-  chromatic: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-  minor:     [0, 2, 3, 5, 7, 8, 10],
-  major:     [0, 2, 4, 5, 7, 9, 11],
-  pentatonic:[0, 3, 5, 7, 10],
+  chromatic:      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  minor:          [0, 2, 3, 5, 7, 8, 10],
+  major:          [0, 2, 4, 5, 7, 9, 11],
+  dorian:         [0, 2, 3, 5, 7, 9, 10],
+  harmonic_minor: [0, 2, 3, 5, 7, 8, 11],
+  pentatonic:     [0, 3, 5, 7, 10],
 };
 
 const CHORD_INTERVALS = {
@@ -21,7 +23,7 @@ const CHORD_INTERVALS = {
 
 const BLACK_PCS = new Set([1, 3, 6, 8, 10]);
 
-export function initPianoRollUI({ store, engine }) {
+export function initPianoRollUI({ store, engine, aiClient = null }) {
   const chSelect = document.getElementById('pr-channel-select');
   const toolDraw = document.getElementById('pr-tool-draw');
   const toolErase = document.getElementById('pr-tool-erase');
@@ -31,6 +33,9 @@ export function initPianoRollUI({ store, engine }) {
   const foldBtn = document.getElementById('pr-fold-btn');
   const ghostBtn = document.getElementById('pr-ghost-btn');
   const chordSelect = document.getElementById('pr-chord-select');
+  const strumBtn = document.getElementById('pr-strum-btn');
+  const chopBtn = document.getElementById('pr-chop-btn');
+  const humanizeBtn = document.getElementById('pr-humanize-btn');
   const progBtn = document.getElementById('pr-progression-btn');
   const clearBtn = document.getElementById('pr-clear-btn');
 
@@ -411,26 +416,103 @@ export function initPianoRollUI({ store, engine }) {
     render();
   });
 
-  progBtn.addEventListener('click', () => {
+  function strumSelectedChannel() {
     const ch = store.channels[store.selectedChannelIdx];
-    if (!ch) return;
-    store.pushUndo('Stamp Chord Progression');
-    const roots = scaleName === 'major' ? [0, 7, 9, 5] : [0, 8, 3, 10];
-    const triad = scaleName === 'major' ? [0, 4, 7] : [0, 3, 7];
-    const baseOct = ch.instrument === '808' ? 36 : 60;
-    ch.notes = [];
-    roots.forEach((offset, barIdx) => {
-      const step = (barIdx * 4) % store.steps;
-      const rootMidi = baseOct + rootPc + offset;
-      const intervals = ch.instrument === '808' ? [0] : triad;
-      intervals.forEach((semi) => {
-        ch.notes.push({ step, midi: rootMidi + semi, length: 4, velocity: 0.78 });
+    if (!ch || !ch.notes?.length) return;
+    store.pushUndo(`Strum ${ch.name}`);
+    const groups = new Map();
+    ch.notes.forEach((n) => {
+      const k = Math.round(n.step * 4) / 4;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(n);
+    });
+    groups.forEach((group) => {
+      if (group.length <= 1) return;
+      group.sort((a, b) => a.midi - b.midi);
+      group.forEach((n, idx) => {
+        n.step = Number((n.step + idx * 0.1).toFixed(2));
+        n.velocity = Number(Math.max(0.45, Math.min(0.96, (n.velocity ?? 0.78) - idx * 0.04)).toFixed(2));
       });
     });
+    render();
+    showToast(`Strummed chords on ${ch.name}`, 'ok');
+  }
+
+  function chopSelectedChannel() {
+    const ch = store.channels[store.selectedChannelIdx];
+    if (!ch) return;
+    store.pushUndo(`Chop ${ch.name}`);
+    if (!ch.notes?.length && ch.type === 'drum') {
+      const chopped = [];
+      ch.steps.forEach((on, s) => {
+        if (!on) return;
+        const splits = (s % 4 === 3 || s === store.steps - 2) ? 3 : 2;
+        for (let k = 0; k < splits; k++) {
+          chopped.push({ step: Number((s + k / splits).toFixed(2)), midi: 60, length: Number((1 / splits).toFixed(2)), velocity: 0.78 - k * 0.1 });
+        }
+      });
+      ch.notes = chopped;
+    } else if (ch.notes?.length) {
+      const out = [];
+      ch.notes.forEach((n) => {
+        if ((n.length || 1) >= 2) {
+          const half = n.length / 2;
+          out.push({ ...n, length: half });
+          out.push({ ...n, step: n.step + half, length: half, velocity: Number(Math.max(0.45, (n.velocity ?? 0.8) * 0.85).toFixed(2)) });
+        } else {
+          out.push({ ...n, length: 0.5 });
+          out.push({ ...n, step: n.step + 0.5, length: 0.5, velocity: Number(Math.max(0.42, (n.velocity ?? 0.8) * 0.78).toFixed(2)) });
+        }
+      });
+      ch.notes = out;
+    }
+    store.emit('rack-changed');
+    render();
+    showToast(`Subdivided notes on ${ch.name}`, 'ok');
+  }
+
+  strumBtn?.addEventListener('click', strumSelectedChannel);
+  chopBtn?.addEventListener('click', chopSelectedChannel);
+  humanizeBtn?.addEventListener('click', () => {
+    const ch = store.channels[store.selectedChannelIdx];
+    if (!ch || !ch.notes?.length) return;
+    store.pushUndo(`Humanize ${ch.name}`);
+    ch.notes.forEach((n) => {
+      const jitter = (Math.random() - 0.5) * 0.18;
+      n.velocity = Number(Math.max(0.4, Math.min(0.98, (n.velocity ?? 0.8) + jitter)).toFixed(2));
+    });
+    render();
+    showToast(`Humanized velocities on ${ch.name}`, 'ok');
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.altKey && (e.key === 's' || e.key === 'S')) {
+      e.preventDefault();
+      strumSelectedChannel();
+    } else if (e.altKey && (e.key === 'a' || e.key === 'A')) {
+      e.preventDefault();
+      chopSelectedChannel();
+    }
+  });
+
+  const KEY_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  progBtn.addEventListener('click', async () => {
+    const ch = store.channels[store.selectedChannelIdx];
+    if (!ch) return;
+    const key = KEY_NAMES[rootPc] || 'C';
+    const scaleKey = scaleName === 'pentatonic' ? 'pentatonic_min' : (scaleName === 'chromatic' ? 'minor' : scaleName);
+    const mode = /key|piano|pad/i.test(ch.name) ? 'chords' : (ch.instrument === '808' || /bass/i.test(ch.name) ? 'bass' : 'melody');
+    if (aiClient) {
+      const res = await aiClient.generateMelody({ key, scale: scaleKey, style: 'trap', contour: 'hook', mode, targetChannelIdx: store.selectedChannelIdx });
+      render();
+      if (res) showToast(`Max composed ${res.noteCount} ${mode} notes (${key} ${scaleKey})`, 'ok');
+      return;
+    }
+    store.pushUndo('Max Riff');
+    ch.notes = [0, 2, 3, 6, 8, 10, 12, 14].map((step, i) => ({ step, midi: 60 + rootPc + (i % 4) * 2, length: 1, velocity: 0.8 }));
     store.syncChannelStepsFromNotes(store.selectedChannelIdx);
     store.emit('rack-changed');
     render();
-    showToast(`Stamped 4-chord progression onto ${ch.name}`, 'ok');
   });
 
   clearBtn.addEventListener('click', () => {
