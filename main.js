@@ -4,7 +4,7 @@
  * Low-latency Electron shell with Python AI backend orchestration and native file dialogs.
  */
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn: spawnServerProcess } = require('child_process');
@@ -15,12 +15,11 @@ let pyServerProcess = null;
 const SERVER_PORT = Number(process.env.PORT || 8000);
 const SERVER_URL = `http://127.0.0.1:${SERVER_PORT}`;
 
-// Real-time audio Chromium flags
+// Real-time audio Chromium flags (avoid enable-exclusive-audio on macOS CoreAudio so Speakers/Headphones switch cleanly)
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-app.commandLine.appendSwitch('enable-exclusive-audio');
 app.commandLine.appendSwitch('high-dpi-support', '1');
 
 /** @type {BrowserWindow | null} */
@@ -57,6 +56,7 @@ function createWindow() {
 
   mainWindow.once('ready-to-show', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.setAudioMuted(false);
       mainWindow.show();
       mainWindow.focus();
     }
@@ -177,7 +177,7 @@ function createApplicationMenu() {
         { label: 'Piano Roll', accelerator: 'F7', click: () => mainWindow?.webContents.send('menu:tab', 'piano-roll') },
         { label: 'Playlist',   accelerator: 'F5', click: () => mainWindow?.webContents.send('menu:tab', 'playlist') },
         { label: 'Mixer',      accelerator: 'F9', click: () => mainWindow?.webContents.send('menu:tab', 'mixer') },
-        { label: 'AI Studio',  accelerator: 'F8', click: () => mainWindow?.webContents.send('menu:tab', 'ai-studio') },
+        { label: 'AI Melody',  accelerator: 'F8', click: () => mainWindow?.webContents.send('menu:tab', 'ai-studio') },
         { type: /** @type {const} */ ('separator') },
         { label: 'Reset Audio Engine', click: () => mainWindow?.webContents.send('menu:action', 'reset-audio') },
         { type: /** @type {const} */ ('separator') },
@@ -369,6 +369,12 @@ if (!gotSingleInstanceLock) {
   app.whenReady().then(async () => {
     await ensureBackendServer();
     createWindow();
+    powerMonitor.on('resume', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.setAudioMuted(false);
+        mainWindow.webContents.send('menu:action', 'audio-device-wake');
+      }
+    });
   });
 }
 

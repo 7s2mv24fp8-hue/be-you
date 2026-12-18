@@ -60,16 +60,16 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
     }
   }
 
-  // Lazy load Max Knowledge Base + Ollama models + Initial training telemetry
+  // Lazy load knowledge badge for AI Melody header
   aiClient.initKnowledge().then((loaded) => {
     if (loaded && kbBadge) {
-      kbBadge.textContent = `KB: ${aiClient.kb.entries.length}`;
+      kbBadge.textContent = `BRAIN: ${aiClient.kb.entries.length}`;
     }
   });
 
   async function refreshModels() {
     const res = await aiClient.listOllamaModels();
-    modelSelect.innerHTML = '<option value="">Built-in Music AI</option>';
+    modelSelect.innerHTML = '<option value="">Built-in AI Melody</option>';
     if (res?.available && Array.isArray(res.models)) {
       res.models.forEach((model) => {
         const opt = document.createElement('option');
@@ -98,7 +98,7 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
   btnTrainStart.addEventListener('click', async () => {
     await aiClient.startTraining(1.0);
     await refreshTrainingTelemetry();
-    addLog('MAX TRAINER', 'Started continuous background pattern learning (1.0h target).');
+    addLog('AI TRAINER', 'Started continuous background pattern learning (1.0h target).');
     if (trainPollTimer) clearInterval(trainPollTimer);
     trainPollTimer = setInterval(refreshTrainingTelemetry, 3000);
   });
@@ -107,7 +107,7 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
     await aiClient.stopTraining();
     if (trainPollTimer) { clearInterval(trainPollTimer); trainPollTimer = null; }
     await refreshTrainingTelemetry();
-    addLog('MAX TRAINER', 'Stopped continuous trainer and saved pattern checkpoints.');
+    addLog('AI TRAINER', 'Stopped continuous trainer and saved pattern checkpoints.');
   });
 
   function resolveTargetIndex(fallbackMode) {
@@ -140,7 +140,7 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
       temperature: Number(tempSlider.value) || 1.0,
     });
     if (res) {
-      addLog(`MAX ${mode.toUpperCase()}`, `Wrote ${res.noteCount} notes onto ${res.channelName} (${res.key} ${res.scale}).`);
+      addLog(`AI ${mode.toUpperCase()}`, `Wrote ${res.noteCount} notes onto ${res.channelName} (${res.key} ${res.scale}).`);
       showToast(`${res.channelName}: ${res.noteCount} notes generated`, 'ok');
     }
   }
@@ -190,6 +190,8 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
         key: keySelect.value || 'C',
         scale: scaleSelect.value || 'minor',
         style: styleSelect.value || 'trap',
+        onSelectTab,
+        exporter,
       });
       addLog(res.title, res.body);
       if (res.kind === 'melody') onSelectTab?.('piano-roll');
@@ -216,13 +218,13 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
 
   btnMix.addEventListener('click', () => {
     aiClient.autoMix();
-    addLog('MAX MIXER', 'Centered sub low-end, carved mids, spread highs, applied master EQ & warmth.');
+    addLog('AI MIXER', 'Centered sub low-end, carved mids, spread highs, applied master EQ & warmth.');
     showToast('Auto-balanced mix levels and warmth', 'ok');
   });
 
   btnHumanize.addEventListener('click', () => {
     aiClient.humanizePattern();
-    addLog('MAX HUMANIZE', 'Applied metric accents and dynamic velocity micro-variations.');
+    addLog('AI HUMANIZE', 'Applied metric accents and dynamic velocity micro-variations.');
     showToast('Humanized active pattern', 'ok');
   });
 
@@ -232,8 +234,8 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
 
   btnLearn.addEventListener('click', async () => {
     const res = await aiClient.learnCurrentPattern(styleSelect.value || 'trap');
-    addLog('MAX MEMORY', res?.message || 'Pattern saved to Max trainer.');
-    showToast(res?.ok ? 'Pattern added to Max training pool' : 'Saved locally', res?.ok ? 'ok' : 'info');
+    addLog('PATTERN TRAINER', res?.message || 'Pattern saved to AI trainer.');
+    showToast(res?.ok ? 'Pattern added to AI training pool' : 'Saved locally', res?.ok ? 'ok' : 'info');
     refreshTrainingTelemetry();
   });
 

@@ -85,8 +85,7 @@ export function initTransportUI({ store, engine, exporter, aiClient, onSelectTab
 
   // Play / Stop / Record / Mode
   btnPlay.addEventListener('click', async () => {
-    await engine.resume();
-    engine.toggle();
+    await engine.toggle();
   });
 
   btnStop.addEventListener('click', () => {
@@ -206,10 +205,11 @@ export function initTransportUI({ store, engine, exporter, aiClient, onSelectTab
 
   // Soft Reboot Audio Engine (without discarding user project)
   btnSoftReboot.addEventListener('click', async () => {
-    await engine.softReboot();
+    await engine.softReboot({ preservePlayback: engine.isPlaying });
     formatLcd(-1, -1);
-    showToast('Audio engine reset cleanly', 'ok');
-    setStatusHint('Audio engine reinitialized with current project intact.');
+    const sr = engine.ctx?.sampleRate ? `${engine.ctx.sampleRate} Hz` : 'ready';
+    showToast(`Audio engine reset (${engine.ctx?.state || 'running'} • ${sr})`, 'ok');
+    setStatusHint(`Audio output active (${sr}) with current project intact.`);
   });
 
   // Starter Kits Dialog
@@ -497,6 +497,9 @@ export function initTransportUI({ store, engine, exporter, aiClient, onSelectTab
       if (action === 'toggle-play') btnPlay.click();
       else if (action === 'undo') btnUndo.click();
       else if (action === 'redo') btnRedo.click();
+      else if (action === 'audio-device-wake') {
+        engine.softReboot({ preservePlayback: engine.isPlaying }).catch(() => {});
+      }
       else handleFileAction(action);
     });
     window.electronAPI.onMenuTab?.((tabId) => onSelectTab?.(tabId));

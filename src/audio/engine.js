@@ -25,6 +25,8 @@ export class AudioEngine {
     this._last808Freq = null;
     this._vuScratch = null;
     this._onStepCallbacks = new Set();
+    this._deviceListenerAttached = false;
+    this._rebootPromise = null;
   }
 
   _setParam(param, val, t = 0, tau = 0.01) {
@@ -39,11 +41,12 @@ export class AudioEngine {
   }
 
   init() {
-    if (this.initialized && this.ctx) return this.ctx;
+    if (this.initialized && this.ctx && this.ctx.state !== 'closed') return this.ctx;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
 
     this.ctx = new AudioCtx({ latencyHint: 'interactive' });
+    this._attachDeviceRecovery();
 
     // Master bus chain:
     // tracks -> masterCompressor -> eq[0..6] -> warmthShaper -> masterLimiter -> masterGain -> analyser -> destination
@@ -116,29 +119,81 @@ export class AudioEngine {
     return this.ctx;
   }
 
-  async resume() {
-    if (!this.initialized) this.init();
-    if (this.ctx && this.ctx.state === 'suspended') {
-      try { await this.ctx.resume(); } catch (_) {}
+  _attachDeviceRecovery() {
+    if (this.ctx) {
+      this.ctx.onstatechange = () => {
+        if (this.isPlaying && (this.ctx?.state === 'interrupted' || this.ctx?.state === 'suspended')) {
+          this.ctx.resume().catch(() => {});
+        }
+      };
     }
+    if (this._deviceListenerAttached || !navigator.mediaDevices?.addEventListener) return;
+    this._deviceListenerAttached = true;
+    navigator.mediaDevices.addEventListener('devicechange', async () => {
+      if (!this.initialized) return;
+      const wasPlaying = this.isPlaying;
+      await this.softReboot({ preservePlayback: wasPlaying });
+    });
   }
 
-  async softReboot() {
-    this.stop();
-    this._activeOpenHihat = null;
-    this._active808 = null;
-    this._last808Freq = null;
-    if (this.ctx && typeof this.ctx.close === 'function') {
-      try { await this.ctx.close(); } catch (_) {}
+  async resume() {
+    if (!this.initialized || !this.ctx || this.ctx.state === 'closed') {
+      this.init();
     }
-    this.ctx = null;
-    this.tracks = {};
-    this.reverbSendBus = null;
-    this.delaySendBus = null;
-    this.initialized = false;
-    this.init();
-    await this.resume();
-    this.setDelayTempo(this.store?.bpm || 140);
+    if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
+      try {
+        await this.ctx.resume();
+      } catch (_) {}
+      if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
+        await this.softReboot({ preservePlayback: this.isPlaying });
+      }
+    }
+    return this.ctx?.state === 'running';
+  }
+
+  async softReboot({ preservePlayback = false } = {}) {
+    if (this._rebootPromise) return this._rebootPromise;
+    this._rebootPromise = (async () => {
+      const wasPlaying = preservePlayback && this.isPlaying;
+      const savedStep = this.currentStep;
+      const savedSongStep = this.songStep;
+      if (!preservePlayback) {
+        this.stop();
+      } else if (this._timerId) {
+        clearInterval(this._timerId);
+        this._timerId = null;
+        this.isPlaying = false;
+      }
+      this._activeOpenHihat = null;
+      this._active808 = null;
+      this._last808Freq = null;
+      if (this.ctx && this.ctx.state !== 'closed' && typeof this.ctx.close === 'function') {
+        try { await this.ctx.close(); } catch (_) {}
+      }
+      this.ctx = null;
+      this.tracks = {};
+      this.reverbSendBus = null;
+      this.delaySendBus = null;
+      this.initialized = false;
+      this.init();
+      if (this.ctx && this.ctx.state !== 'running') {
+        try { await this.ctx.resume(); } catch (_) {}
+      }
+      this.setDelayTempo(this.store?.bpm || 140);
+      if (wasPlaying) {
+        this.currentStep = savedStep;
+        this.songStep = savedSongStep;
+        this.isPlaying = true;
+        this._nextStepTime = (this.ctx?.currentTime || 0) + 0.04;
+        this._timerId = setInterval(() => this._tick(), 25);
+        this.store?.emit('transport', { playing: true, step: savedStep, songStep: savedSongStep });
+      }
+    })();
+    try {
+      await this._rebootPromise;
+    } finally {
+      this._rebootPromise = null;
+    }
   }
 
   _initSendBuses() {
@@ -364,9 +419,13 @@ export class AudioEngine {
 
   // ── Instrument Synthesis ─────────────────────────────────────
   triggerChannel(ch, time, velocity = 0.85, opts = {}) {
-    if (!this.initialized) this.init();
+    if (!this.initialized || !this.ctx || this.ctx.state === 'closed') this.init();
     if (!this.ctx) return;
-    const t = time || this.ctx.currentTime;
+    if (this.ctx.state !== 'running') {
+      this.ctx.resume().catch(() => {});
+    }
+    const now = this.ctx.currentTime || 0;
+    const t = Math.max(now, Number.isFinite(time) && time > 0 ? time : now);
     const inst = (opts.instrument || ch.instrument || ch.name || '').toLowerCase();
     const trackIdx = opts.trackIdx;
     const vel = Math.max(0.02, Math.min(1.2, velocity));
@@ -639,13 +698,14 @@ export class AudioEngine {
     return () => this._onStepCallbacks.delete(fn);
   }
 
-  play() {
+  async play() {
     if (this.isPlaying) return;
-    this.resume();
+    await this.resume();
+    if (!this.ctx) return;
     this.isPlaying = true;
     this.currentStep = 0;
     this.songStep = 0;
-    this._nextStepTime = (this.ctx?.currentTime || 0) + 0.04;
+    this._nextStepTime = (this.ctx.currentTime || 0) + 0.04;
     this._timerId = setInterval(() => this._tick(), 25);
     this.store?.emit('transport', { playing: true, step: 0, songStep: 0 });
   }
@@ -660,9 +720,9 @@ export class AudioEngine {
     this._onStepCallbacks.forEach((fn) => fn(-1, -1));
   }
 
-  toggle() {
+  async toggle() {
     if (this.isPlaying) this.stop();
-    else this.play();
+    else await this.play();
   }
 
   seekSongBar(bar) {

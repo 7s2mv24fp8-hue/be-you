@@ -2,18 +2,19 @@
  * BeYou Studio — Service Worker (Network-first for app assets)
  */
 
-const CACHE_NAME = 'beyou-studio-v20261204b';
+const CACHE_NAME = 'beyou-studio-v20261218b';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/css/studio.css?v=20261204b',
-  '/src/main.js?v=20261204b',
+  '/css/studio.css?v=20261218b',
+  '/src/main.js?v=20261218b',
   '/src/state.js',
   '/src/audio/engine.js',
   '/src/audio/exporter.js',
   '/src/ai/client.js',
-  '/src/ai/max-knowledge.js'
+  '/src/ai/max-knowledge.js',
+  '/src/ui/max-floating.js'
 ];
 
 self.addEventListener('install', (event) => {

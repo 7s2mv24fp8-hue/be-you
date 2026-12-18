@@ -2,6 +2,7 @@
  * BeYou Studio — Max AI Client, Melody Composer & Continuous Training Client
  */
 import { MaxKnowledgeEngine } from './max-knowledge.js';
+import { INSTRUMENT_PRESETS } from '../state.js';
 
 export const GENRE_LIST = ['Trap', 'Lo-Fi', 'House', 'Drill', 'R&B', 'Hip-Hop', 'Afrobeats', 'Synthwave', 'Phonk', 'Drum & Bass'];
 export const MOOD_LIST = ['Dark', 'Dreamy', 'Energetic', 'Chill', 'Groovy', 'Atmospheric'];
@@ -260,17 +261,94 @@ export class StudioAIClient {
     this.store.emit('mixer-changed');
   }
 
-  async executeCommand(text, { ollamaModel = null, key = 'C', scale = 'minor', style = 'trap' } = {}) {
+  async executeCommand(
+    text,
+    { ollamaModel = null, key = 'C', scale = 'minor', style = 'trap', onSelectTab = null, exporter = null } = {}
+  ) {
     const q = String(text || '').trim();
     const low = q.toLowerCase();
+    if (!q) return { kind: 'info', title: 'MAX', body: 'Type a studio command, melody request, or production question.' };
 
-    // Music question -> Max Knowledge Engine / Ollama Q&A
-    const looksLikeQuestion = /\?$/.test(q) || /^(how|what|why|when|explain|tips?|best|should)\b/.test(low) || /(sidechain|compress|eq|reverb|master|mixing|gain staging|clipping)/.test(low);
-    if (looksLikeQuestion && !/(make|create|generate|write|compose)\s+(a\s+)?(beat|melody|chord|song)/.test(low)) {
+    // Extract inline key/scale hints like "F# minor melody" or "in A dorian"
+    const keyMatch = q.match(/\b([A-G]#?)\s+(major|minor|dorian|phrygian|harmonic|pentatonic|blues)/i);
+    if (keyMatch) {
+      key = keyMatch[1].toUpperCase();
+      const s = keyMatch[2].toLowerCase();
+      scale = s === 'harmonic' ? 'harmonic_minor' : (s === 'pentatonic' ? 'pentatonic_min' : s);
+    }
+
+    // 1. Direct Transport, Mode & System Control Commands
+    if (/^(play|start playback|resume)\b/.test(low)) {
+      await this.engine.play();
+      return { kind: 'transport', title: 'MAX TRANSPORT', body: `Playback started in ${this.store.playbackMode.toUpperCase()} mode (${this.store.bpm} BPM).` };
+    }
+    if (/^(stop|pause|halt)\b/.test(low)) {
+      this.engine.stop();
+      return { kind: 'transport', title: 'MAX TRANSPORT', body: 'Playback stopped.' };
+    }
+    if (/^(song mode|switch to song)\b/.test(low)) {
+      this.store.playbackMode = 'song';
+      this.store.emit('transport', { playing: this.engine.isPlaying });
+      onSelectTab?.('playlist');
+      return { kind: 'transport', title: 'MAX MODE', body: 'Switched to SONG playback mode.' };
+    }
+    if (/^(pattern mode|pat mode|switch to pattern)\b/.test(low)) {
+      this.store.playbackMode = 'pattern';
+      this.store.emit('transport', { playing: this.engine.isPlaying });
+      return { kind: 'transport', title: 'MAX MODE', body: `Switched to PATTERN mode (${this.store.activePattern}).` };
+    }
+    if (/^reset\s+audio\b/.test(low)) {
+      await this.engine.softReboot({ preservePlayback: this.engine.isPlaying });
+      return { kind: 'action', title: 'MAX AUDIO', body: `Audio engine reinitialized cleanly (${this.engine.ctx?.sampleRate || 48000} Hz).` };
+    }
+    if (/^(clear pattern|clear rack)\b/.test(low)) {
+      this.store.pushUndo('Clear Active Pattern');
+      this.store.channels.forEach((ch) => { ch.steps.fill(false); ch.notes = []; });
+      this.store.emit('rack-changed');
+      return { kind: 'action', title: 'MAX RACK', body: `Cleared steps and notes in ${this.store.activePattern}.` };
+    }
+    if (/^(clone pattern|new pattern)\b/.test(low)) {
+      const next = this.store.clonePattern(this.store.activePattern);
+      return { kind: 'action', title: 'MAX PATTERN', body: `Cloned into ${next || 'new pattern'}.` };
+    }
+
+    // Direct BPM / Swing set command (without regenerating full beat unless requested)
+    const pureBpm = low.match(/^(?:set\s+)?(?:bpm|tempo)\s*(?:to|=)?\s*(\d{2,3})$/);
+    if (pureBpm) {
+      const bpm = Math.max(40, Math.min(260, parseInt(pureBpm[1], 10)));
+      this.store.bpm = bpm;
+      this.engine.setDelayTempo(bpm);
+      this.store.emit('mixer-changed');
+      return { kind: 'transport', title: 'MAX TEMPO', body: `Tempo set to ${bpm} BPM (ping-pong delay synced).` };
+    }
+
+    // Tab Navigation Commands
+    if (/^(open|show|go to)\s+(piano\s*roll|playlist|mixer|ai\s*melody|ai\s*studio)\b/.test(low)) {
+      if (low.includes('piano')) onSelectTab?.('piano-roll');
+      else if (low.includes('playlist')) onSelectTab?.('playlist');
+      else if (low.includes('mixer')) onSelectTab?.('mixer');
+      else onSelectTab?.('ai-studio');
+      return { kind: 'nav', title: 'MAX NAV', body: 'Switched studio workspace view.' };
+    }
+
+    // Add Instrument Channel Command
+    const addMatch = low.match(/^add\s+(.+?)(?:\s+channel|\s+track)?$/);
+    if (addMatch && !/song|arrangement|beat|melody|chord|bassline|808/.test(low)) {
+      const wanted = addMatch[1].trim();
+      const preset = INSTRUMENT_PRESETS.find((p) => p.name.toLowerCase().includes(wanted) || p.id.toLowerCase().includes(wanted));
+      if (preset) {
+        this.store.addChannel(preset);
+        return { kind: 'rack', title: 'MAX RACK', body: `Added ${preset.name} (${preset.type}) channel to the Channel Rack.` };
+      }
+    }
+
+    // 2. Knowledge Query -> Studio Handbook / Live Status / Music Tag Model / 3,700+ Q&A / Ollama
+    const looksLikeCreate = /\b(make|create|generate|write|compose|build|produce|flip)\s+(a\s+)?/.test(low);
+    if (this.kb.isKnowledgeQuery(q) && !looksLikeCreate) {
       await this.kb.load();
-      const hits = this.kb.search(q, 2);
-      if (hits.length) {
-        return { kind: 'knowledge', title: `MAX KB [${hits[0].topic}]`, body: hits[0].answer };
+      const best = this.kb.getBestAnswer(q, this.store);
+      if (best) {
+        return { kind: 'knowledge', title: `MAX // ${best.topic}`, body: best.answer };
       }
       if (ollamaModel) {
         try {
@@ -285,15 +363,40 @@ export class StudioAIClient {
           }
         } catch (_) {}
       }
+      return {
+        kind: 'knowledge',
+        title: 'MAX // STUDIO GUIDE',
+        body: 'Try asking about shortcuts, exporting WAV/stems, Piano Roll tools (Fold/Strum/Chop), Song Playlist blocks, Mixer/EQ, sound troubleshooting, or genre instrumentation (e.g. "instruments for lo-fi").',
+      };
     }
 
+    // 3. Music Composition & Production Actions
+    if (/\b(audit|analyze|check mix|review)\b/.test(low)) {
+      return { kind: 'knowledge', title: 'MAX AUDIT', body: this.analyzeSession() };
+    }
+    if (/\b(arrange|auto.?arrange|full song)\b/.test(low) && !/beat/.test(low)) {
+      this.autoArrangeSong();
+      onSelectTab?.('playlist');
+      return { kind: 'action', title: 'MAX PLAYLIST', body: 'Auto-arranged 48-bar Intro, Hook, Verse, Chorus & Outro in Song Mode.' };
+    }
+    if (/\bexport\b/.test(low) && exporter) {
+      await exporter.exportMix(4);
+      return { kind: 'action', title: 'MAX EXPORT', body: 'Rendered offline WAV mixdown.' };
+    }
+    if (/(bassline|sub bass|808 line)/.test(low) && !/(beat|drums|full song)/.test(low)) {
+      const b = await this.generateMelody({ key, scale, style, mode: 'bass' });
+      return { kind: 'melody', title: 'AI MELODY // BASS', body: `Generated ${b.noteCount} chord-locked bass notes on ${b.channelName} (${b.key} ${b.scale}).` };
+    }
     if (/(melody|counter|hook|arp|riff)/.test(low) && !/(beat|drums|full song)/.test(low)) {
-      const m = await this.generateMelody({ key, scale, style, contour: /arp/.test(low) ? 'arp' : (/hook/.test(low) ? 'hook' : 'call_response') });
-      return { kind: 'melody', title: 'MAX MELODY', body: `Generated ${m.noteCount} chord-synced notes on ${m.channelName} (${m.key} ${m.scale}).` };
+      const m = await this.generateMelody({
+        key, scale, style,
+        contour: /arp/.test(low) ? 'arp' : (/hook/.test(low) ? 'hook' : (/counter/.test(low) ? 'counter' : 'call_response')),
+      });
+      return { kind: 'melody', title: 'AI MELODY', body: `Generated ${m.noteCount} chord-synced notes on ${m.channelName} (${m.key} ${m.scale}).` };
     }
     if (/chord|harmony/.test(low) && !/beat/.test(low)) {
       const c = await this.generateMelody({ key, scale, style, mode: 'chords' });
-      return { kind: 'melody', title: 'MAX HARMONY', body: `Generated ${c.noteCount} voiced chord notes on ${c.channelName} (${c.key} ${c.scale}).` };
+      return { kind: 'melody', title: 'AI HARMONY', body: `Generated ${c.noteCount} voiced chord notes on ${c.channelName} (${c.key} ${c.scale}).` };
     }
     if (/humanize|groove/.test(low)) {
       this.humanizePattern();

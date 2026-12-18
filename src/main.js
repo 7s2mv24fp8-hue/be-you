@@ -13,6 +13,7 @@ import { initPianoRollUI } from './ui/piano-roll.js';
 import { initPlaylistUI } from './ui/playlist.js';
 import { initMixerUI } from './ui/mixer.js';
 import { initAIStudioUI } from './ui/ai-studio.js';
+import { initFloatingMaxUI } from './ui/max-floating.js';
 
 function initWorkspaceTabs(store) {
   const tablist = document.getElementById('work-tablist');
@@ -63,8 +64,7 @@ function initKeyboardShortcuts({ engine, store, transport }) {
 
     if (event.code === 'Space' && !isTyping) {
       event.preventDefault();
-      await engine.resume();
-      engine.toggle();
+      await engine.toggle();
       return;
     }
 
@@ -106,15 +106,35 @@ function bootstrap() {
   initPlaylistUI({ store, engine, aiClient });
   initMixerUI({ store, engine });
   initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab: selectTab });
+  const floatingMax = initFloatingMaxUI({ store, engine, exporter, aiClient, onSelectTab: selectTab });
   initKeyboardShortcuts({ engine, store, transport });
 
-  // Register clean network-first Service Worker in browser sessions (skip in Electron desktop shell)
-  if ('serviceWorker' in navigator && window.location.protocol.startsWith('http') && !window.electronAPI?.isDesktop) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  // In Electron Desktop mode, purge any legacy Service Worker caches so desktop code is never stale.
+  // In standard browsers, register the clean network-first Service Worker.
+  if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+    if (window.electronAPI?.isDesktop) {
+      navigator.serviceWorker.getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        .catch(() => {});
+      if ('caches' in window) {
+        caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).catch(() => {});
+      }
+    } else {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
   }
 
-  // Expose read-only handle strictly for automated tests
-  window.__BEYOU_STUDIO__ = { store, engine, exporter, aiClient, selectTab };
+  // Unlock CoreAudio / Web Audio on first user interaction in desktop or browser
+  const unlockAudio = () => {
+    if (!engine.initialized || engine.ctx?.state !== 'running') {
+      engine.resume().catch(() => {});
+    }
+  };
+  window.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
+  window.addEventListener('keydown', unlockAudio, { capture: true, passive: true });
+
+  // Expose handle for automated tests & quick diagnostics
+  window.__BEYOU_STUDIO__ = { store, engine, exporter, aiClient, selectTab, floatingMax };
 }
 
 if (document.readyState === 'loading') {

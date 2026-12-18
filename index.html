@@ -6,10 +6,10 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#1e2126">
   <title>BeYou Studio</title>
-  <link rel="manifest" href="/manifest.json">
-  <link rel="icon" href="/favicon.ico">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/css/studio.css?v=20261204b">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="favicon.ico">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="css/studio.css?v=20261218b">
 </head>
 <body>
   <div id="app-shell">
@@ -80,7 +80,8 @@
           <div id="master-vu-bar" class="master-vu-fill"></div>
         </div>
         <button type="button" id="btn-quick-start" class="tb-btn">Kits</button>
-        <button type="button" id="max-btn-open" class="tb-btn tb-accent">Max AI</button>
+        <button type="button" id="max-btn-open" class="tb-btn tb-accent">AI Melody</button>
+        <button type="button" id="btn-toggle-max-float" class="tb-btn" title="Open / Center Floating Max AI">Max AI</button>
         <button type="button" id="btn-soft-reboot" class="tb-btn" title="Reset Audio Engine">Reset Audio</button>
       </div>
     </header>
@@ -121,7 +122,7 @@
             <button type="button" role="tab" id="tab-piano-roll" aria-controls="panel-piano-roll" aria-selected="true" class="work-tab">Piano Roll</button>
             <button type="button" role="tab" id="tab-playlist" aria-controls="panel-playlist" aria-selected="false" tabindex="-1" class="work-tab">Playlist</button>
             <button type="button" role="tab" id="tab-mixer" aria-controls="panel-mixer" aria-selected="false" tabindex="-1" class="work-tab">Mixer</button>
-            <button type="button" role="tab" id="tab-ai-studio" aria-controls="panel-ai-studio" aria-selected="false" tabindex="-1" class="work-tab">Max AI</button>
+            <button type="button" role="tab" id="tab-ai-studio" aria-controls="panel-ai-studio" aria-selected="false" tabindex="-1" class="work-tab">AI Melody</button>
           </div>
           <button type="button" id="btn-show-browser" class="pane-action-btn" hidden>Browser</button>
         </div>
@@ -189,7 +190,7 @@
             <button type="button" id="pr-strum-btn" class="tb-btn" title="Strum Chords (Alt+S)">Strum</button>
             <button type="button" id="pr-chop-btn" class="tb-btn" title="Subdivide Notes (Alt+A)">Chop</button>
             <button type="button" id="pr-humanize-btn" class="tb-btn" title="Humanize Velocities">Humanize</button>
-            <button type="button" id="pr-progression-btn" class="tb-btn tb-accent" title="Generate Max Motif / Progression">Max Riff</button>
+            <button type="button" id="pr-progression-btn" class="tb-btn tb-accent" title="Generate AI Motif / Progression">AI Riff</button>
             <button type="button" id="pr-clear-btn" class="tb-btn">Clear</button>
           </div>
           <div class="pr-stage">
@@ -260,33 +261,33 @@
           <div id="mixer-strips" class="mixer-strips-scroll" aria-label="Mixer Channel Strips"></div>
         </section>
 
-        <!-- TabPanel 4: MAX AI Co-Pilot & Melody Synthesizer -->
+        <!-- TabPanel 4: AI Melody & Harmony Studio -->
         <section id="panel-ai-studio" role="tabpanel" aria-labelledby="tab-ai-studio" class="work-panel" hidden>
           <div class="max-rack-grid">
-            <!-- Left Console: Max Command Terminal + Knowledge Base -->
+            <!-- Left Console: AI Melody Producer Terminal -->
             <div class="max-unit max-console-unit">
               <div class="max-unit-head">
                 <div class="max-title-wrap">
                   <span class="hw-led-dot" aria-hidden="true"></span>
-                  <h3>MAX // AI STUDIO BRAIN</h3>
+                  <h3>AI MELODY // PRODUCER &amp; HARMONY</h3>
                 </div>
                 <div class="max-head-controls">
-                  <span id="max-kb-badge" class="hw-badge">KB READY</span>
+                  <span id="max-kb-badge" class="hw-badge">ENGINE READY</span>
                   <select id="ai-model-select" class="tb-select" aria-label="AI Engine">
-                    <option value="">Built-in Music AI</option>
+                    <option value="">Built-in AI Melody</option>
                   </select>
                 </div>
               </div>
 
               <div id="ai-log" class="ai-log" aria-live="polite">
                 <div class="ai-log-entry">
-                  <strong>MAX</strong>
-                  <p>Online. Enter a beat command, melody request, or DAW production question below.</p>
+                  <strong>AI MELODY</strong>
+                  <p>Online. Generate melodies, chord progressions, beats, or full arrangements directly into your tracks.</p>
                 </div>
               </div>
 
               <div class="max-cmd-bar">
-                <input type="text" id="ai-prompt-input" class="studio-input max-cmd-input" placeholder="Command or question (e.g. F# minor trap melody, sidechain tips...)" aria-label="Max AI prompt">
+                <input type="text" id="ai-prompt-input" class="studio-input max-cmd-input" placeholder="Describe beat or melody (e.g. F# minor trap hook, dark drill 142 bpm...)" aria-label="AI Melody prompt">
                 <button type="button" id="ai-btn-exec" class="tb-btn tb-accent">Execute</button>
               </div>
 
@@ -297,16 +298,16 @@
                 <button type="button" id="ai-btn-mix" class="tb-btn">Auto Mix</button>
                 <button type="button" id="max-btn-humanize" class="tb-btn">Humanize</button>
                 <button type="button" id="ai-btn-analyze" class="tb-btn">Audit</button>
-                <button type="button" id="max-btn-learn" class="tb-btn" title="Teach Max the active pattern">Learn Pattern</button>
+                <button type="button" id="max-btn-learn" class="tb-btn" title="Save active pattern into AI trainer">Learn Pattern</button>
               </div>
             </div>
 
-            <!-- Right Column: Melody Synthesizer + Trainer + Audio Stem -->
+            <!-- Right Column: AI Melody Synthesizer + Trainer + Audio Stem -->
             <div class="max-side-col">
-              <!-- Max Melody & Harmony Engine -->
+              <!-- AI Melody & Harmony Engine -->
               <div class="max-unit">
                 <div class="max-unit-head">
-                  <h3>MAX MELODY &amp; HARMONY ENGINE</h3>
+                  <h3>AI MELODY &amp; HARMONY ENGINE</h3>
                   <span class="hw-badge">MOTIF + VOICE-LEAD</span>
                 </div>
 
@@ -468,6 +469,6 @@
 
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="/src/main.js?v=20261204b"></script>
+  <script type="module" src="src/main.js?v=20261218b"></script>
 </body>
 </html>
