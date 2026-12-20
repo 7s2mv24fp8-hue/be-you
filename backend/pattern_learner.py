@@ -32,6 +32,28 @@ _PROJECT_ROOT  = _BACKEND_DIR.parent
 _PATTERNS_JSON = _PROJECT_ROOT / "data" / "learned_patterns.json"
 
 CHANNELS = ['Kick', 'Clap', 'Hi-Hat C', 'Hi-Hat O', 'Snare', 'Tom', 'Bass', 'Lead']
+_CANON_CH = {c.lower(): c for c in CHANNELS}
+
+
+def _safe_print(msg: str) -> None:
+    try:
+        print(msg)
+    except OSError:
+        pass
+
+
+def _normalize_pattern(raw: Dict[str, Any]) -> Dict[str, List[int]]:
+    norm = {ch: [0] * 16 for ch in CHANNELS}
+    if not isinstance(raw, dict):
+        return norm
+    for k, v in raw.items():
+        canon = _CANON_CH.get(str(k).strip().lower())
+        if canon and isinstance(v, list):
+            steps = [1 if x else 0 for x in v[:16]]
+            if len(steps) < 16:
+                steps.extend([0] * (16 - len(steps)))
+            norm[canon] = steps
+    return norm
 
 # ── 1. Stem Mapping ─────────────────────────────────────────────────────────
 
@@ -383,16 +405,21 @@ def _load_patterns() -> Dict[str, List[Dict]]:
 
     try:
         with open(_PATTERNS_JSON, 'r', encoding='utf-8') as f:
-            data = json.load(f)
+            raw_data = json.load(f)
+        # Canonicalize channel key casing so legacy lowercase disk records match CHANNELS
+        data = {
+            str(genre).lower(): [_normalize_pattern(p) for p in pats if isinstance(p, dict)]
+            for genre, pats in raw_data.items() if isinstance(pats, list)
+        }
         # Apply loop repetition filter and dataset balance
         _LEARNED_PATTERNS = balance_dataset(data, target_per_genre=20)
         _TRAINED = True
         _LAST_MTIME = current_mtime
         total = sum(len(v) for v in _LEARNED_PATTERNS.values())
-        print(f"[PatternLearner] Loaded {total} balanced, loop-filtered patterns across "
-              f"{len(_LEARNED_PATTERNS)} genres with diversity regularizer active.")
+        _safe_print(f"[PatternLearner] Loaded {total} balanced, loop-filtered patterns across "
+                    f"{len(_LEARNED_PATTERNS)} genres with diversity regularizer active.")
     except Exception as e:
-        print(f"[PatternLearner] Could not load patterns: {e}")
+        _safe_print(f"[PatternLearner] Could not load patterns: {e}")
         _LEARNED_PATTERNS = {}
         _TRAINED = False
 
@@ -415,36 +442,44 @@ def inject_pattern(entry: Dict[str, Any]) -> bool:
     if not isinstance(raw_pat, dict):
         return False
 
-    norm_pat = {str(k).lower(): list(v)[:16] for k, v in raw_pat.items()}
+    norm_pat = _normalize_pattern(raw_pat)
 
     try:
         data = {}
         if _PATTERNS_JSON.exists():
             with open(_PATTERNS_JSON, 'r', encoding='utf-8') as f:
-                data = json.load(f)
+                raw_data = json.load(f)
+            data = {
+                str(g).lower(): [_normalize_pattern(p) for p in v if isinstance(p, dict)]
+                for g, v in raw_data.items() if isinstance(v, list)
+            }
         if genre not in data:
             data[genre] = []
 
-        k_sn = tuple(norm_pat.get('kick', [0]*16)) + tuple(norm_pat.get('snare', [0]*16))
+        k_sn = tuple(norm_pat.get('Kick', [0]*16)) + tuple(norm_pat.get('Snare', [0]*16)) + tuple(norm_pat.get('Tom', [0]*16))
         existing_signatures = {
-            tuple(p.get('kick', [0]*16)) + tuple(p.get('snare', [0]*16))
+            tuple(p.get('Kick', [0]*16)) + tuple(p.get('Snare', [0]*16)) + tuple(p.get('Tom', [0]*16))
             for p in data[genre] if isinstance(p, dict)
         }
         if k_sn not in existing_signatures:
             data[genre].append(norm_pat)
-            if len(data[genre]) > 150:
-                data[genre] = data[genre][-150:]
-            with open(_PATTERNS_JSON, 'w', encoding='utf-8') as f:
+            if len(data[genre]) > 250:
+                data[genre] = data[genre][-250:]
+            tmp_path = _PATTERNS_JSON.with_suffix('.json.tmp')
+            with open(tmp_path, 'w', encoding='utf-8') as f:
                 json.dump(data, f, indent=2)
+            tmp_path.replace(_PATTERNS_JSON)
             if _LEARNED_PATTERNS is not None:
                 if genre not in _LEARNED_PATTERNS:
                     _LEARNED_PATTERNS[genre] = []
                 _LEARNED_PATTERNS[genre].append(norm_pat)
+                if len(_LEARNED_PATTERNS[genre]) > 250:
+                    _LEARNED_PATTERNS[genre] = _LEARNED_PATTERNS[genre][-250:]
             _TRAINED = True
             return True
         return False
     except Exception as e:
-        print(f"[PatternLearner] inject_pattern error: {e}")
+        _safe_print(f"[PatternLearner] inject_pattern error: {e}")
         return False
 
 

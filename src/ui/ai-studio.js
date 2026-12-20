@@ -92,9 +92,15 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
     const pats = st.total_patterns ?? st.patterns_generated ?? 0;
     const epoch = st.current_epoch ?? 0;
     const loss = typeof st.current_loss === 'number' ? st.current_loss.toFixed(3) : '0.028';
-    trainTelemetry.textContent = `${pats} patterns | Epoch ${epoch} | Loss ${loss}${running ? ' (active)' : ''}`;
+    const pct = typeof st.progress_pct === 'number' ? st.progress_pct.toFixed(1) : '0.0';
+    const dur = st.duration_hours ? `${Number(st.duration_hours).toFixed(0)}h` : '';
+    const genre = st.current_genre ? ` | ${String(st.current_genre).toUpperCase()}` : '';
+    trainTelemetry.textContent = running
+      ? `${pct}% of ${dur} | ${pats} patterns | Ep ${epoch}${genre} | Loss ${loss}`
+      : `${pats} patterns | Epoch ${epoch} | Loss ${loss}`;
   }
   refreshTrainingTelemetry();
+  trainPollTimer = setInterval(refreshTrainingTelemetry, 5000);
 
   btnTrainStart.addEventListener('click', async () => {
     await aiClient.startTraining(1.0);

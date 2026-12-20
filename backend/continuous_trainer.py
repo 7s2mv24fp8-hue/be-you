@@ -39,33 +39,53 @@ _STATE_JSON = _DATA_DIR / "max_training_state.json"
 
 CHANNELS = ['Kick', 'Clap', 'Hi-Hat C', 'Hi-Hat O', 'Snare', 'Tom', 'Bass', 'Lead']
 
-GENRES = [
-    'hip-hop', 'trap', 'drill', 'lo-fi', 'house', 'techno',
-    'dnb', 'reggaeton', 'afrobeats', 'synthwave', 'phonk', 'ambient',
-    'r&b', 'pop', 'rock', 'jazz', 'uk garage', 'electronic', 'latin', 'gospel'
+OLD_SCHOOL_GENRES = [
+    'baroque', 'classical', 'jazz', 'blues', 'soul', 'gospel',
+    'funk', 'disco', 'boom_bap', 'rock', 'ambient', 'cinematic',
 ]
+NEW_SCHOOL_GENRES = [
+    'hip-hop', 'trap', 'drill', 'phonk', 'lo-fi', 'r&b',
+    'house', 'techno', 'uk garage', 'uk_garage', 'dnb',
+    'synthwave', 'electronic', 'pop',
+]
+GLOBAL_GENRES = ['afrobeats', 'reggaeton', 'latin', 'indian']
+
+GENRES = OLD_SCHOOL_GENRES + NEW_SCHOOL_GENRES + GLOBAL_GENRES
 
 GENRE_BPM_RANGES = {
+    # Old School & Classic
+    'baroque': (96, 118),
+    'classical': (72, 112),
+    'jazz': (100, 145),
+    'blues': (72, 108),
+    'soul': (78, 98),
+    'gospel': (75, 110),
+    'funk': (104, 118),
+    'disco': (114, 126),
+    'boom_bap': (84, 94),
+    'rock': (115, 145),
+    'ambient': (60, 80),
+    'cinematic': (78, 108),
+    # New School & Modern
     'hip-hop': (85, 96),
     'trap': (130, 160),
     'drill': (138, 144),
+    'phonk': (130, 155),
     'lo-fi': (74, 88),
+    'r&b': (68, 96),
     'house': (122, 128),
     'techno': (128, 138),
-    'dnb': (168, 176),
-    'reggaeton': (90, 100),
-    'afrobeats': (100, 115),
-    'synthwave': (105, 125),
-    'phonk': (130, 155),
-    'ambient': (60, 80),
-    'r&b': (80, 105),
-    'pop': (110, 128),
-    'rock': (115, 145),
-    'jazz': (110, 140),
     'uk garage': (130, 136),
+    'uk_garage': (130, 136),
+    'dnb': (168, 176),
+    'synthwave': (105, 125),
     'electronic': (124, 132),
+    'pop': (110, 128),
+    # Global
+    'afrobeats': (100, 115),
+    'reggaeton': (90, 100),
     'latin': (96, 120),
-    'gospel': (75, 110),
+    'indian': (92, 114),
 }
 
 # ── Training State & Thread Control ──────────────────────────────────────────
@@ -116,6 +136,7 @@ def _load_persisted_state():
                     "patterns_generated": saved.get("patterns_generated", 0),
                     "patterns_injected": saved.get("patterns_injected", 0),
                     "music_hours_processed": saved.get("music_hours_processed", 0.0),
+                    "tokens_processed": saved.get("tokens_processed", 0),
                     "best_loss": saved.get("best_loss", 0.015),
                     "recent_logs": saved.get("recent_logs", [])[-30:],
                     "latest_learned_pattern": saved.get("latest_learned_pattern", None),
@@ -142,13 +163,19 @@ def _save_persisted_state():
                 "latest_learned_pattern": _state["latest_learned_pattern"],
             }, f, indent=2)
     except Exception as e:
-        print(f"[ContinuousTrainer] Error saving state: {e}")
+        try:
+            print(f"[ContinuousTrainer] Error saving state: {e}")
+        except OSError:
+            pass
 
 
 def _log(msg: str):
     ts = datetime.now().strftime("%H:%M:%S")
     formatted = f"[{ts}] {msg}"
-    print(f"[Trainer] {formatted}")
+    try:
+        print(f"[Trainer] {formatted}")
+    except OSError:
+        pass
     with _training_lock:
         logs = _state.get("recent_logs", [])
         logs.append(formatted)
@@ -173,7 +200,96 @@ def _generate_pattern_for_genre(genre: str, rhythmic_density: float = 0.50) -> D
 
     density_factor = max(0.2, min(1.0, rhythmic_density))
 
-    if 'trap' in g or 'drill' in g:
+    if 'baroque' in g or 'classical' in g or 'cinematic' in g:
+        kick[0] = 1
+        if 'cinematic' in g:
+            kick[8] = 1
+            for i in (0, 3, 6, 8, 12, 14):
+                tom[i] = 1 if random.random() < (0.85 if i in (0, 8) else density_factor) else 0
+            snare[12] = 1 if random.random() < 0.7 else 0
+        else:
+            tom[4] = 1; tom[12] = 1
+            if 'baroque' in g:
+                for i in range(16):
+                    hh_c[i] = 1 if i % 2 == 0 else 0
+                bass[0] = 1; bass[4] = 1; bass[8] = 1; bass[12] = 1
+                for i in range(16):
+                    lead[i] = 1 if (i % 2 == 0 or random.random() < density_factor * 0.5) else 0
+            else:
+                hh_c[0] = 1; hh_c[8] = 1
+                bass[0] = 1; bass[8] = 1
+                for i in (0, 2, 4, 7, 8, 10, 12, 14):
+                    lead[i] = 1 if random.random() < 0.75 else 0
+
+    elif 'jazz' in g or 'blues' in g:
+        kick[0] = 1; kick[10] = 1
+        if 'blues' in g:
+            kick[6] = 1
+        snare[4] = 1; snare[12] = 1
+        if random.random() < 0.6:
+            snare[10] = 1
+        for i in (0, 3, 6, 8, 11, 14):
+            hh_c[i] = 1
+        hh_o[15] = 1
+        for i in (0, 4, 8, 12):
+            bass[i] = 1
+        lead[2] = 1; lead[7] = 1; lead[10] = 1; lead[14] = 1
+
+    elif 'funk' in g or 'disco' in g or 'soul' in g or 'gospel' in g:
+        if 'disco' in g:
+            for i in (0, 4, 8, 12): kick[i] = 1
+            for i in (2, 6, 10, 14): hh_o[i] = 1
+        else:
+            kick[0] = 1; kick[6] = 1; kick[8] = 1
+            if 'funk' in g: kick[11] = 1
+        snare[4] = 1; snare[12] = 1; clap[4] = 1; clap[12] = 1
+        if 'soul' in g or 'gospel' in g:
+            clap[7] = 1
+        for i in range(16):
+            hh_c[i] = 1 if ('funk' in g or i % 2 == 0 or random.random() < density_factor * 0.4) else 0
+        tom[14] = 1 if random.random() < 0.5 else 0
+        bass[0] = 1; bass[3] = 1; bass[6] = 1; bass[11] = 1
+        lead[0] = 1; lead[6] = 1; lead[10] = 1; lead[14] = 1
+
+    elif 'boom_bap' in g:
+        kick[0] = 1; kick[6] = 1; kick[9] = 1
+        snare[4] = 1; snare[12] = 1
+        for i in range(16):
+            hh_c[i] = 1 if i % 2 == 0 else (1 if random.random() < density_factor * 0.2 else 0)
+        hh_o[7] = 1
+        bass[0] = 1; bass[3] = 1; bass[6] = 1; bass[9] = 1
+        lead[2] = 1; lead[7] = 1; lead[8] = 1; lead[14] = 1
+
+    elif 'uk_garage' in g or 'uk garage' in g:
+        kick[0] = 1; kick[6] = 1; kick[14] = 1
+        snare[4] = 1; snare[10] = 1; snare[12] = 1
+        for i in (0, 2, 3, 5, 6, 8, 10, 11, 13, 14): hh_c[i] = 1
+        hh_o[7] = 1; hh_o[15] = 1
+        bass[0] = 1; bass[6] = 1; bass[14] = 1
+        lead[3] = 1; lead[5] = 1; lead[11] = 1; lead[13] = 1
+
+    elif 'indian' in g:
+        kick[0] = 1; kick[6] = 1; kick[8] = 1
+        for i in (0, 3, 6, 8, 11, 13, 14): tom[i] = 1
+        snare[10] = 1 if random.random() < 0.6 else 0
+        clap[4] = 1; clap[12] = 1
+        for i in range(16): hh_c[i] = 1 if i % 2 == 0 else 0
+        bass[0] = 1; bass[8] = 1
+        for i in (0, 2, 3, 5, 8, 10, 12, 14): lead[i] = 1
+
+    elif 'phonk' in g or 'synthwave' in g:
+        if 'synthwave' in g:
+            for i in (0, 4, 8, 12): kick[i] = 1
+            tom[13] = 1; tom[14] = 1; tom[15] = 1
+        else:
+            kick[0] = 1; kick[6] = 1; kick[8] = 1; kick[13] = 1
+        snare[4] = 1; snare[12] = 1; clap[4] = 1; clap[12] = 1
+        for i in range(16):
+            hh_c[i] = 1 if ('phonk' in g or i % 2 == 0) else 0
+        bass[0] = 1; bass[3] = 1; bass[6] = 1; bass[10] = 1
+        for i in (0, 3, 6, 8, 10, 12, 14): lead[i] = 1
+
+    elif 'trap' in g or 'drill' in g:
         kick[0] = 1; kick[6] = 1; kick[10] = 1
         if density_factor > 0.45 or random.random() < 0.6:
             kick[14] = 1
@@ -382,7 +498,15 @@ def _training_worker(duration_hours: float, selected_genres: List[str]):
         injected = False
         kick_hits = sum(trained_pat.get('Kick', []))
         snare_hits = sum(trained_pat.get('Snare', []))
-        if kick_hits >= 2 and snare_hits >= 1 and not is_repetitive_loop(trained_pat):
+        tom_hits = sum(trained_pat.get('Tom', []))
+        hh_hits = sum(trained_pat.get('Hi-Hat C', []))
+        is_sparse_era = genre in ('baroque', 'classical', 'ambient', 'cinematic', 'indian')
+        passes_gate = (
+            (kick_hits >= 1 and (snare_hits >= 1 or tom_hits >= 1 or hh_hits >= 2))
+            if is_sparse_era
+            else (kick_hits >= 2 and snare_hits >= 1)
+        )
+        if passes_gate and not is_repetitive_loop(trained_pat):
             try:
                 inject_pattern({
                     "genre": genre,
