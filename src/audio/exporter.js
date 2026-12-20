@@ -2,6 +2,12 @@
  * BeYou Studio — Offline WAV Exporter & Microphone Recorder
  */
 import { midiToFreq } from './engine.js';
+import {
+  buildAcousticReverbIR,
+  getSatCurve,
+  triggerRealisticDrum,
+  triggerRealisticSynth,
+} from './instruments.js';
 
 export class AudioExporter {
   constructor(store, engine) {
@@ -115,17 +121,14 @@ export class AudioExporter {
   _buildOfflineReverb(ctx, dest, sr) {
     const bus = ctx.createGain();
     bus.gain.value = 0.7;
-    const len = Math.floor(sr * 1.4);
-    const ir = ctx.createBuffer(2, len, sr);
-    for (let c = 0; c < 2; c++) {
-      const d = ir.getChannelData(c);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
-    }
     const conv = ctx.createConvolver();
-    conv.buffer = ir;
+    conv.buffer = buildAcousticReverbIR(ctx, 1.8);
+    const damp = ctx.createBiquadFilter();
+    damp.type = 'lowpass';
+    damp.frequency.value = 5200;
     const ret = ctx.createGain();
-    ret.gain.value = 0.45;
-    bus.connect(conv); conv.connect(ret); ret.connect(dest);
+    ret.gain.value = 0.52;
+    bus.connect(conv); conv.connect(damp); damp.connect(ret); ret.connect(dest);
     return bus;
   }
 
@@ -142,7 +145,7 @@ export class AudioExporter {
     outNode.connect(dest);
     if (reverbBus && ch.reverbSend > 0) {
       const rs = ctx.createGain();
-      rs.gain.value = ch.reverbSend * 0.7;
+      rs.gain.value = ch.reverbSend * 0.72;
       outNode.connect(rs);
       rs.connect(reverbBus);
     }
@@ -158,120 +161,45 @@ export class AudioExporter {
     }
 
     if (ch.type === 'drum') {
-      this._scheduleOfflineDrum(ctx, outGain, ch.instrument || ch.name, t, vel, sr);
-      return;
+      return triggerRealisticDrum(ctx, outGain, ch.instrument || ch.name, t, vel);
     }
 
+    const inst = (ch.instrument || ch.name || '').toLowerCase();
+    const defaultMidi = inst === '808' || inst.includes('bass') || inst === 'acid' || inst === 'reese' || inst === 'upright'
+      ? 36
+      : (inst.includes('rhodes') || inst.includes('piano') ? 60 : 72);
     const notes = stepNotes.length
       ? stepNotes
-      : [{ midi: ch.instrument === '808' ? 36 : (ch.instrument === 'rhodes' ? 60 : 72), length: 2, velocity: 0.85 }];
+      : [{ midi: defaultMidi, length: 2, velocity: 0.85 }];
 
     notes.forEach((n) => {
-      const f = midiToFreq(n.midi || 60);
+      const f = midiToFreq(n.midi || defaultMidi);
       const dur = Math.max(0.06, (n.length || 1) * stepDur);
       const nv = Math.max(0.05, (n.velocity ?? 0.82) * vel);
-      const o1 = ctx.createOscillator();
-      const o2 = ctx.createOscillator();
-      const lpf = ctx.createBiquadFilter();
-      lpf.type = 'lowpass';
-      const env = ctx.createGain();
 
-      const inst = (ch.instrument || '').toLowerCase();
-      if (inst === '808' || inst.includes('bass') || inst === 'acid' || inst === 'reese' || inst === 'upright') {
-        o1.type = inst === '808' ? 'sine' : (inst === 'upright' ? 'triangle' : 'sawtooth');
-        o2.type = inst === 'reese' ? 'sawtooth' : 'triangle';
-        o1.frequency.setValueAtTime(inst === '808' ? f * 2.1 : f, t);
-        if (inst === '808') o1.frequency.exponentialRampToValueAtTime(f, t + 0.03);
-        o2.frequency.value = inst === 'reese' ? f * 1.012 : f * 0.5;
-        lpf.frequency.value = inst === '808' ? 340 : (inst === 'acid' ? 1400 : 800);
-        if (inst === 'acid') lpf.Q.value = 6.5;
-        env.gain.setValueAtTime(0.001, t);
-        env.gain.linearRampToValueAtTime(nv * 0.68, t + 0.006);
-        env.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.14);
-      } else {
-        const isSoft = ['strings', 'choir', 'pad', 'flute'].includes(inst);
-        const isBright = ['harpsichord', 'sitar', 'brass', 'retro_lead', 'supersaw'].includes(inst);
-        o1.type = ['rhodes', 'bell', 'marimba', 'flute', 'organ'].includes(inst) ? 'sine' : (isBright ? 'sawtooth' : 'triangle');
-        o2.type = inst === 'harpsichord' || inst === 'retro_lead' ? 'square' : 'triangle';
-        o1.frequency.value = f;
-        o2.frequency.value = ['rhodes', 'organ', 'flute'].includes(inst) ? f * 2 : (inst === 'sitar' ? f * 1.5 : f * 1.006);
-        lpf.frequency.value = isBright ? 3800 : (isSoft ? 2000 : 3000);
-        if (inst === 'sitar') lpf.Q.value = 3.5;
-        env.gain.setValueAtTime(0.001, t);
-        env.gain.linearRampToValueAtTime(nv * 0.34, t + (isSoft ? 0.06 : 0.008));
-        env.gain.exponentialRampToValueAtTime(0.001, t + dur + (isSoft ? 0.42 : 0.28));
+      if (inst === '808') {
+        const stopAt = t + Math.max(0.22, dur) + 0.14;
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f * 2.1, t);
+        o.frequency.exponentialRampToValueAtTime(f, t + 0.032);
+        const sat = ctx.createWaveShaper();
+        sat.curve = getSatCurve(15);
+        const lpf = ctx.createBiquadFilter();
+        lpf.type = 'lowpass';
+        lpf.frequency.setValueAtTime(520 + nv * 360, t);
+        lpf.frequency.exponentialRampToValueAtTime(300, t + 0.14);
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, t);
+        env.gain.linearRampToValueAtTime(Math.min(0.95, nv * 0.78), t + 0.005);
+        env.gain.exponentialRampToValueAtTime(0.0008, stopAt);
+        o.connect(sat); sat.connect(lpf); lpf.connect(env); env.connect(outGain);
+        o.start(t); o.stop(stopAt + 0.03);
+        return;
       }
-      o1.connect(lpf); o2.connect(lpf);
-      lpf.connect(env); env.connect(outGain);
-      o1.start(t); o2.start(t);
-      o1.stop(t + dur + 0.32); o2.stop(t + dur + 0.32);
-    });
-  }
 
-  _scheduleOfflineDrum(ctx, dest, instName, t, vel, sr) {
-    const n = (instName || '').toLowerCase();
-    const sharedNoise = this._getOfflineNoise(ctx, sr);
-    if (n.includes('kick')) {
-      const o = ctx.createOscillator();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(n.includes('808') ? 135 : 175, t);
-      o.frequency.exponentialRampToValueAtTime(n.includes('808') ? 38 : 48, t + 0.085);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(vel * 0.9, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
-      o.connect(g); g.connect(dest);
-      o.start(t); o.stop(t + 0.45);
-    } else if (n.includes('cowbell')) {
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass'; bp.frequency.value = 720; bp.Q.value = 2.0;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(vel * 0.6, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
-      [540, 800].forEach((freq) => {
-        const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = freq;
-        o.connect(bp); o.start(t); o.stop(t + 0.28);
-      });
-      bp.connect(g); g.connect(dest);
-    } else if (n.includes('rim')) {
-      const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(520, t);
-      const g = ctx.createGain(); g.gain.setValueAtTime(vel * 0.72, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-      o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.07);
-    } else if (n.includes('conga') || n.includes('tom')) {
-      const o = ctx.createOscillator(); o.type = 'sine';
-      o.frequency.setValueAtTime(n.includes('conga') ? 310 : 175, t);
-      o.frequency.exponentialRampToValueAtTime(n.includes('conga') ? 185 : 92, t + 0.16);
-      const g = ctx.createGain(); g.gain.setValueAtTime(vel * 0.7, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
-      o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.26);
-    } else if (n.includes('shaker')) {
-      const s = ctx.createBufferSource(); s.buffer = sharedNoise;
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 6200;
-      const g = ctx.createGain(); g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(vel * 0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-      s.connect(bp); bp.connect(g); g.connect(dest); s.start(t); s.stop(t + 0.11);
-    } else if (n.includes('snare') || n.includes('clap')) {
-      const s = ctx.createBufferSource();
-      s.buffer = sharedNoise;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass'; bp.frequency.value = n.includes('clap') ? 1400 : 3000;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(vel * 0.72, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-      s.connect(bp); bp.connect(g); g.connect(dest);
-      s.start(t); s.stop(t + 0.2);
-    } else {
-      const dur = n.includes('open') ? 0.35 : 0.07;
-      const s = ctx.createBufferSource();
-      s.buffer = sharedNoise;
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass'; hp.frequency.value = 7800;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(vel * 0.45, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      s.connect(hp); hp.connect(g); g.connect(dest);
-      s.start(t); s.stop(t + dur + 0.02);
-    }
+      triggerRealisticSynth(ctx, outGain, t, nv, f, dur, inst);
+    });
   }
 
   encodeWAV(audioBuffer) {

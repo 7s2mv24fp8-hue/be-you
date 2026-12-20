@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="favicon.ico">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="css/studio.css?v=20261220">
+  <link rel="stylesheet" href="css/studio.css?v=20261221b">
 </head>
 <body>
   <div id="app-shell">
@@ -85,13 +85,56 @@
       </div>
     </header>
 
-    <!-- Main 3-Pane FL Hardware Workspace -->
-    <main id="studio-grid">
-      <!-- Left Collapsible Browser -->
-      <aside id="browser-pane" aria-label="Sound Browser">
-        <div class="pane-header">
+    <!-- Full-Page Playlist Stage + Draggable Floating Studio Windows -->
+    <main id="studio-grid" class="full-playlist-mode">
+      <!-- Top Studio Window Dock Bar -->
+      <div id="work-header" class="pane-header work-header" aria-label="Workspace Windows">
+        <div id="work-tablist" class="work-tablist" role="tablist" aria-label="Studio Views">
+          <button type="button" role="tab" id="tab-piano-roll" aria-controls="panel-piano-roll" aria-selected="false" tabindex="-1" class="work-tab">Piano Roll</button>
+          <button type="button" role="tab" id="tab-playlist" aria-controls="panel-playlist" aria-selected="true" class="work-tab">Playlist</button>
+          <button type="button" role="tab" id="tab-mixer" aria-controls="panel-mixer" aria-selected="false" tabindex="-1" class="work-tab">Mixer</button>
+          <button type="button" role="tab" id="tab-ai-studio" aria-controls="panel-ai-studio" aria-selected="false" tabindex="-1" class="work-tab">AI Melody</button>
+        </div>
+        <div class="win-dock-actions">
+          <button type="button" id="btn-toggle-rack" class="pane-action-btn" aria-pressed="true" title="Show/Hide Floating Channel Rack">Channel Rack</button>
+          <button type="button" id="btn-toggle-fx-rack" class="pane-action-btn" aria-pressed="false" title="Show/Hide Floating Studio FX Rack &amp; Presets">FX Rack</button>
+          <button type="button" id="btn-toggle-browser-dock" class="pane-action-btn" aria-pressed="false" title="Show/Hide Floating Browser">Browser</button>
+          <button type="button" id="btn-reset-windows" class="pane-action-btn" title="Reset Floating Windows">Reset Layout</button>
+          <button type="button" id="btn-show-browser" class="pane-action-btn" hidden>Browser</button>
+        </div>
+      </div>
+
+      <!-- Full-Page Always-Mounted Song Playlist Stage -->
+      <section id="panel-playlist" role="tabpanel" aria-labelledby="tab-playlist" class="work-panel playlist-full-stage">
+        <div class="sub-toolbar">
+          <label class="sub-field" for="pl-paint-select">
+            <span>Source</span>
+            <select id="pl-paint-select" class="tb-select"></select>
+          </label>
+          <button type="button" id="pl-new-pat-btn" class="tb-btn">+ Pattern</button>
+          <button type="button" id="pl-arrange-btn" class="tb-btn tb-accent">Auto-Arrange</button>
+          <button type="button" id="pl-clear-btn" class="tb-btn">Clear</button>
+          <span class="toolbar-hint">Full-Page Playlist | Click bar: paint | Drag edge: length | Shift+Click: cycle | Right-Click: erase</span>
+        </div>
+        <div class="pl-split">
+          <aside class="pl-picker" aria-label="Pattern Picker">
+            <div class="pl-picker-head">Pattern Picker</div>
+            <div id="pl-picker-list" class="pl-picker-list"></div>
+          </aside>
+          <div class="pl-timeline-scroll" id="pl-timeline-scroll">
+            <canvas id="pl-canvas" width="1728" height="620" aria-label="Song Arrangement Timeline"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Floating Window: Browser -->
+      <aside id="browser-pane" class="float-win" aria-label="Sound Browser" hidden>
+        <div id="browser-win-head" class="pane-header float-win-head" title="Drag to move Browser">
           <h2 class="pane-title">Browser</h2>
-          <button type="button" id="btn-toggle-browser" class="pane-action-btn" aria-expanded="true" title="Collapse Browser">Hide</button>
+          <div class="pane-actions">
+            <button type="button" id="btn-toggle-browser" class="pane-action-btn" aria-expanded="true" title="Close Browser">Hide</button>
+            <button type="button" class="pane-action-btn win-close-btn" data-win-close aria-label="Close Browser">x</button>
+          </div>
         </div>
         <div class="browser-search-wrap">
           <input type="search" id="browser-search" class="studio-input" placeholder="Filter racks, instruments..." aria-label="Filter browser">
@@ -109,9 +152,9 @@
         <div id="browser-content" class="browser-scroll"></div>
       </aside>
 
-      <!-- Center Channel Rack -->
-      <section id="rack-pane" aria-label="Channel Rack">
-        <div class="pane-header">
+      <!-- Floating Window: Channel Rack -->
+      <section id="rack-pane" class="float-win" aria-label="Channel Rack">
+        <div id="rack-win-head" class="pane-header float-win-head" title="Drag to move Channel Rack">
           <div class="pane-title-row">
             <h2 class="pane-title">Channel Rack</h2>
             <span id="rack-pattern-badge" class="rack-pat-tag">Pattern A</span>
@@ -120,26 +163,19 @@
             <button type="button" id="btn-rack-presets" class="pane-action-btn" title="Load Old-to-New Era Rack Preset">Racks</button>
             <button type="button" id="btn-add-channel" class="pane-action-btn accent" popovertarget="menu-add-channel">+ Channel</button>
             <button type="button" id="btn-clear-pattern" class="pane-action-btn">Clear</button>
+            <button type="button" class="pane-action-btn win-close-btn" data-win-close aria-label="Close Channel Rack">x</button>
           </div>
         </div>
         <div id="rack-rows" class="rack-scroll" role="list"></div>
       </section>
 
-      <!-- Right Tabbed Main Rack -->
-      <section id="work-pane" aria-label="Detail Workspace">
-        <div class="pane-header work-header">
-          <div id="work-tablist" class="work-tablist" role="tablist" aria-label="Studio Views">
-            <button type="button" role="tab" id="tab-piano-roll" aria-controls="panel-piano-roll" aria-selected="true" class="work-tab">Piano Roll</button>
-            <button type="button" role="tab" id="tab-playlist" aria-controls="panel-playlist" aria-selected="false" tabindex="-1" class="work-tab">Playlist</button>
-            <button type="button" role="tab" id="tab-mixer" aria-controls="panel-mixer" aria-selected="false" tabindex="-1" class="work-tab">Mixer</button>
-            <button type="button" role="tab" id="tab-ai-studio" aria-controls="panel-ai-studio" aria-selected="false" tabindex="-1" class="work-tab">AI Melody</button>
-          </div>
-          <button type="button" id="btn-show-browser" class="pane-action-btn" hidden>Browser</button>
+      <!-- Floating Window: Piano Roll -->
+      <section id="panel-piano-roll" role="tabpanel" aria-labelledby="tab-piano-roll" class="work-panel float-win" hidden>
+        <div id="pr-win-head" class="pane-header float-win-head" title="Drag to move Piano Roll">
+          <h2 class="pane-title">Piano Roll</h2>
+          <button type="button" class="pane-action-btn win-close-btn" data-win-close aria-label="Close Piano Roll">x</button>
         </div>
-
-        <!-- TabPanel 1: Piano Roll -->
-        <section id="panel-piano-roll" role="tabpanel" aria-labelledby="tab-piano-roll" class="work-panel">
-          <div class="sub-toolbar">
+        <div class="sub-toolbar">
             <label class="sub-field" for="pr-channel-select">
               <span>Track</span>
               <select id="pr-channel-select" class="tb-select"></select>
@@ -222,34 +258,19 @@
               <canvas id="pr-vel-canvas" width="960" height="54" aria-label="Note Velocity Editor"></canvas>
             </div>
           </div>
-        </section>
+      </section>
 
-        <!-- TabPanel 2: Song Playlist -->
-        <section id="panel-playlist" role="tabpanel" aria-labelledby="tab-playlist" class="work-panel" hidden>
-          <div class="sub-toolbar">
-            <label class="sub-field" for="pl-paint-select">
-              <span>Source</span>
-              <select id="pl-paint-select" class="tb-select"></select>
-            </label>
-            <button type="button" id="pl-new-pat-btn" class="tb-btn">+ Pattern</button>
-            <button type="button" id="pl-arrange-btn" class="tb-btn tb-accent">Auto-Arrange</button>
-            <button type="button" id="pl-clear-btn" class="tb-btn">Clear</button>
-            <span class="toolbar-hint">Click bar: paint | Drag edge: length | Shift+Click: cycle | Right-Click: erase</span>
+      <!-- Floating Window: Mixer & Master FX -->
+      <section id="panel-mixer" role="tabpanel" aria-labelledby="tab-mixer" class="work-panel float-win" hidden>
+        <div id="mx-win-head" class="pane-header float-win-head" title="Drag to move Mixer">
+          <div class="pane-title-row">
+            <h2 class="pane-title">Mixer &amp; Master Bus</h2>
+            <select id="mx-master-preset" class="tb-select" aria-label="Quick Master FX Chain Preset" title="Master FX Chain Preset"></select>
+            <select id="mx-reverb-preset" class="tb-select" aria-label="Quick Studio Reverb Preset" title="Studio Reverb Preset"></select>
           </div>
-          <div class="pl-split">
-            <aside class="pl-picker" aria-label="Pattern Picker">
-              <div class="pl-picker-head">Pattern Picker</div>
-              <div id="pl-picker-list" class="pl-picker-list"></div>
-            </aside>
-            <div class="pl-timeline-scroll" id="pl-timeline-scroll">
-              <canvas id="pl-canvas" width="1728" height="440" aria-label="Song Arrangement Timeline"></canvas>
-            </div>
-          </div>
-        </section>
-
-        <!-- TabPanel 3: Mixer & Master Rack -->
-        <section id="panel-mixer" role="tabpanel" aria-labelledby="tab-mixer" class="work-panel" hidden>
-          <div class="mixer-rack-top">
+          <button type="button" class="pane-action-btn win-close-btn" data-win-close aria-label="Close Mixer">x</button>
+        </div>
+        <div class="mixer-rack-top">
             <div class="rack-fx-card">
               <div class="rack-fx-head">
                 <h3>Master Warmth</h3>
@@ -276,11 +297,15 @@
           </div>
 
           <div id="mixer-strips" class="mixer-strips-scroll" aria-label="Mixer Channel Strips"></div>
-        </section>
+      </section>
 
-        <!-- TabPanel 4: AI Melody & Harmony Studio -->
-        <section id="panel-ai-studio" role="tabpanel" aria-labelledby="tab-ai-studio" class="work-panel" hidden>
-          <div class="max-rack-grid">
+      <!-- Floating Window: AI Melody & Harmony Studio -->
+      <section id="panel-ai-studio" role="tabpanel" aria-labelledby="tab-ai-studio" class="work-panel float-win" hidden>
+        <div id="ai-win-head" class="pane-header float-win-head" title="Drag to move AI Melody">
+          <h2 class="pane-title">AI Melody &amp; Harmony</h2>
+          <button type="button" class="pane-action-btn win-close-btn" data-win-close aria-label="Close AI Melody">x</button>
+        </div>
+        <div class="max-rack-grid">
             <!-- Left Console: AI Melody Producer Terminal -->
             <div class="max-unit max-console-unit">
               <div class="max-unit-head">
@@ -451,8 +476,76 @@
                 </div>
               </div>
             </div>
+        </div>
+      </section>
+
+      <!-- Floating Window: Studio FX Rack & Presets -->
+      <section id="panel-fx-rack" class="work-panel float-win" aria-label="Studio FX Rack and Presets" hidden>
+        <div id="fx-win-head" class="pane-header float-win-head" title="Drag to move Studio FX Rack">
+          <div class="pane-title-row">
+            <h2 class="pane-title">Studio FX Rack &amp; Presets</h2>
+            <select id="fx-master-preset" class="tb-select" aria-label="All-in-One Master Chain Preset"></select>
+            <select id="fx-eq-preset" class="tb-select" aria-label="Parametric EQ Preset"></select>
           </div>
-        </section>
+          <button type="button" class="pane-action-btn win-close-btn" data-win-close aria-label="Close FX Rack">x</button>
+        </div>
+
+        <div class="fx-rack-grid">
+          <div class="rack-fx-card fx-unit">
+            <div class="rack-fx-head">
+              <h3>Studio Reverb</h3>
+              <select id="fx-reverb-preset" class="tb-select" aria-label="Studio Reverb Preset"></select>
+            </div>
+            <label class="fx-slider-row" for="fx-reverb-decay"><span>Decay</span><input type="range" id="fx-reverb-decay" class="studio-slider" min="0.3" max="5.5" step="0.05" value="1.9"><output id="fx-reverb-decay-out">1.9s</output></label>
+            <label class="fx-slider-row" for="fx-reverb-damp"><span>Damp</span><input type="range" id="fx-reverb-damp" class="studio-slider" min="600" max="14000" step="100" value="5200"><output id="fx-reverb-damp-out">5.2k</output></label>
+            <label class="fx-slider-row" for="fx-reverb-mix"><span>Wet</span><input type="range" id="fx-reverb-mix" class="studio-slider" min="0" max="1" step="0.01" value="0.62"><output id="fx-reverb-mix-out">62%</output></label>
+          </div>
+
+          <div class="rack-fx-card fx-unit">
+            <div class="rack-fx-head">
+              <h3>Studio Delay</h3>
+              <select id="fx-delay-preset" class="tb-select" aria-label="Studio Delay Preset"></select>
+            </div>
+            <label class="fx-slider-row" for="fx-delay-fb"><span>Fdbk</span><input type="range" id="fx-delay-fb" class="studio-slider" min="0" max="0.82" step="0.01" value="0.34"><output id="fx-delay-fb-out">34%</output></label>
+            <label class="fx-slider-row" for="fx-delay-tone"><span>Tone</span><input type="range" id="fx-delay-tone" class="studio-slider" min="500" max="10000" step="100" value="2800"><output id="fx-delay-tone-out">2.8k</output></label>
+            <label class="fx-slider-row" for="fx-delay-mix"><span>Wet</span><input type="range" id="fx-delay-mix" class="studio-slider" min="0" max="1" step="0.01" value="0.55"><output id="fx-delay-mix-out">55%</output></label>
+          </div>
+
+          <div class="rack-fx-card fx-unit">
+            <div class="rack-fx-head">
+              <h3>Studio Compressor</h3>
+              <select id="fx-comp-preset" class="tb-select" aria-label="Studio Compressor Preset"></select>
+            </div>
+            <label class="fx-slider-row" for="fx-comp-thresh"><span>Thresh</span><input type="range" id="fx-comp-thresh" class="studio-slider" min="-36" max="0" step="1" value="-10"><output id="fx-comp-thresh-out">-10dB</output></label>
+            <label class="fx-slider-row" for="fx-comp-ratio"><span>Ratio</span><input type="range" id="fx-comp-ratio" class="studio-slider" min="1" max="16" step="0.5" value="3.5"><output id="fx-comp-ratio-out">3.5:1</output></label>
+          </div>
+
+          <div class="rack-fx-card fx-unit">
+            <div class="rack-fx-head">
+              <h3>Soft Clipper / Tape</h3>
+              <select id="fx-warmth-preset" class="tb-select" aria-label="Soft Clipper and Tape Preset"></select>
+            </div>
+            <label class="fx-slider-row" for="fx-warmth-amt"><span>Drive</span><input type="range" id="fx-warmth-amt" class="studio-slider" min="0" max="1" step="0.01" value="0.22"><output id="fx-warmth-amt-out">22%</output></label>
+          </div>
+
+          <div class="rack-fx-card fx-unit">
+            <div class="rack-fx-head">
+              <h3>Studio Chorus</h3>
+              <select id="fx-chorus-preset" class="tb-select" aria-label="Studio Chorus Preset"></select>
+            </div>
+            <label class="fx-slider-row" for="fx-chorus-rate"><span>Rate</span><input type="range" id="fx-chorus-rate" class="studio-slider" min="0.1" max="6" step="0.1" value="0.9"><output id="fx-chorus-rate-out">0.9Hz</output></label>
+            <label class="fx-slider-row" for="fx-chorus-mix"><span>Mix</span><input type="range" id="fx-chorus-mix" class="studio-slider" min="0" max="0.85" step="0.01" value="0.24"><output id="fx-chorus-mix-out">24%</output></label>
+          </div>
+
+          <div class="rack-fx-card fx-unit">
+            <div class="rack-fx-head">
+              <h3>Master Filter</h3>
+              <select id="fx-filter-preset" class="tb-select" aria-label="Master Filter Preset"></select>
+            </div>
+            <label class="fx-slider-row" for="fx-filter-freq"><span>Cut</span><input type="range" id="fx-filter-freq" class="studio-slider" min="120" max="20000" step="40" value="20000"><output id="fx-filter-freq-out">20.0k</output></label>
+            <label class="fx-slider-row" for="fx-filter-q"><span>Res</span><input type="range" id="fx-filter-q" class="studio-slider" min="0.5" max="8" step="0.1" value="0.7"><output id="fx-filter-q-out">0.7</output></label>
+          </div>
+        </div>
       </section>
     </main>
 
@@ -512,6 +605,6 @@
 
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="src/main.js?v=20261220"></script>
+  <script type="module" src="src/main.js?v=20261221b"></script>
 </body>
 </html>

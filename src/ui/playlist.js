@@ -51,7 +51,7 @@ export function initPlaylistUI({ store, engine, aiClient }) {
     const tracks = store.playlist.tracks || [];
     const totalBars = store.playlist.bars || 48;
     const width = TRACK_LABEL_W + totalBars * BAR_W;
-    const height = Math.max(240, HEADER_H + tracks.length * ROW_H);
+    const height = Math.max(540, HEADER_H + tracks.length * ROW_H);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;

@@ -171,7 +171,35 @@ export class StudioStore {
       ],
     };
     this.eqBands = JSON.parse(JSON.stringify(DEFAULT_EQ_BANDS));
-    this.warmth = { amount: 0.18, mode: 'A' };
+    this.warmth = { amount: 0.22, mode: 'warm' };
+    this.fx = {
+      masterPreset: 'balanced',
+      reverbPreset: 'chamber',
+      reverbDecay: 1.9,
+      reverbDamp: 5200,
+      reverbMix: 0.62,
+      delayPreset: 'pingpong',
+      delayMultL: 0.75,
+      delayMultR: 1.0,
+      delayFeedback: 0.34,
+      delayTone: 2800,
+      delayMix: 0.55,
+      compPreset: 'glue',
+      compThreshold: -10,
+      compRatio: 3.5,
+      compAttack: 0.006,
+      compRelease: 0.14,
+      chorusPreset: 'subtle',
+      chorusRate: 0.9,
+      chorusDepth: 0.0022,
+      chorusMix: 0.24,
+      filterPreset: 'open',
+      filterType: 'lowpass',
+      filterFreq: 20000,
+      filterQ: 0.7,
+      eqPreset: 'flat',
+      warmthPreset: 'tape',
+    };
     this.recordedClips = [];
     this._undoStack = [];
     this._redoStack = [];

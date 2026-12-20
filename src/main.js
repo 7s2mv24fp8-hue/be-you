@@ -14,23 +14,14 @@ import { initPlaylistUI } from './ui/playlist.js';
 import { initMixerUI } from './ui/mixer.js';
 import { initAIStudioUI } from './ui/ai-studio.js';
 import { initFloatingMaxUI } from './ui/max-floating.js';
+import { initFloatingWindows } from './ui/floating-windows.js';
+import { initFXRackUI } from './ui/fx-rack.js';
 
-function initWorkspaceTabs(store) {
+function initWorkspaceTabs(windows) {
   const tablist = document.getElementById('work-tablist');
   const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
 
-  function selectTab(tabKey) {
-    const cleanKey = String(tabKey || 'piano-roll').replace(/^tab-/, '');
-    tabs.forEach((tab) => {
-      const panelId = tab.getAttribute('aria-controls');
-      const panel = document.getElementById(panelId);
-      const isMatch = tab.id === `tab-${cleanKey}`;
-      tab.setAttribute('aria-selected', String(isMatch));
-      tab.tabIndex = isMatch ? 0 : -1;
-      if (panel) panel.hidden = !isMatch;
-    });
-    store.activeTab = cleanKey;
-  }
+  const selectTab = (tabKey) => windows.selectTab(tabKey);
 
   tablist.addEventListener('click', (event) => {
     const tab = event.target.closest('[role="tab"]');
@@ -98,13 +89,15 @@ function bootstrap() {
   const exporter = new AudioExporter(store, engine);
   const aiClient = new StudioAIClient(store, engine);
 
-  const { selectTab } = initWorkspaceTabs(store);
+  const windows = initFloatingWindows({ store });
+  const { selectTab } = initWorkspaceTabs(windows);
   const transport = initTransportUI({ store, engine, exporter, aiClient, onSelectTab: selectTab });
   initBrowserUI({ store, engine, aiClient });
   initChannelRackUI({ store, engine, onSelectTab: selectTab });
   initPianoRollUI({ store, engine, aiClient });
   initPlaylistUI({ store, engine, aiClient });
   initMixerUI({ store, engine });
+  const fxRack = initFXRackUI({ store, engine });
   initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab: selectTab });
   const floatingMax = initFloatingMaxUI({ store, engine, exporter, aiClient, onSelectTab: selectTab });
   initKeyboardShortcuts({ engine, store, transport });
@@ -134,7 +127,7 @@ function bootstrap() {
   window.addEventListener('keydown', unlockAudio, { capture: true, passive: true });
 
   // Expose handle for automated tests & quick diagnostics
-  window.__BEYOU_STUDIO__ = { store, engine, exporter, aiClient, selectTab, floatingMax };
+  window.__BEYOU_STUDIO__ = { store, engine, exporter, aiClient, selectTab, floatingMax, windows, fxRack };
 }
 
 if (document.readyState === 'loading') {
