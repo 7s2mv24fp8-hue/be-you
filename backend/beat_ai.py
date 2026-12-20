@@ -39,45 +39,72 @@ NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 
 # Scale interval patterns (semitones from root)
 SCALES = {
-    'major':          [0, 2, 4, 5, 7, 9, 11],
-    'minor':          [0, 2, 3, 5, 7, 8, 10],
-    'dorian':         [0, 2, 3, 5, 7, 9, 10],
-    'phrygian':       [0, 1, 3, 5, 7, 8, 10],
-    'mixolydian':     [0, 2, 4, 5, 7, 9, 10],
-    'pentatonic_min': [0, 3, 5, 7, 10],
-    'pentatonic_maj': [0, 2, 4, 7, 9],
-    'blues':          [0, 3, 5, 6, 7, 10],
-    'harmonic_minor': [0, 2, 3, 5, 7, 8, 11],
-    'whole_tone':     [0, 2, 4, 6, 8, 10],
+    'major':             [0, 2, 4, 5, 7, 9, 11],
+    'minor':             [0, 2, 3, 5, 7, 8, 10],
+    'dorian':            [0, 2, 3, 5, 7, 9, 10],
+    'phrygian':          [0, 1, 3, 5, 7, 8, 10],
+    'phrygian_dominant': [0, 1, 4, 5, 7, 8, 10],
+    'lydian':            [0, 2, 4, 6, 7, 9, 11],
+    'mixolydian':        [0, 2, 4, 5, 7, 9, 10],
+    'pentatonic_min':    [0, 3, 5, 7, 10],
+    'pentatonic_maj':    [0, 2, 4, 7, 9],
+    'blues':             [0, 3, 5, 6, 7, 10],
+    'harmonic_minor':    [0, 2, 3, 5, 7, 8, 11],
+    'melodic_minor':     [0, 2, 3, 5, 7, 9, 11],
+    'whole_tone':        [0, 2, 4, 6, 8, 10],
+    'yaman':             [0, 2, 4, 6, 7, 9, 11],   # Kalyan thaat / Lydian evening raga
+    'bhairav':           [0, 1, 4, 5, 7, 8, 11],   # Double harmonic morning raga
 }
 
-# Genre → preferred scales
+# Genre -> preferred scales (old/classic to modern/global)
 GENRE_SCALES = {
+    'baroque':    ['harmonic_minor', 'major', 'minor'],
+    'classical':  ['major', 'harmonic_minor', 'melodic_minor'],
+    'blues':      ['blues', 'mixolydian', 'pentatonic_min'],
+    'soul':       ['pentatonic_maj', 'dorian', 'major'],
+    'funk':       ['dorian', 'mixolydian', 'blues'],
+    'disco':      ['major', 'dorian', 'minor'],
+    'boom_bap':   ['minor', 'dorian', 'blues'],
+    'uk_garage':  ['minor', 'dorian', 'major'],
+    'indian':     ['yaman', 'bhairav', 'phrygian_dominant'],
+    'cinematic':  ['lydian', 'minor', 'harmonic_minor'],
     'trap':       ['minor', 'phrygian', 'pentatonic_min'],
-    'drill':      ['minor', 'phrygian', 'pentatonic_min'],
+    'drill':      ['minor', 'phrygian', 'harmonic_minor'],
     'hip-hop':    ['minor', 'pentatonic_min', 'blues'],
     'lo-fi':      ['major', 'dorian', 'pentatonic_maj'],
     'house':      ['minor', 'dorian', 'major'],
     'techno':     ['minor', 'phrygian', 'whole_tone'],
     'dnb':        ['minor', 'pentatonic_min', 'dorian'],
-    'reggaeton':  ['minor', 'dorian', 'major'],
-    'afrobeats':  ['major', 'dorian', 'pentatonic_maj'],
+    'reggaeton':  ['minor', 'phrygian_dominant', 'dorian'],
+    'afrobeats':  ['major', 'mixolydian', 'pentatonic_maj'],
     'synthwave':  ['minor', 'dorian', 'harmonic_minor'],
-    'phonk':      ['minor', 'phrygian', 'pentatonic_min'],
-    'ambient':    ['major', 'dorian', 'pentatonic_maj'],
+    'phonk':      ['phrygian', 'minor', 'harmonic_minor'],
+    'ambient':    ['lydian', 'major', 'dorian'],
     'r&b':        ['dorian', 'minor', 'pentatonic_min'],
     'pop':        ['major', 'mixolydian', 'pentatonic_maj'],
     'rock':       ['minor', 'pentatonic_min', 'blues'],
-    'jazz':       ['dorian', 'mixolydian', 'major'],
+    'jazz':       ['dorian', 'mixolydian', 'melodic_minor'],
     'uk garage':  ['minor', 'dorian', 'major'],
     'electronic': ['minor', 'dorian', 'major'],
-    'latin':      ['dorian', 'minor', 'major'],
+    'latin':      ['dorian', 'phrygian_dominant', 'minor'],
     'gospel':     ['major', 'mixolydian', 'pentatonic_maj'],
 }
 
 # Chord progression patterns (scale degrees, 1-indexed)
 CHORD_PROGRESSIONS = {
+    'baroque':    [[1, 4, 5, 1], [1, 6, 4, 5], [1, 5, 6, 3]],
+    'classical':  [[1, 4, 5, 1], [1, 2, 5, 1], [1, 6, 2, 5]],
+    'blues':      [[1, 1, 4, 5], [1, 4, 1, 5], [1, 5, 4, 1]],
+    'soul':       [[1, 6, 2, 5], [4, 3, 2, 1], [1, 4, 6, 5]],
+    'funk':       [[1, 4, 1, 4], [1, 7, 4, 1], [2, 5, 2, 5]],
+    'disco':      [[1, 4, 5, 4], [6, 2, 5, 1], [1, 6, 4, 5]],
+    'boom_bap':   [[2, 5, 1, 6], [1, 7, 6, 5], [1, 4, 2, 5]],
+    'uk_garage':  [[1, 7, 6, 7], [2, 5, 1, 6], [1, 4, 6, 5]],
+    'indian':     [[1, 2, 1, 5], [1, 5, 4, 1], [1, 7, 1, 5]],
+    'cinematic':  [[1, 6, 3, 7], [6, 4, 1, 5], [1, 4, 6, 5]],
     'trap':       [[1, 6, 3, 7], [1, 5, 6, 4], [6, 4, 1, 5]],
+    'drill':      [[1, 6, 2, 5], [1, 7, 6, 5], [1, 2, 1, 6]],
+    'phonk':      [[1, 2, 1, 6], [1, 6, 2, 5], [1, 7, 6, 5]],
     'hip-hop':    [[1, 4, 5, 1], [2, 5, 1, 6], [1, 6, 4, 5]],
     'lo-fi':      [[1, 6, 4, 5], [2, 5, 1, 4], [6, 4, 1, 5]],
     'house':      [[1, 5, 6, 4], [2, 5, 1, 1], [1, 4, 6, 5]],
@@ -85,6 +112,8 @@ CHORD_PROGRESSIONS = {
     'r&b':        [[1, 4, 6, 5], [2, 5, 1, 6], [1, 7, 6, 5]],
     'jazz':       [[2, 5, 1, 6], [1, 6, 2, 5], [3, 6, 2, 5]],
     'synthwave':  [[6, 4, 1, 5], [1, 6, 4, 5], [1, 7, 6, 4]],
+    'afrobeats':  [[1, 5, 6, 4], [1, 4, 5, 4], [6, 4, 1, 5]],
+    'reggaeton':  [[6, 4, 1, 5], [1, 7, 6, 5], [1, 4, 6, 5]],
     'default':    [[1, 5, 6, 4], [2, 5, 1, 1], [1, 4, 5, 1]],
 }
 
@@ -759,6 +788,247 @@ GENRE_DB: Dict[str, Dict[str, Any]] = {
         'emoji': '',
         'description': 'Soulful gospel with uplifting rhythms and harmonies',
     },
+    'baroque': {
+        'bpm_range': (96, 118),
+        'swing': 0.0,
+        'pattern_sets': [
+            {
+                'Kick':     [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+                'Clap':     [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+                'Hi-Hat C': [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0],
+                'Hi-Hat O': [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+                'Snare':    [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+                'Tom':      [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+                'Bass':     [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+                'Lead':     [1,1,1,1, 1,0,1,0, 1,1,1,1, 1,0,1,0],
+            },
+        ],
+        'mix':  {'Kick':0.55,'Clap':0.30,'Hi-Hat C':0.42,'Hi-Hat O':0.30,'Snare':0.35,'Tom':0.62,'Bass':0.76,'Lead':0.82},
+        'pan':  {'Kick':0.0,'Clap':0.0,'Hi-Hat C':0.22,'Hi-Hat O':-0.22,'Snare':0.0,'Tom':-0.18,'Bass':-0.10,'Lead':0.16},
+        'tips': [
+            'Use harmonic minor with a strong V->I cadence for authentic Baroque tension',
+            'Layer Harpsichord arpeggios with sustained Strings in counterpoint',
+            'Keep velocity balanced and skip heavy swing — Baroque thrives on crisp 16th-note pulse',
+        ],
+        'emoji': '',
+        'description': 'Counterpoint harpsichord, strings, and flute chamber arrangements',
+    },
+    'classical': {
+        'bpm_range': (72, 112),
+        'swing': 0.0,
+        'pattern_sets': [
+            {
+                'Kick':     [1,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+                'Clap':     [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+                'Hi-Hat C': [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+                'Hi-Hat O': [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+                'Snare':    [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+                'Tom':      [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,1,0],
+                'Bass':     [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+                'Lead':     [1,0,1,0, 1,0,0,0, 1,0,1,0, 1,0,1,0],
+            },
+        ],
+        'mix':  {'Kick':0.50,'Clap':0.25,'Hi-Hat C':0.30,'Hi-Hat O':0.25,'Snare':0.30,'Tom':0.68,'Bass':0.74,'Lead':0.84},
+        'pan':  {'Kick':0.0,'Clap':0.0,'Hi-Hat C':0.20,'Hi-Hat O':-0.20,'Snare':0.0,'Tom':-0.22,'Bass':-0.12,'Lead':0.18},
+        'tips': [
+            'Give Strings and Grand Piano wide stereo separation and longer hall reverb (0.35-0.45)',
+            'Shape phrase dynamics with soft-to-loud velocity arcs across 4-bar phrases',
+        ],
+        'emoji': '',
+        'description': 'Expressive orchestral and grand piano classical writing',
+    },
+    'blues': {
+        'bpm_range': (72, 108),
+        'swing': 0.22,
+        'pattern_sets': [
+            {
+                'Kick':     [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,0],
+                'Clap':     [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+                'Hi-Hat C': [1,0,0,1, 1,0,0,1, 1,0,0,1, 1,0,0,1],
+                'Hi-Hat O': [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1],
+                'Snare':    [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+                'Tom':      [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,1,0],
+                'Bass':     [1,0,0,1, 0,0,1,0, 1,0,0,1, 0,0,1,0],
+                'Lead':     [0,0,1,0, 0,0,0,1, 0,0,1,0, 0,1,0,0],
+            },
+        ],
+        'mix':  {'Kick':0.82,'Clap':0.62,'Hi-Hat C':0.64,'Hi-Hat O':0.52,'Snare':0.78,'Tom':0.64,'Bass':0.84,'Lead':0.80},
+        'pan':  {'Kick':0.0,'Clap':0.0,'Hi-Hat C':0.22,'Hi-Hat O':-0.22,'Snare':0.0,'Tom':-0.16,'Bass':-0.06,'Lead':0.14},
+        'tips': [
+            'Use Blues scale (1-b3-4-b5-5-b7) with heavy triplet shuffle (20-25% swing)',
+            'Call-and-response phrasing between guitar/organ and vocals defines classic blues',
+        ],
+        'emoji': '',
+        'description': 'Swinging 12-bar blues with walking bass and expressive guitar',
+    },
+    'soul': {
+        'bpm_range': (78, 98),
+        'swing': 0.14,
+        'pattern_sets': [
+            {
+                'Kick':     [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,0],
+                'Clap':     [0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,0],
+                'Hi-Hat C': [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0],
+                'Hi-Hat O': [0,0,0,0, 0,0,0,1, 0,0,0,0, 0,0,0,1],
+                'Snare':    [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+                'Tom':      [0,0,0,0, 0,0,0,0, 0,0,0,1, 0,0,0,0],
+                'Bass':     [1,0,0,0, 0,0,1,0, 0,0,1,0, 0,1,0,0],
+                'Lead':     [0,0,1,0, 0,0,0,0, 0,0,1,0, 0,0,0,1],
+            },
+        ],
+        'mix':  {'Kick':0.84,'Clap':0.76,'Hi-Hat C':0.60,'Hi-Hat O':0.52,'Snare':0.78,'Tom':0.60,'Bass':0.84,'Lead':0.78},
+        'pan':  {'Kick':0.0,'Clap':0.0,'Hi-Hat C':0.16,'Hi-Hat O':-0.16,'Snare':0.0,'Tom':-0.14,'Bass':0.0,'Lead':0.12},
+        'tips': [
+            'Warm Hammond Organ + Rhodes 7th/9th chords drive vintage soul harmony',
+            'Pair Brass section stabs on the off-beat of 4 to lift the chorus',
+        ],
+        'emoji': '',
+        'description': 'Warm vintage soul with organ, brass, and swung pocket drums',
+    },
+    'funk': {
+        'bpm_range': (104, 118),
+        'swing': 0.12,
+        'pattern_sets': [
+            {
+                'Kick':     [1,0,0,0, 0,0,1,0, 1,0,0,1, 0,0,0,0],
+                'Clap':     [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+                'Hi-Hat C': [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1],
+                'Hi-Hat O': [0,0,0,0, 0,0,0,1, 0,0,0,0, 0,0,1,0],
+                'Snare':    [0,0,0,0, 1,0,0,1, 0,1,0,0, 1,0,0,0],
+                'Tom':      [0,0,0,1, 0,0,0,0, 0,0,1,0, 0,0,1,0],
+                'Bass':     [1,0,1,0, 0,1,1,0, 1,0,0,1, 0,1,0,0],
+                'Lead':     [0,0,1,0, 0,0,1,0, 0,0,0,1, 0,0,1,0],
+            },
+        ],
+        'mix':  {'Kick':0.88,'Clap':0.74,'Hi-Hat C':0.66,'Hi-Hat O':0.58,'Snare':0.84,'Tom':0.68,'Bass':0.90,'Lead':0.76},
+        'pan':  {'Kick':0.0,'Clap':0.0,'Hi-Hat C':0.18,'Hi-Hat O':-0.18,'Snare':0.0,'Tom':-0.18,'Bass':0.0,'Lead':0.15},
+        'tips': [
+            'Emphasize THE ONE — lock Funk Slap Bass and Kick together cleanly on beat 1',
+            'Use 16th-note syncopated ghost notes on Snare and Conga for relentless pocket',
+        ],
+        'emoji': '',
+        'description': 'Syncopated 70s funk with slap bass, brass stabs, and pocket drums',
+    },
+    'disco': {
+        'bpm_range': (114, 126),
+        'swing': 0.04,
+        'pattern_sets': [
+            {
+                'Kick':     [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+                'Clap':     [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+                'Hi-Hat C': [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0],
+                'Hi-Hat O': [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+                'Snare':    [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+                'Tom':      [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,1,1,1],
+                'Bass':     [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0],
+                'Lead':     [0,0,1,0, 0,0,0,1, 0,0,1,0, 0,0,0,1],
+            },
+        ],
+        'mix':  {'Kick':0.90,'Clap':0.78,'Hi-Hat C':0.64,'Hi-Hat O':0.66,'Snare':0.82,'Tom':0.70,'Bass':0.88,'Lead':0.76},
+        'pan':  {'Kick':0.0,'Clap':-0.05,'Hi-Hat C':0.22,'Hi-Hat O':-0.22,'Snare':0.0,'Tom':-0.16,'Bass':0.0,'Lead':0.18},
+        'tips': [
+            'Octave-jumping basslines + off-beat open hi-hat sizzle are classic disco signatures',
+            'Layer lush Strings and Brass sweeps across the chorus lift',
+        ],
+        'emoji': '',
+        'description': 'Four-on-the-floor disco with octave bass, open hats, and strings',
+    },
+    'boom_bap': {
+        'bpm_range': (84, 94),
+        'swing': 0.14,
+        'pattern_sets': [
+            {
+                'Kick':     [1,0,0,0, 0,0,1,0, 0,1,0,0, 0,0,0,0],
+                'Clap':     [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+                'Hi-Hat C': [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0],
+                'Hi-Hat O': [0,0,0,0, 0,0,0,1, 0,0,0,0, 0,0,0,0],
+                'Snare':    [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+                'Tom':      [0,0,0,0, 0,0,0,0, 0,0,0,1, 0,0,0,0],
+                'Bass':     [1,0,0,1, 0,0,1,0, 0,1,0,0, 0,0,0,0],
+                'Lead':     [0,0,1,0, 0,0,0,1, 1,0,0,0, 0,0,1,0],
+            },
+        ],
+        'mix':  {'Kick':0.92,'Clap':0.70,'Hi-Hat C':0.62,'Hi-Hat O':0.52,'Snare':0.86,'Tom':0.60,'Bass':0.88,'Lead':0.72},
+        'pan':  {'Kick':0.0,'Clap':0.0,'Hi-Hat C':0.16,'Hi-Hat O':-0.16,'Snare':0.0,'Tom':-0.14,'Bass':0.0,'Lead':0.10},
+        'tips': [
+            'Dial 12-16% swing and low-pass Rhodes/Piano chops slightly for 90s sampler warmth',
+            'Layer Boom Bap Kick with a tight Upright Bass line locked on beats 1 and the "and" of 2',
+        ],
+        'emoji': '',
+        'description': '90s golden-era boom bap with dusty swing, Rhodes, and upright bass',
+    },
+    'uk_garage': {
+        'bpm_range': (130, 136),
+        'swing': 0.14,
+        'pattern_sets': [
+            {
+                'Kick':     [1,0,0,0, 0,0,1,0, 0,0,0,0, 0,0,1,0],
+                'Clap':     [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+                'Hi-Hat C': [1,0,1,1, 0,1,1,0, 1,0,1,1, 0,1,1,0],
+                'Hi-Hat O': [0,0,0,0, 0,0,0,1, 0,0,0,0, 0,0,0,1],
+                'Snare':    [0,0,0,0, 1,0,0,0, 0,0,1,0, 1,0,0,0],
+                'Tom':      [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+                'Bass':     [1,0,0,0, 0,0,1,0, 0,0,0,0, 0,0,1,0],
+                'Lead':     [0,0,0,1, 0,1,0,0, 0,0,0,1, 0,1,0,0],
+            },
+        ],
+        'mix':  {'Kick':0.88,'Clap':0.76,'Hi-Hat C':0.68,'Hi-Hat O':0.60,'Snare':0.82,'Tom':0.60,'Bass':0.88,'Lead':0.74},
+        'pan':  {'Kick':0.0,'Clap':0.0,'Hi-Hat C':0.20,'Hi-Hat O':-0.20,'Snare':0.0,'Tom':-0.12,'Bass':0.0,'Lead':0.12},
+        'tips': [
+            'Skip the downbeat on beat 3 for the iconic 2-step bounce',
+            'Pair Reese Bass warmth with choppy minor 7th Rhodes chords',
+        ],
+        'emoji': '',
+        'description': 'Skippy 2-step UK garage with swung hats and reese/sub bass',
+    },
+    'indian': {
+        'bpm_range': (92, 114),
+        'swing': 0.04,
+        'pattern_sets': [
+            {
+                'Kick':     [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,0],
+                'Clap':     [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+                'Hi-Hat C': [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0],
+                'Hi-Hat O': [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1],
+                'Snare':    [0,0,0,0, 0,0,0,0, 0,0,1,0, 0,0,0,0],
+                'Tom':      [1,0,0,1, 0,0,1,0, 1,0,0,1, 0,1,1,0],
+                'Bass':     [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+                'Lead':     [1,0,1,1, 0,1,0,1, 1,0,1,0, 1,1,0,0],
+            },
+        ],
+        'mix':  {'Kick':0.80,'Clap':0.62,'Hi-Hat C':0.58,'Hi-Hat O':0.48,'Snare':0.68,'Tom':0.80,'Bass':0.76,'Lead':0.82},
+        'pan':  {'Kick':0.0,'Clap':0.0,'Hi-Hat C':0.18,'Hi-Hat O':-0.18,'Snare':0.0,'Tom':-0.15,'Bass':0.0,'Lead':0.16},
+        'tips': [
+            'Use Raga Yaman (bright evening Lydian) or Raga Bhairav (dramatic morning scale) in Piano Roll',
+            'Keep Bass anchored as a drone (Sa / root + Pa / 5th) under Sitar & Flute melodies',
+        ],
+        'emoji': '',
+        'description': 'Indian fusion with sitar, flute, raga scales, and tabla-style percussion',
+    },
+    'cinematic': {
+        'bpm_range': (78, 108),
+        'swing': 0.0,
+        'pattern_sets': [
+            {
+                'Kick':     [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+                'Clap':     [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+                'Hi-Hat C': [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+                'Hi-Hat O': [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+                'Snare':    [0,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,1,0],
+                'Tom':      [1,0,0,1, 0,0,1,0, 1,0,0,0, 1,0,1,0],
+                'Bass':     [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+                'Lead':     [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+            },
+        ],
+        'mix':  {'Kick':0.88,'Clap':0.40,'Hi-Hat C':0.48,'Hi-Hat O':0.40,'Snare':0.74,'Tom':0.86,'Bass':0.86,'Lead':0.80},
+        'pan':  {'Kick':0.0,'Clap':0.0,'Hi-Hat C':0.22,'Hi-Hat O':-0.22,'Snare':0.0,'Tom':-0.20,'Bass':0.0,'Lead':0.20},
+        'tips': [
+            'Combine Strings, Choir Pad, and Brass stabs with generous hall reverb for wide scale',
+            'Use Lydian for wonder/heroic scenes or Harmonic Minor for dramatic tension',
+        ],
+        'emoji': '',
+        'description': 'Wide orchestral film-score hits with strings, choir, brass, and taiko toms',
+    },
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -766,26 +1036,36 @@ GENRE_DB: Dict[str, Dict[str, Any]] = {
 # ─────────────────────────────────────────────────────────────────────────────
 
 GENRE_KEYWORDS: Dict[str, List[str]] = {
-    'drill':      ['drill', 'uk drill', 'ny drill', 'chicago drill', 'dark menacing'],
-    'trap':       ['trap', '808', 'metro', 'future', 'gucci', 'zaytoven', 'travis scott', 'hard'],
-    'phonk':      ['phonk', 'drift', 'cowbell', 'memphis', 'dark phonk'],
-    'synthwave':  ['synthwave', 'retrowave', '80s', 'outrun', 'retro', 'neon', 'kavinsky', 'stranger things', 'vaporwave'],
-    'techno':     ['techno', 'acid', 'industrial', 'berlin', 'rave', 'warehouse', 'minimal techno'],
-    'dnb':        ['dnb', 'drum and bass', 'drum & bass', 'jungle', 'liquid', 'neurofunk', 'breakbeat'],
-    'house':      ['house', 'deep house', 'tech house', 'edm', 'club', 'dance', 'disco', 'four on the floor'],
-    'reggaeton':  ['reggaeton', 'dembow', 'latin urbano', 'bad bunny', 'perreo', 'urbano'],
-    'afrobeats':  ['afrobeats', 'afro', 'burna', 'amapiano', 'afropop', 'wizkid', 'davido'],
-    'lo-fi':      ['lofi', 'lo-fi', 'chill hop', 'study', 'relaxing', 'cozy', 'rainy', 'coffee', 'chill'],
-    'hip-hop':    ['hip hop', 'hip-hop', 'boom bap', 'rap', 'old school', 'golden age', 'kendrick', 'j dilla'],
-    'ambient':    ['ambient', 'meditation', 'drone', 'space', 'atmospheric', 'calm', 'zen', 'sleep'],
-    'r&b':        ['r&b', 'rnb', 'soul', 'neo soul', 'slow jam', 'smooth', 'weekly', 'frank ocean'],
-    'pop':        ['pop', 'mainstream', 'catchy', 'radio', 'hit', 'hyper pop', 'hyperpop'],
-    'rock':       ['rock', 'indie', 'punk', 'alternative', 'garage rock', 'grunge', 'metal'],
-    'jazz':       ['jazz', 'swing', 'bebop', 'smooth jazz', 'fusion', 'bossa nova', 'big band'],
-    'uk garage':  ['uk garage', '2-step', 'speed garage', 'bassline', 'funky house'],
-    'electronic': ['electronic', 'electro', 'synth pop', 'digital'],
-    'latin':      ['latin', 'salsa', 'bachata', 'merengue', 'cumbia', 'bossa'],
-    'gospel':     ['gospel', 'church', 'spiritual', 'worship', 'choir', 'praise', 'soulful gospel', 'christian'],
+    'baroque':     ['baroque', 'harpsichord', 'bach', 'vivaldi', 'counterpoint'],
+    'classical':   ['classical', 'orchestral', 'symphony', 'mozart', 'beethoven', 'chamber'],
+    'cinematic':   ['cinematic', 'film score', 'trailer', 'soundtrack', 'epic orchestral', 'hans zimmer'],
+    'indian':      ['indian', 'sitar', 'raga', 'yaman', 'bhairav', 'bollywood', 'tabla', 'hindustani'],
+    'blues':       ['blues', '12-bar', 'shuffle', 'delta'],
+    'soul':        ['motown', 'vintage soul', 'aretha', 'stax', 'hammond'],
+    'funk':        ['funk', 'slap bass', 'james brown', 'parliament', 'boogie'],
+    'disco':       ['disco', 'bee gees', 'studio 54', 'nu-disco', 'nu disco'],
+    'boom_bap':    ['boom bap', 'boom-bap', '90s hip hop', 'golden era', 'mpc', 'premier'],
+    'uk_garage':   ['uk garage', '2-step', 'speed garage', 'ukg'],
+    'drill':       ['drill', 'uk drill', 'ny drill', 'chicago drill', 'dark menacing'],
+    'trap':        ['trap', '808', 'metro', 'future', 'gucci', 'zaytoven', 'travis scott', 'hard'],
+    'phonk':       ['phonk', 'drift', 'cowbell', 'memphis', 'dark phonk'],
+    'synthwave':   ['synthwave', 'retrowave', '80s', 'outrun', 'retro', 'neon', 'kavinsky', 'stranger things', 'vaporwave'],
+    'techno':      ['techno', 'acid', 'industrial', 'berlin', 'rave', 'warehouse', 'minimal techno', '303'],
+    'dnb':         ['dnb', 'drum and bass', 'drum & bass', 'jungle', 'liquid', 'neurofunk', 'breakbeat', 'reese'],
+    'house':       ['house', 'deep house', 'tech house', 'edm', 'club', 'dance', 'four on the floor'],
+    'reggaeton':   ['reggaeton', 'dembow', 'latin urbano', 'bad bunny', 'perreo', 'urbano'],
+    'afrobeats':   ['afrobeats', 'afro', 'burna', 'amapiano', 'afropop', 'wizkid', 'davido'],
+    'lo-fi':       ['lofi', 'lo-fi', 'chill hop', 'study', 'relaxing', 'cozy', 'rainy', 'coffee', 'chill'],
+    'hip-hop':     ['hip hop', 'hip-hop', 'rap', 'old school', 'kendrick', 'j dilla'],
+    'ambient':     ['ambient', 'meditation', 'drone', 'space', 'atmospheric', 'calm', 'zen', 'sleep'],
+    'r&b':         ['r&b', 'rnb', 'neo soul', 'slow jam', 'smooth', 'frank ocean'],
+    'pop':         ['pop', 'mainstream', 'catchy', 'radio', 'hit', 'hyper pop', 'hyperpop'],
+    'rock':        ['rock', 'indie', 'punk', 'alternative', 'garage rock', 'grunge', 'metal'],
+    'jazz':        ['jazz', 'swing', 'bebop', 'smooth jazz', 'fusion', 'bossa nova', 'big band', 'ii-v-i'],
+    'uk garage':   ['bassline', 'funky house'],
+    'electronic':  ['electronic', 'electro', 'synth pop', 'digital'],
+    'latin':       ['latin', 'salsa', 'bachata', 'merengue', 'cumbia', 'bossa'],
+    'gospel':      ['gospel', 'church', 'spiritual', 'worship', 'choir', 'praise', 'soulful gospel', 'christian'],
 }
 
 # Mood modifiers
@@ -814,13 +1094,17 @@ MOOD_MODIFIERS: Dict[str, Dict[str, float]] = {
 # ─────────────────────────────────────────────────────────────────────────────
 
 def classify_genre(prompt: str) -> str:
-    """Detect genre from prompt keywords using weighted scoring."""
+    """Detect genre from prompt keywords using whole-word weighted scoring."""
     p = prompt.lower()
     best_genre = 'hip-hop'
     best_score = 0
 
     for genre, keywords in GENRE_KEYWORDS.items():
-        score = sum(1 for kw in keywords if kw in p)
+        score = 0
+        for kw in keywords:
+            pat = r'(?:^|[^a-z0-9])' + re.escape(kw) + r'(?:$|[^a-z0-9])'
+            if re.search(pat, p):
+                score += 2 if len(kw) >= 6 else 1
         if score > best_score:
             best_score = score
             best_genre = genre
@@ -968,12 +1252,28 @@ def apply_variation(base_pattern: List[int], intensity: float = 0.12) -> List[in
 
 
 GENRE_ROOTS = {
+    'baroque': 45, 'classical': 48, 'blues': 40, 'soul': 41, 'funk': 40,
+    'disco': 45, 'boom_bap': 38, 'uk_garage': 41, 'indian': 38, 'cinematic': 38,
     'trap': 38, 'drill': 38, 'hip-hop': 36, 'lo-fi': 41, 'house': 45,
     'techno': 40, 'synthwave': 45, 'phonk': 42, 'afrobeats': 43,
     'reggaeton': 43, 'ambient': 36, 'r&b': 41, 'pop': 48, 'jazz': 41,
+    'dnb': 41, 'gospel': 41, 'latin': 43,
 }
 
 GENRE_PROGRESSIONS = {
+    'baroque':   [[0, 3, 7], [5, 8, 12], [7, 11, 14], [0, 3, 7]],
+    'classical': [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]],
+    'blues':     [[0, 4, 7, 10], [0, 4, 7, 10], [5, 9, 12, 15], [7, 11, 14, 17]],
+    'soul':      [[0, 4, 7, 11], [9, 12, 16, 19], [2, 5, 9, 12], [7, 10, 14, 17]],
+    'funk':      [[0, 3, 7, 10], [5, 9, 12, 15], [0, 3, 7, 10], [7, 10, 14, 17]],
+    'disco':     [[0, 4, 7, 11], [5, 9, 12, 16], [7, 11, 14, 17], [5, 9, 12, 16]],
+    'boom_bap':  [[2, 5, 9, 12], [7, 10, 14, 17], [0, 3, 7, 10], [9, 12, 16, 19]],
+    'uk_garage': [[0, 3, 7, 10], [-2, 2, 5, 9], [-4, 0, 3, 7], [5, 8, 12, 15]],
+    'indian':    [[0, 4, 7], [2, 6, 9], [0, 4, 7], [7, 11, 14]],
+    'cinematic': [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5]],
+    'jazz':      [[2, 5, 9, 12], [7, 11, 14, 17], [0, 4, 7, 11], [-3, 0, 4, 7]],
+    'dnb':       [[0, 3, 7], [5, 8, 12], [-4, 0, 3], [-2, 2, 5]],
+    'gospel':    [[0, 4, 7, 11], [5, 9, 12, 16], [7, 11, 14, 17], [9, 12, 16, 19]],
     'trap':      [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]],
     'drill':     [[0, 3, 7], [1, 5, 8], [0, 3, 7], [-1, 2, 7]],
     'hip-hop':   [[0, 3, 7, 10], [5, 8, 12, 15], [7, 10, 14, 17], [0, 3, 7, 10]],
@@ -987,16 +1287,30 @@ GENRE_PROGRESSIONS = {
 }
 
 GENRE_INSTRUMENTS = {
-    'trap':      {'Bass': '808', 'Keys': 'rhodes', 'Lead': 'pluck'},
-    'drill':     {'Bass': '808', 'Keys': 'piano',  'Lead': 'pluck'},
-    'lo-fi':     {'Bass': 'bass', 'Keys': 'rhodes', 'Lead': 'bell'},
-    'r&b':       {'Bass': '808', 'Keys': 'rhodes', 'Lead': 'bell'},
-    'house':     {'Bass': 'bass', 'Keys': 'piano',  'Lead': 'supersaw'},
-    'techno':    {'Bass': 'bass', 'Keys': 'pad',    'Lead': 'pluck'},
-    'synthwave': {'Bass': 'bass', 'Keys': 'pad',    'Lead': 'supersaw'},
-    'afrobeats': {'Bass': 'bass', 'Keys': 'rhodes', 'Lead': 'marimba'},
-    'phonk':     {'Bass': '808', 'Keys': 'pad',    'Lead': 'bell'},
-    'ambient':   {'Bass': 'bass', 'Keys': 'pad',    'Lead': 'bell'},
+    'baroque':   {'Bass': 'upright',   'Keys': 'harpsichord', 'Lead': 'flute'},
+    'classical': {'Bass': 'upright',   'Keys': 'strings',     'Lead': 'grand_piano'},
+    'jazz':      {'Bass': 'upright',   'Keys': 'grand_piano', 'Lead': 'brass'},
+    'blues':     {'Bass': 'upright',   'Keys': 'organ',       'Lead': 'guitar'},
+    'soul':      {'Bass': 'funk_bass', 'Keys': 'organ',       'Lead': 'brass'},
+    'gospel':    {'Bass': 'upright',   'Keys': 'organ',       'Lead': 'choir'},
+    'funk':      {'Bass': 'funk_bass', 'Keys': 'organ',       'Lead': 'brass'},
+    'disco':     {'Bass': 'funk_bass', 'Keys': 'strings',     'Lead': 'brass'},
+    'boom_bap':  {'Bass': 'upright',   'Keys': 'rhodes',      'Lead': 'piano'},
+    'uk_garage': {'Bass': 'reese',     'Keys': 'rhodes',      'Lead': 'pluck'},
+    'dnb':       {'Bass': 'reese',     'Keys': 'pad',         'Lead': 'pluck'},
+    'indian':    {'Bass': '808',       'Keys': 'pad',         'Lead': 'sitar'},
+    'cinematic': {'Bass': 'reese',     'Keys': 'strings',     'Lead': 'brass'},
+    'reggaeton': {'Bass': '808',       'Keys': 'guitar',      'Lead': 'marimba'},
+    'trap':      {'Bass': '808',       'Keys': 'rhodes',      'Lead': 'pluck'},
+    'drill':     {'Bass': '808',       'Keys': 'strings',     'Lead': 'piano'},
+    'lo-fi':     {'Bass': 'upright',   'Keys': 'piano',       'Lead': 'guitar'},
+    'r&b':       {'Bass': '808',       'Keys': 'rhodes',      'Lead': 'bell'},
+    'house':     {'Bass': 'acid',      'Keys': 'organ',       'Lead': 'supersaw'},
+    'techno':    {'Bass': 'acid',      'Keys': 'pad',         'Lead': 'retro_lead'},
+    'synthwave': {'Bass': 'acid',      'Keys': 'pad',         'Lead': 'retro_lead'},
+    'afrobeats': {'Bass': '808',       'Keys': 'guitar',      'Lead': 'marimba'},
+    'phonk':     {'Bass': '808',       'Keys': 'pad',         'Lead': 'cowbell'},
+    'ambient':   {'Bass': 'reese',     'Keys': 'choir',       'Lead': 'flute'},
 }
 
 
@@ -1098,6 +1412,20 @@ def generate_melodic_notes(
 
 
 _STYLE_RHYTHMS = {
+    'baroque':   [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 14],
+    'classical': [0, 2, 4, 7, 8, 10, 12, 14],
+    'jazz':      [0, 3, 5, 7, 10, 13, 15],
+    'blues':     [0, 3, 6, 7, 10, 13],
+    'soul':      [0, 2, 5, 8, 11, 14],
+    'funk':      [0, 2, 3, 6, 7, 10, 12, 14, 15],
+    'disco':     [0, 2, 4, 6, 8, 10, 12, 14],
+    'boom_bap':  [0, 3, 6, 8, 10, 13],
+    'uk_garage': [0, 3, 5, 7, 11, 13, 15],
+    'indian':    [0, 2, 3, 5, 7, 8, 10, 12, 14],
+    'cinematic': [0, 4, 8, 12],
+    'dnb':       [0, 2, 6, 9, 11, 14],
+    'phonk':     [0, 3, 6, 8, 10, 12, 14],
+    'reggaeton': [0, 3, 6, 8, 11, 14],
     'trap':      [0, 2, 3, 6, 8, 10, 11, 14],
     'drill':     [0, 3, 6, 7, 10, 12, 14, 15],
     'lo-fi':     [0, 3, 5, 8, 11, 13],
@@ -1586,3 +1914,190 @@ def generate_beat_response(
     result['suggestions'] = tips[:3]
 
     return result
+
+
+def analyze_session_deep(state: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """
+    Deep Music Theory, Arrangement & Mixing Audit for BeYou Studio sessions.
+    Evaluates:
+      - Key & scale best-fit detection across all melodic MIDI notes
+      - Low-end centering & kick/bass stereo hygiene
+      - Frequency register overlap (bass vs keys vs lead octave separation)
+      - Velocity dynamics variance (human feel vs robotic flat lines)
+      - Stereo panning width
+      - BPM & swing pocket fit
+      - Song arrangement block coverage
+    """
+    if not state or not isinstance(state, dict):
+        return {
+            'score': 70,
+            'detected_key': 'C',
+            'detected_scale': 'minor',
+            'summary': 'No live session state supplied. Open a pattern and re-run Audit for deep key, mix, and arrangement diagnostics.',
+            'issues': [],
+            'strengths': [],
+            'suggestions': ['Load an Era Rack or create a pattern, then run Audit again.'],
+        }
+
+    channels = state.get('channels') or []
+    bpm = float(state.get('bpm') or 140)
+    swing = float(state.get('swing') or 0)
+    playlist = state.get('playlist') or {}
+
+    active_channels = [
+        c for c in channels
+        if any(c.get('steps') or []) or len(c.get('notes') or []) > 0
+    ]
+    issues: List[str] = []
+    strengths: List[str] = []
+    suggestions: List[str] = []
+    score = 92
+
+    if len(active_channels) < 3:
+        issues.append(f'Sparse instrumentation: only {len(active_channels)} active channel(s)')
+        suggestions.append('Add a harmonic bed (Keys/Strings/Organ) and rhythmic layer (Hat/Shaker/Conga).')
+        score -= 18
+    else:
+        strengths.append(f'{len(active_channels)} active channels layered')
+
+    # Best-fit key & scale inference across all melodic MIDI notes
+    all_pcs: List[int] = []
+    bass_midis: List[int] = []
+    keys_midis: List[int] = []
+    lead_midis: List[int] = []
+    all_vels: List[float] = []
+
+    for c in active_channels:
+        nm = str(c.get('name') or '').lower()
+        inst = str(c.get('instrument') or '').lower()
+        notes = c.get('notes') or []
+        for n in notes:
+            m = n.get('midi')
+            if isinstance(m, (int, float)):
+                m_int = int(m)
+                if c.get('type') != 'drum':
+                    all_pcs.append(m_int % 12)
+                if any(k in nm or k in inst for k in ('bass', '808', 'reese', 'acid', 'upright')):
+                    bass_midis.append(m_int)
+                elif any(k in nm or k in inst for k in ('key', 'piano', 'rhodes', 'pad', 'organ', 'strings', 'harpsichord', 'choir')):
+                    keys_midis.append(m_int)
+                elif any(k in nm or k in inst for k in ('lead', 'pluck', 'sitar', 'flute', 'brass', 'marimba', 'guitar', 'retro', 'supersaw')):
+                    lead_midis.append(m_int)
+            v = n.get('velocity')
+            if isinstance(v, (int, float)):
+                all_vels.append(float(v))
+        for st_active, vel in zip(c.get('steps') or [], c.get('velocity') or []):
+            if st_active and isinstance(vel, (int, float)):
+                all_vels.append(float(vel))
+
+    detected_key, detected_scale, best_fit = 'C', 'minor', 1.0
+    if all_pcs:
+        best_score = -1.0
+        candidate_scales = ('minor', 'major', 'dorian', 'harmonic_minor', 'phrygian', 'phrygian_dominant', 'lydian', 'mixolydian', 'blues', 'yaman', 'bhairav')
+        for root_idx, note_name in enumerate(NOTES):
+            for sc_name in candidate_scales:
+                sc_set = {(root_idx + iv) % 12 for iv in SCALES[sc_name]}
+                in_key = sum(1 for pc in all_pcs if pc in sc_set)
+                ratio = in_key / len(all_pcs)
+                # Prefer simpler diatonic modes slightly on ties
+                tie_bonus = 0.01 if sc_name in ('minor', 'major', 'dorian') else 0.0
+                if ratio + tie_bonus > best_score:
+                    best_score = ratio + tie_bonus
+                    best_fit = ratio
+                    detected_key = note_name
+                    detected_scale = sc_name
+        if best_fit >= 0.90:
+            strengths.append(f'Tight harmonic fit in {detected_key} {detected_scale.replace("_", " ")} ({int(best_fit * 100)}%)')
+        else:
+            issues.append(f'Out-of-key notes detected vs {detected_key} {detected_scale.replace("_", " ")} ({int(best_fit * 100)}% fit)')
+            suggestions.append(f'Enable Piano Roll Scale Fold in {detected_key} {detected_scale.replace("_", " ")} to lock stray tones.')
+            score -= 10
+    else:
+        issues.append('No pitched MIDI notes found (drums only)')
+        suggestions.append('Use AI Melody -> Harmonize Chords or Write Melody to build harmonic foundation.')
+        score -= 12
+
+    # Low-end stereo hygiene
+    for c in active_channels:
+        nm = str(c.get('name') or '').lower()
+        inst = str(c.get('instrument') or '').lower()
+        pan = abs(float(c.get('pan') or 0))
+        if any(k in nm or k in inst for k in ('kick', '808', 'sub', 'reese', 'acid', 'upright')) and pan > 0.06:
+            issues.append(f'{c.get("name")} is panned off-center ({c.get("pan")}) — weakens mono sub punch')
+            suggestions.append('Keep Kick and sub Bass dead-center (pan 0.0) for tight club/phone translation.')
+            score -= 8
+
+    # Register separation check (prevent muddy bass/keys/lead overlap)
+    if bass_midis and keys_midis:
+        bass_avg = sum(bass_midis) / len(bass_midis)
+        keys_avg = sum(keys_midis) / len(keys_midis)
+        if keys_avg - bass_avg < 12:
+            issues.append('Bass and Keys/Chords registers sit less than 1 octave apart (low-mid mud risk)')
+            suggestions.append('High-pass Keys around 120-180 Hz or voice chords 1 octave higher.')
+            score -= 8
+        else:
+            strengths.append('Healthy octave separation between Bass and Keys')
+
+    if keys_midis and lead_midis:
+        keys_avg = sum(keys_midis) / len(keys_midis)
+        lead_avg = sum(lead_midis) / len(lead_midis)
+        if lead_avg < keys_avg:
+            issues.append('Lead melody sits below Keys/Chords average pitch (masking risk)')
+            suggestions.append('Raise Lead +12 semitones or thin Keys upper extensions so the hook cuts through.')
+            score -= 6
+
+    # Velocity humanization variance check
+    if len(all_vels) >= 8:
+        mean_v = sum(all_vels) / len(all_vels)
+        var_v = sum((v - mean_v) ** 2 for v in all_vels) / len(all_vels)
+        std_v = math.sqrt(var_v)
+        if std_v < 0.035:
+            issues.append('Flat velocity dynamics (sounds quantized/robotic)')
+            suggestions.append('Click Humanize in AI Melody or drag Piano Roll VEL bars for metric accents.')
+            score -= 7
+        else:
+            strengths.append(f'Expressive velocity range (std {std_v:.2f})')
+
+    # Stereo width check
+    pans = [float(c.get('pan') or 0) for c in active_channels]
+    pan_spread = (max(pans) - min(pans)) if pans else 0.0
+    if len(active_channels) >= 4 and pan_spread < 0.12:
+        issues.append('Narrow stereo field — almost all instruments are near center')
+        suggestions.append('Spread hats/shakers (+0.18/-0.18), Keys (-0.14), and Lead/Flute/Sitar (+0.16).')
+        score -= 6
+    elif pan_spread >= 0.25:
+        strengths.append('Wide stereo separation')
+
+    # Groove pocket / swing check
+    if 74 <= bpm <= 112 and swing < 0.03:
+        issues.append(f'Straight grid at {int(bpm)} BPM (vintage/lo-fi/funk pockets breathe with swing)')
+        suggestions.append('Try 10-16% Swing in the top transport bar for a looser, head-nodding groove.')
+        score -= 5
+
+    # Playlist arrangement check
+    blocks = sum(len(t.get('blocks') or []) for t in (playlist.get('tracks') or []))
+    if blocks == 0:
+        suggestions.append('No Song Playlist blocks yet — click Auto-Arrange in Playlist to build a 48-bar song.')
+    else:
+        strengths.append(f'{blocks} arrangement block(s) in Song Playlist')
+
+    score = max(25, min(100, score))
+    key_label = f'{detected_key} {detected_scale.replace("_", " ").title()}'
+    summary_parts = [f'Score {score}/100 | Key: {key_label} ({int(best_fit * 100)}% fit) | {int(bpm)} BPM']
+    if issues:
+        summary_parts.append('Issues: ' + '; '.join(issues[:4]))
+    else:
+        summary_parts.append('Zero major theory/mix conflicts detected.')
+    if suggestions:
+        summary_parts.append('Next: ' + suggestions[0])
+
+    return {
+        'score': score,
+        'detected_key': detected_key,
+        'detected_scale': detected_scale,
+        'key_fit': round(best_fit, 2),
+        'summary': ' | '.join(summary_parts),
+        'issues': issues,
+        'strengths': strengths,
+        'suggestions': suggestions,
+    }

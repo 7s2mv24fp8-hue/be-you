@@ -78,41 +78,137 @@ export function initDialogLightDismiss() {
   });
 }
 
+export const RACK_ERAS = ['All', 'Classic', 'Vintage', 'Modern', 'Global'];
+
 export const STARTER_KITS = [
+  // Classic & Old Music
+  {
+    id: 'baroque-classical',
+    name: 'Baroque / Classical',
+    era: 'Classic',
+    desc: '108 BPM Harpsichord, Strings, Grand Piano & Flute',
+    prompt: 'baroque classical 108 bpm harpsichord strings flute grand piano',
+  },
+  {
+    id: 'classic-jazz',
+    name: 'Classic Jazz Swing',
+    era: 'Classic',
+    desc: '124 BPM Upright Bass, Rimshot, Brass & Grand Piano',
+    prompt: 'jazz swing 124 bpm upright bass rimshot brass piano ii-v-i',
+  },
+  {
+    id: 'gospel-soul',
+    name: 'Gospel / Soul',
+    era: 'Classic',
+    desc: '86 BPM Hammond Organ, Choir Pad, Grand Piano & Clap',
+    prompt: 'gospel soul 86 bpm hammond organ choir pad warm piano',
+  },
+  {
+    id: 'cinematic-score',
+    name: 'Cinematic Score',
+    era: 'Classic',
+    desc: '92 BPM Strings, Choir Pad, Brass & Deep Tom Impacts',
+    prompt: 'cinematic orchestral 92 bpm strings choir brass epic toms',
+  },
+  // Vintage Eras (70s -> 90s)
+  {
+    id: 'funk-disco',
+    name: '70s Funk / Disco',
+    era: 'Vintage',
+    desc: '116 BPM Funk Slap Bass, Conga, Organ & Brass stabs',
+    prompt: '70s funk disco 116 bpm slap bass conga organ brass groove',
+  },
+  {
+    id: 'synthwave-80s',
+    name: '80s Synthwave',
+    era: 'Vintage',
+    desc: '118 BPM Retro Lead, Lush Pad, Arp Bass & Snare',
+    prompt: '80s synthwave 118 bpm retro lead lush pad nostalgic arp',
+  },
+  {
+    id: 'boom-bap-90s',
+    name: '90s Boom Bap',
+    era: 'Vintage',
+    desc: '90 BPM dusty kick, Crisp Snare, Rhodes & Upright Bass',
+    prompt: '90s boom bap hip hop 90 bpm upright bass rhodes swing',
+  },
+  {
+    id: 'classic-house',
+    name: 'Classic House',
+    era: 'Vintage',
+    desc: '126 BPM 4-on-the-floor Kick, Piano/Organ & Acid 303',
+    prompt: 'classic house 126 bpm piano organ acid 303 open hat',
+  },
+  // Modern Eras
   {
     id: 'trap-808',
     name: 'Trap 808',
-    desc: '140 BPM rolling hats and sliding sub bass',
-    prompt: 'dark trap 140 bpm 808 glides rolling hihats',
-  },
-  {
-    id: 'lofi-chill',
-    name: 'Lo-Fi Chill',
-    desc: '82 BPM dusty Rhodes chords and pocket swing',
-    prompt: 'lo-fi chill 82 bpm rhodes chords boom bap swing',
-  },
-  {
-    id: 'house-club',
-    name: 'House Club',
-    desc: '126 BPM four-on-the-floor kick and bright lead',
-    prompt: 'house club 126 bpm uplifting supersaw chords',
+    era: 'Modern',
+    desc: '140 BPM rolling hats, 808 Sub glides & Bell Pluck',
+    prompt: 'dark trap 140 bpm 808 glides rolling hihats bell pluck',
   },
   {
     id: 'uk-drill',
     name: 'UK Drill',
-    desc: '142 BPM syncopated snares and dark 808 bounce',
-    prompt: 'uk drill 142 bpm syncopated snare dark bass',
+    era: 'Modern',
+    desc: '142 BPM syncopated snares, dark Strings & sliding 808',
+    prompt: 'uk drill 142 bpm syncopated snare dark strings sliding 808',
+  },
+  {
+    id: 'memphis-phonk',
+    name: 'Memphis Phonk',
+    era: 'Modern',
+    desc: '148 BPM TR-808 Cowbell hook, gritty hats & heavy 808',
+    prompt: 'phonk 148 bpm 808 cowbell dark distorted bass',
+  },
+  {
+    id: 'lofi-chill',
+    name: 'Lo-Fi Chill',
+    era: 'Modern',
+    desc: '82 BPM Felt Piano, Shaker, Acoustic Guitar & swing',
+    prompt: 'lo-fi chill 82 bpm felt piano guitar shaker pocket swing',
   },
   {
     id: 'modern-rnb',
     name: 'Modern R&B',
-    desc: '78 BPM lush seventh chords and subtle groove',
-    prompt: 'r&b soul 78 bpm lush chords deep bass',
+    era: 'Modern',
+    desc: '78 BPM Rhodes 9ths, Rimshot, soft Kick & Sub 808',
+    prompt: 'r&b soul 78 bpm rhodes lush chords rimshot sub 808',
   },
+  {
+    id: 'dnb-reese',
+    name: 'Drum & Bass',
+    era: 'Modern',
+    desc: '172 BPM breakbeat drums, Reese Bass & Lush Pad',
+    prompt: 'dnb drum and bass 172 bpm breakbeat reese bass atmospheric pad',
+  },
+  {
+    id: 'uk-garage',
+    name: 'UK Garage',
+    era: 'Modern',
+    desc: '132 BPM 2-step skippy hats, Reese/Sub & Rhodes chops',
+    prompt: 'uk garage 132 bpm 2-step swing reese bass rhodes chords',
+  },
+  // Global & Fusion
   {
     id: 'afro-bounce',
     name: 'Afrobeats Bounce',
-    desc: '106 BPM rhythmic log-drum percussion pocket',
-    prompt: 'afrobeats 106 bpm groovy percussion pluck melody',
+    era: 'Global',
+    desc: '106 BPM Rimshot, Shaker, Conga, Marimba & Guitar',
+    prompt: 'afrobeats 106 bpm marimba guitar conga shaker groove',
+  },
+  {
+    id: 'reggaeton-latin',
+    name: 'Reggaeton / Latin',
+    era: 'Global',
+    desc: '96 BPM Dembow rhythm, Conga, Guitar & Brass',
+    prompt: 'reggaeton latin 96 bpm dembow conga acoustic guitar brass',
+  },
+  {
+    id: 'indian-fusion',
+    name: 'Indian Fusion',
+    era: 'Global',
+    desc: '102 BPM Sitar Pluck, Flute Lead, Conga/Tom & Pad',
+    prompt: 'indian fusion 102 bpm sitar flute ambient pad percussion',
   },
 ];

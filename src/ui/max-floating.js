@@ -80,8 +80,10 @@ export function initFloatingMaxUI({ store, engine, exporter, aiClient, onSelectT
   chipsWrap.className = 'max-float-chips';
   const QUICK_CHIPS = [
     { label: 'Shortcuts',    cmd: 'what are keyboard shortcuts?' },
+    { label: 'Era Racks',    cmd: 'tell me about era racks' },
+    { label: 'Mix Guide',    cmd: 'eq cheat sheet' },
+    { label: 'Chord Theory', cmd: 'explain chord formulas and ii-v-i' },
     { label: 'Session Info', cmd: 'what is my current session status?' },
-    { label: 'Generate Beat',cmd: 'make a dark trap beat at 140 bpm' },
     { label: 'AI Melody',    cmd: 'write a catchy trap melody' },
     { label: 'Auto Mix',     cmd: 'auto mix' },
     { label: 'Audit Mix',    cmd: 'audit session' },
@@ -171,7 +173,7 @@ export function initFloatingMaxUI({ store, engine, exporter, aiClient, onSelectT
   appendMessage(
     'MAX',
     'ONLINE',
-    'Drag me anywhere around the screen. I know BeYou Studio controls, shortcuts, genre instrumentation, mixing/EQ theory, and can run commands directly (play, bpm 142, trap melody, auto mix, export wav).'
+    'Drag me anywhere around the screen. I know BeYou Studio controls, 18 Old-to-New Era Racks, 14 scales/ragas, chord formulas, EQ/mixing/mastering LUFS targets, and can run commands directly (load baroque rack, load indian rack, bpm 142, auto mix, audit session, export wav).'
   );
 
   aiClient.initKnowledge().then((ok) => {

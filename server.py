@@ -77,7 +77,7 @@ from backend.auth import (
     verify_not_bot,
     validate_password_strength,
 )
-from backend.beat_ai import generate_beat_response, generate_max_melody
+from backend.beat_ai import generate_beat_response, generate_max_melody, analyze_session_deep
 try:
     from backend.pattern_learner import get_status as get_training_status
 except ImportError:
@@ -160,6 +160,11 @@ class AIMelodyRequest(BaseModel):
     density: float = Field(default=0.65, ge=0.2, le=1.0)
     temperature: float = Field(default=1.0, ge=0.2, le=2.0)
     chord_notes: Optional[List[dict]] = None
+
+
+class AIAnalyzeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    state: Optional[dict] = None
 
 
 class GenerateMusicRequest(BaseModel):
@@ -734,6 +739,68 @@ def ai_melody(req: AIMelodyRequest):
         raise HTTPException(status_code=500, detail=f"Melody engine error: {str(err)}")
 
 
+def _safe_print(msg: str) -> None:
+    try:
+        print(msg)
+    except OSError:
+        pass
+
+
+@app.post("/api/ai/analyze")
+def ai_analyze(req: AIAnalyzeRequest):
+    """Deep music theory, harmony, register-masking, stereo, and arrangement audit."""
+    try:
+        return analyze_session_deep(req.state)
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=f"Session audit error: {str(err)}")
+
+
+@app.get("/api/ai/knowledge/stats")
+def ai_knowledge_stats():
+    """Returns combined counts across Max AI knowledge bases and genre datasets."""
+    data_dir = BASE_DIR / "data"
+    max_entries = 0
+    daw_entries = 0
+    genres_count = 0
+    learned_count = 0
+    try:
+        p = data_dir / "max_knowledge.json"
+        if p.exists():
+            d = json.loads(p.read_text(encoding="utf-8"))
+            max_entries = len(d.get("entries") or [])
+    except Exception:
+        pass
+    try:
+        p = data_dir / "daw_knowledge_fl.json"
+        if p.exists():
+            d = json.loads(p.read_text(encoding="utf-8"))
+            daw_entries = len(d) if isinstance(d, list) else len(d.get("entries") or [])
+    except Exception:
+        pass
+    try:
+        p = data_dir / "music_tag_model.json"
+        if p.exists():
+            d = json.loads(p.read_text(encoding="utf-8"))
+            genres_count = len(d.get("genres") or {})
+    except Exception:
+        pass
+    try:
+        p = data_dir / "learned_patterns.json"
+        if p.exists():
+            d = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(d, dict):
+                learned_count = sum(len(v) for v in d.values() if isinstance(v, list))
+    except Exception:
+        pass
+    return {
+        "max_knowledge_entries": max_entries,
+        "daw_qa_entries": daw_entries,
+        "total_qa_entries": max_entries + daw_entries,
+        "genres": genres_count,
+        "learned_patterns": learned_count,
+    }
+
+
 @app.post("/api/ai/produce")
 def ai_produce(req: AIProduceRequest):
     """
@@ -741,7 +808,7 @@ def ai_produce(req: AIProduceRequest):
     producer-style responses from natural language prompts.
     Conditioned on genre, bpm, and rhythmic density with temperature, top-p, and repetition penalty.
     """
-    print(f"[*] AI Produce request: '{req.prompt[:80]}' (T={req.temperature}, top_p={req.top_p}, rep_pen={req.repetition_penalty})")
+    _safe_print(f"[*] AI Produce request: '{req.prompt[:80]}' (T={req.temperature}, top_p={req.top_p}, rep_pen={req.repetition_penalty})")
     try:
         result = generate_beat_response(
             req.prompt,
@@ -755,7 +822,7 @@ def ai_produce(req: AIProduceRequest):
         )
         return result
     except Exception as err:
-        print(f"[!] AI Produce error: {err}")
+        _safe_print(f"[!] AI Produce error: {err}")
         raise HTTPException(status_code=500, detail=f"Music AI error: {str(err)}")
 
 

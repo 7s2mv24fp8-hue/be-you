@@ -4,18 +4,248 @@
 import { MaxKnowledgeEngine } from './max-knowledge.js';
 import { INSTRUMENT_PRESETS } from '../state.js';
 
-export const GENRE_LIST = ['Trap', 'Lo-Fi', 'House', 'Drill', 'R&B', 'Hip-Hop', 'Afrobeats', 'Synthwave', 'Phonk', 'Drum & Bass'];
-export const MOOD_LIST = ['Dark', 'Dreamy', 'Energetic', 'Chill', 'Groovy', 'Atmospheric'];
+export const GENRE_LIST = [
+  'Baroque', 'Classical', 'Jazz', 'Blues', 'Soul / Gospel', '70s Funk', 'Disco', '80s Synthwave', '90s Boom Bap',
+  'Trap', 'UK Drill', 'Phonk', 'Lo-Fi', 'R&B', 'House', 'UK Garage', 'Drum & Bass', 'Afrobeats', 'Reggaeton', 'Indian Fusion', 'Cinematic',
+];
+export const MOOD_LIST = ['Dark', 'Dreamy', 'Energetic', 'Chill', 'Groovy', 'Atmospheric', 'Epic', 'Warm'];
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const SCALES = {
-  minor:          [0, 2, 3, 5, 7, 8, 10],
-  major:          [0, 2, 4, 5, 7, 9, 11],
-  dorian:         [0, 2, 3, 5, 7, 9, 10],
-  phrygian:       [0, 1, 3, 5, 7, 8, 10],
-  harmonic_minor: [0, 2, 3, 5, 7, 8, 11],
-  pentatonic_min: [0, 3, 5, 7, 10],
-  blues:          [0, 3, 5, 6, 7, 10],
+  minor:             [0, 2, 3, 5, 7, 8, 10],
+  major:             [0, 2, 4, 5, 7, 9, 11],
+  dorian:            [0, 2, 3, 5, 7, 9, 10],
+  phrygian:          [0, 1, 3, 5, 7, 8, 10],
+  phrygian_dominant: [0, 1, 4, 5, 7, 8, 10],
+  lydian:            [0, 2, 4, 6, 7, 9, 11],
+  mixolydian:        [0, 2, 4, 5, 7, 9, 10],
+  harmonic_minor:    [0, 2, 3, 5, 7, 8, 11],
+  melodic_minor:     [0, 2, 3, 5, 7, 9, 11],
+  pentatonic_min:    [0, 3, 5, 7, 10],
+  pentatonic_maj:    [0, 2, 4, 7, 9],
+  blues:             [0, 3, 5, 6, 7, 10],
+  yaman:             [0, 2, 4, 6, 7, 9, 11],
+  bhairav:           [0, 1, 4, 5, 7, 8, 11],
+};
+
+const ERA_RACK_BLUEPRINTS = {
+  'baroque-classical': {
+    bpm: 108, swing: 0.0, key: 'D', scale: 'harmonic_minor', style: 'baroque',
+    tracks: [
+      { preset: 'tom',         name: 'Timpani',      steps: [0, 8],                 vol: 0.62, pan: -0.18, rev: 0.32 },
+      { preset: 'shaker',      name: 'Pulse Shaker', steps: [0,2,4,6,8,10,12,14],   vol: 0.38, pan: 0.22,  rev: 0.20 },
+      { preset: 'upright',     name: 'Basso',        mode: 'bass',                  vol: 0.78, pan: 0.0,   rev: 0.14 },
+      { preset: 'harpsichord', name: 'Harpsichord',  mode: 'chords',                vol: 0.74, pan: -0.16, rev: 0.30, dly: 0.08 },
+      { preset: 'strings',     name: 'Strings',      mode: 'chords',                vol: 0.72, pan: 0.18,  rev: 0.42 },
+      { preset: 'grand_piano', name: 'Grand Piano',  mode: 'melody', contour: 'arp',vol: 0.72, pan: -0.06, rev: 0.34 },
+      { preset: 'flute',       name: 'Flute Lead',   mode: 'melody', contour: 'arch',vol: 0.76, pan: 0.14, rev: 0.36, dly: 0.12 },
+    ],
+  },
+  'classic-jazz': {
+    bpm: 124, swing: 0.20, key: 'F', scale: 'dorian', style: 'jazz',
+    tracks: [
+      { preset: 'kick_boom',   name: 'Soft Kick',    steps: [0, 10],                vol: 0.74, pan: 0.0 },
+      { preset: 'rim',         name: 'Rimshot',      steps: [4, 10, 12],            vol: 0.66, pan: -0.06, rev: 0.16 },
+      { preset: 'hihat',       name: 'Ride Hat',     steps: [0,3,6,8,11,14],        vol: 0.66, pan: 0.24,  rev: 0.12 },
+      { preset: 'hihat_open',  name: 'Open Hat',     steps: [15],                   vol: 0.46, pan: -0.22, rev: 0.16 },
+      { preset: 'upright',     name: 'Upright Bass', mode: 'bass',                  vol: 0.86, pan: -0.04 },
+      { preset: 'grand_piano', name: 'Grand Piano',  mode: 'chords',                vol: 0.74, pan: -0.16, rev: 0.26 },
+      { preset: 'brass',       name: 'Brass Lead',   mode: 'melody', contour: 'call_response', vol: 0.74, pan: 0.18, rev: 0.28 },
+    ],
+  },
+  'gospel-soul': {
+    bpm: 86, swing: 0.14, key: 'G', scale: 'pentatonic_maj', style: 'soul',
+    tracks: [
+      { preset: 'kick_boom',   name: 'Soul Kick',    steps: [0, 6, 8],              vol: 0.86, pan: 0.0 },
+      { preset: 'clap',        name: 'Clap',         steps: [4, 7, 12],             vol: 0.74, pan: 0.0,   rev: 0.22 },
+      { preset: 'snare',       name: 'Snare',        steps: [4, 12],                vol: 0.78, pan: 0.0,   rev: 0.16 },
+      { preset: 'shaker',      name: 'Tambourine',   steps: [0,2,4,6,8,10,12,14],   vol: 0.56, pan: 0.20 },
+      { preset: 'upright',     name: 'Bass',         mode: 'bass',                  vol: 0.84, pan: 0.0 },
+      { preset: 'organ',       name: 'Hammond Organ',mode: 'chords',                vol: 0.76, pan: -0.16, rev: 0.30 },
+      { preset: 'choir',       name: 'Choir Pad',    mode: 'chords',                vol: 0.70, pan: 0.18,  rev: 0.42 },
+      { preset: 'grand_piano', name: 'Grand Piano',  mode: 'melody', contour: 'arch',vol: 0.74, pan: -0.06, rev: 0.26 },
+    ],
+  },
+  'cinematic-score': {
+    bpm: 92, swing: 0.0, key: 'C', scale: 'lydian', style: 'cinematic',
+    tracks: [
+      { preset: 'kick_808',    name: 'Sub Impact',   steps: [0, 8],                 vol: 0.88, pan: 0.0,   rev: 0.22 },
+      { preset: 'tom',         name: 'War Tom',      steps: [0, 3, 6, 8, 12, 14],   vol: 0.84, pan: -0.18, rev: 0.34 },
+      { preset: 'shaker',      name: 'Cymbal Pulse', steps: [2, 6, 10, 14],         vol: 0.48, pan: 0.24,  rev: 0.28 },
+      { preset: 'reese',       name: 'Low Drone',    mode: 'bass',                  vol: 0.80, pan: 0.0,   rev: 0.20 },
+      { preset: 'strings',     name: 'Strings',      mode: 'chords',                vol: 0.78, pan: -0.20, rev: 0.44 },
+      { preset: 'choir',       name: 'Choir Pad',    mode: 'chords',                vol: 0.74, pan: 0.22,  rev: 0.48 },
+      { preset: 'brass',       name: 'Brass Section',mode: 'melody', contour: 'arch',vol: 0.78, pan: 0.08, rev: 0.38 },
+    ],
+  },
+  'funk-disco': {
+    bpm: 116, swing: 0.10, key: 'E', scale: 'dorian', style: 'funk',
+    tracks: [
+      { preset: 'kick',        name: 'Kick',         steps: [0, 4, 8, 12],          vol: 0.90, pan: 0.0 },
+      { preset: 'snare',       name: 'Snare',        steps: [4, 7, 12],             vol: 0.82, pan: 0.0,   rev: 0.12 },
+      { preset: 'hihat',       name: 'Closed Hat',   steps: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], vol: 0.62, pan: 0.20 },
+      { preset: 'hihat_open',  name: 'Open Hat',     steps: [2, 6, 10, 14],         vol: 0.64, pan: -0.20, rev: 0.12 },
+      { preset: 'conga',       name: 'Conga',        steps: [2, 5, 11, 14],         vol: 0.72, pan: -0.22 },
+      { preset: 'funk_bass',   name: 'Funk Slap Bass',mode: 'bass',                 vol: 0.90, pan: 0.0 },
+      { preset: 'organ',       name: 'Hammond Organ',mode: 'chords',                vol: 0.72, pan: -0.14, rev: 0.20 },
+      { preset: 'brass',       name: 'Brass Stabs',  mode: 'melody', contour: 'hook',vol: 0.74, pan: 0.18, rev: 0.22 },
+    ],
+  },
+  'synthwave-80s': {
+    bpm: 118, swing: 0.02, key: 'A', scale: 'minor', style: 'synthwave',
+    tracks: [
+      { preset: 'kick',        name: '80s Kick',     steps: [0, 4, 8, 12],          vol: 0.90, pan: 0.0 },
+      { preset: 'snare',       name: 'Gated Snare',  steps: [4, 12],                vol: 0.84, pan: 0.0,   rev: 0.28 },
+      { preset: 'hihat',       name: 'Closed Hat',   steps: [0,2,4,6,8,10,12,14],   vol: 0.62, pan: 0.20 },
+      { preset: 'tom',         name: 'Simmons Tom',  steps: [13, 14, 15],           vol: 0.72, pan: -0.22, rev: 0.22 },
+      { preset: 'acid',        name: 'Arp Bass',     mode: 'bass',                  vol: 0.86, pan: 0.0 },
+      { preset: 'pad',         name: 'Lush Pad',     mode: 'chords',                vol: 0.74, pan: -0.18, rev: 0.36, dly: 0.12 },
+      { preset: 'retro_lead',  name: 'Retro 80s Lead',mode: 'melody', contour: 'arp',vol: 0.76, pan: 0.16, rev: 0.28, dly: 0.22 },
+    ],
+  },
+  'boom-bap-90s': {
+    bpm: 90, swing: 0.14, key: 'F', scale: 'minor', style: 'boom_bap',
+    tracks: [
+      { preset: 'kick_boom',   name: 'Boom Bap Kick',steps: [0, 6, 9],              vol: 0.92, pan: 0.0 },
+      { preset: 'snare',       name: 'Crisp Snare',  steps: [4, 12],                vol: 0.86, pan: 0.0,   rev: 0.12 },
+      { preset: 'hihat',       name: 'Closed Hat',   steps: [0,2,4,6,8,10,12,14],   vol: 0.62, pan: 0.16 },
+      { preset: 'hihat_open',  name: 'Open Hat',     steps: [7],                    vol: 0.54, pan: -0.18 },
+      { preset: 'upright',     name: 'Upright Bass', mode: 'bass',                  vol: 0.88, pan: 0.0 },
+      { preset: 'rhodes',      name: 'Rhodes Chops', mode: 'chords',                vol: 0.74, pan: -0.14, rev: 0.24, dly: 0.08 },
+      { preset: 'piano',       name: 'Felt Piano',   mode: 'melody', contour: 'call_response', vol: 0.70, pan: 0.16, rev: 0.24 },
+    ],
+  },
+  'classic-house': {
+    bpm: 126, swing: 0.05, key: 'A', scale: 'minor', style: 'house',
+    tracks: [
+      { preset: 'kick',        name: 'House Kick',   steps: [0, 4, 8, 12],          vol: 0.94, pan: 0.0 },
+      { preset: 'clap',        name: 'Clap',         steps: [4, 12],                vol: 0.78, pan: -0.05, rev: 0.16 },
+      { preset: 'hihat',       name: 'Closed Hat',   steps: [0,2,4,6,8,10,12,14],   vol: 0.60, pan: 0.18 },
+      { preset: 'hihat_open',  name: 'Open Hat',     steps: [2, 6, 10, 14],         vol: 0.68, pan: -0.20, rev: 0.12 },
+      { preset: 'acid',        name: 'Acid 303 Bass',mode: 'bass',                  vol: 0.86, pan: 0.0 },
+      { preset: 'organ',       name: 'Organ Chords', mode: 'chords',                vol: 0.72, pan: -0.14, rev: 0.24 },
+      { preset: 'supersaw',    name: 'House Lead',   mode: 'melody', contour: 'hook',vol: 0.70, pan: 0.16, rev: 0.24, dly: 0.18 },
+    ],
+  },
+  'trap-808': {
+    bpm: 140, swing: 0.04, key: 'D', scale: 'phrygian', style: 'trap',
+    tracks: [
+      { preset: 'kick_808',    name: 'Trap Kick',    steps: [0, 6, 10],             vol: 0.94, pan: 0.0 },
+      { preset: 'clap',        name: 'Clap',         steps: [4, 12],                vol: 0.78, pan: -0.04, rev: 0.14 },
+      { preset: 'snare',       name: 'Snare',        steps: [12, 14],               vol: 0.76, pan: 0.0,   rev: 0.10 },
+      { preset: 'hihat',       name: 'Trap Hats',    steps: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], vol: 0.66, pan: 0.20 },
+      { preset: 'hihat_open',  name: 'Open Hat',     steps: [7],                    vol: 0.56, pan: -0.22, rev: 0.12 },
+      { preset: '808',         name: '808 Sub',      mode: 'bass',                  vol: 0.94, pan: 0.0 },
+      { preset: 'rhodes',      name: 'Keys',         mode: 'chords',                vol: 0.70, pan: -0.14, rev: 0.28 },
+      { preset: 'pluck',       name: 'Bell Pluck',   mode: 'melody', contour: 'call_response', vol: 0.74, pan: 0.16, rev: 0.24, dly: 0.18 },
+    ],
+  },
+  'uk-drill': {
+    bpm: 142, swing: 0.03, key: 'C#', scale: 'harmonic_minor', style: 'drill',
+    tracks: [
+      { preset: 'kick_808',    name: 'Drill Kick',   steps: [0, 6, 10],             vol: 0.92, pan: 0.0 },
+      { preset: 'snare',       name: 'Drill Snare',  steps: [10, 15],               vol: 0.86, pan: 0.0,   rev: 0.12 },
+      { preset: 'hihat',       name: 'Skippy Hats',  steps: [0,2,3,4,6,7,8,10,11,12,14,15], vol: 0.68, pan: 0.18 },
+      { preset: 'hihat_open',  name: 'Open Hat',     steps: [7, 15],                vol: 0.56, pan: -0.22 },
+      { preset: '808',         name: 'Sliding 808',  mode: 'bass',                  vol: 0.94, pan: 0.0 },
+      { preset: 'strings',     name: 'Dark Strings', mode: 'chords',                vol: 0.72, pan: -0.16, rev: 0.34 },
+      { preset: 'piano',       name: 'Dark Piano',   mode: 'melody', contour: 'arp',vol: 0.74, pan: 0.16, rev: 0.26, dly: 0.14 },
+    ],
+  },
+  'memphis-phonk': {
+    bpm: 148, swing: 0.04, key: 'F#', scale: 'phrygian', style: 'phonk',
+    tracks: [
+      { preset: 'kick_808',    name: 'Phonk Kick',   steps: [0, 6, 8, 13],          vol: 0.94, pan: 0.0 },
+      { preset: 'clap',        name: 'Clap',         steps: [4, 12],                vol: 0.78, pan: 0.0 },
+      { preset: 'hihat',       name: 'Closed Hat',   steps: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], vol: 0.68, pan: 0.20 },
+      { preset: 'cowbell',     name: '808 Cowbell',  steps: [0, 3, 6, 8, 10, 12, 14], vol: 0.80, pan: 0.10, rev: 0.18, dly: 0.14 },
+      { preset: '808',         name: 'Dirty 808',    mode: 'bass',                  vol: 0.96, pan: 0.0 },
+      { preset: 'pad',         name: 'Dark Pad',     mode: 'chords',                vol: 0.66, pan: -0.16, rev: 0.32 },
+    ],
+  },
+  'lofi-chill': {
+    bpm: 82, swing: 0.16, key: 'F', scale: 'dorian', style: 'lo-fi',
+    tracks: [
+      { preset: 'kick_boom',   name: 'Soft Kick',    steps: [0, 6, 9],              vol: 0.80, pan: 0.0 },
+      { preset: 'snare',       name: 'Dusty Snare',  steps: [4, 12],                vol: 0.72, pan: 0.0,   rev: 0.18 },
+      { preset: 'shaker',      name: 'Shaker',       steps: [0,2,4,6,8,10,12,14],   vol: 0.48, pan: 0.20 },
+      { preset: 'upright',     name: 'Warm Bass',    mode: 'bass',                  vol: 0.82, pan: 0.0 },
+      { preset: 'piano',       name: 'Felt Piano',   mode: 'chords',                vol: 0.76, pan: -0.14, rev: 0.34, dly: 0.12 },
+      { preset: 'guitar',      name: 'Guitar Loop',  mode: 'melody', contour: 'arch',vol: 0.70, pan: 0.16, rev: 0.30 },
+    ],
+  },
+  'modern-rnb': {
+    bpm: 78, swing: 0.13, key: 'G#', scale: 'dorian', style: 'r&b',
+    tracks: [
+      { preset: 'kick_808',    name: 'Soft Kick',    steps: [0, 7, 10],             vol: 0.84, pan: 0.0 },
+      { preset: 'rim',         name: 'Rimshot',      steps: [4, 12],                vol: 0.74, pan: 0.0,   rev: 0.20 },
+      { preset: 'hihat',       name: 'Closed Hat',   steps: [0,2,5,7,8,10,13,15],   vol: 0.56, pan: 0.16 },
+      { preset: '808',         name: 'Sub 808',      mode: 'bass',                  vol: 0.88, pan: 0.0 },
+      { preset: 'rhodes',      name: 'Rhodes 9ths',  mode: 'chords',                vol: 0.78, pan: -0.14, rev: 0.34, dly: 0.10 },
+      { preset: 'bell',        name: 'Music Box',    mode: 'melody', contour: 'call_response', vol: 0.68, pan: 0.18, rev: 0.32, dly: 0.18 },
+    ],
+  },
+  'dnb-reese': {
+    bpm: 172, swing: 0.02, key: 'F', scale: 'minor', style: 'dnb',
+    tracks: [
+      { preset: 'kick',        name: 'Break Kick',   steps: [0, 10],                vol: 0.92, pan: 0.0 },
+      { preset: 'snare',       name: 'Break Snare',  steps: [4, 12],                vol: 0.86, pan: 0.0,   rev: 0.12 },
+      { preset: 'hihat',       name: 'Break Hats',   steps: [0,2,4,6,8,10,12,14],   vol: 0.66, pan: 0.18 },
+      { preset: 'hihat_open',  name: 'Open Hat',     steps: [6, 14],                vol: 0.58, pan: -0.20 },
+      { preset: 'reese',       name: 'Reese Bass',   mode: 'bass',                  vol: 0.90, pan: 0.0 },
+      { preset: 'pad',         name: 'Atmo Pad',     mode: 'chords',                vol: 0.72, pan: -0.16, rev: 0.40 },
+      { preset: 'pluck',       name: 'Liquid Pluck', mode: 'melody', contour: 'arp',vol: 0.68, pan: 0.18, rev: 0.30, dly: 0.22 },
+    ],
+  },
+  'uk-garage': {
+    bpm: 132, swing: 0.14, key: 'F', scale: 'minor', style: 'uk_garage',
+    tracks: [
+      { preset: 'kick',        name: '2-Step Kick',  steps: [0, 6, 14],             vol: 0.90, pan: 0.0 },
+      { preset: 'snare',       name: 'Snare',        steps: [4, 10, 12],            vol: 0.82, pan: 0.0,   rev: 0.14 },
+      { preset: 'hihat',       name: 'Skippy Hats',  steps: [0,2,3,5,6,8,10,11,13,14], vol: 0.68, pan: 0.20 },
+      { preset: 'hihat_open',  name: 'Open Hat',     steps: [7, 15],                vol: 0.58, pan: -0.20 },
+      { preset: 'reese',       name: 'UKG Bass',     mode: 'bass',                  vol: 0.88, pan: 0.0 },
+      { preset: 'rhodes',      name: 'Rhodes Chops', mode: 'chords',                vol: 0.74, pan: -0.14, rev: 0.26 },
+      { preset: 'pluck',       name: 'Chop Pluck',   mode: 'melody', contour: 'hook',vol: 0.70, pan: 0.16, rev: 0.24, dly: 0.18 },
+    ],
+  },
+  'afro-bounce': {
+    bpm: 106, swing: 0.08, key: 'G', scale: 'major', style: 'afrobeats',
+    tracks: [
+      { preset: 'kick_boom',   name: 'Afro Kick',    steps: [0, 6, 10],             vol: 0.90, pan: 0.0 },
+      { preset: 'rim',         name: 'Rimshot',      steps: [3, 6, 10, 14],         vol: 0.76, pan: -0.06, rev: 0.14 },
+      { preset: 'shaker',      name: 'Shaker',       steps: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], vol: 0.58, pan: 0.22 },
+      { preset: 'conga',       name: 'Conga',        steps: [2, 6, 11, 14],         vol: 0.76, pan: -0.18 },
+      { preset: '808',         name: 'Log Bass',     mode: 'bass',                  vol: 0.86, pan: 0.0 },
+      { preset: 'guitar',      name: 'Guitar Chords',mode: 'chords',                vol: 0.74, pan: -0.14, rev: 0.26 },
+      { preset: 'marimba',     name: 'Marimba',      mode: 'melody', contour: 'hook',vol: 0.78, pan: 0.18, rev: 0.24, dly: 0.14 },
+    ],
+  },
+  'reggaeton-latin': {
+    bpm: 96, swing: 0.05, key: 'A', scale: 'phrygian_dominant', style: 'reggaeton',
+    tracks: [
+      { preset: 'kick',        name: 'Dembow Kick',  steps: [0, 4, 8, 12],          vol: 0.92, pan: 0.0 },
+      { preset: 'snare',       name: 'Dembow Snare', steps: [3, 6, 11, 14],         vol: 0.84, pan: 0.0,   rev: 0.12 },
+      { preset: 'shaker',      name: 'Shaker',       steps: [0,2,4,6,8,10,12,14],   vol: 0.52, pan: 0.20 },
+      { preset: 'conga',       name: 'Latin Conga',  steps: [2, 5, 10, 13],         vol: 0.76, pan: -0.20 },
+      { preset: '808',         name: 'Sub Bass',     mode: 'bass',                  vol: 0.88, pan: 0.0 },
+      { preset: 'guitar',      name: 'Nylon Guitar', mode: 'chords',                vol: 0.76, pan: -0.14, rev: 0.26 },
+      { preset: 'brass',       name: 'Brass Lead',   mode: 'melody', contour: 'hook',vol: 0.72, pan: 0.16, rev: 0.24 },
+    ],
+  },
+  'indian-fusion': {
+    bpm: 102, swing: 0.04, key: 'D', scale: 'yaman', style: 'indian',
+    tracks: [
+      { preset: 'kick_boom',   name: 'Low Kick',     steps: [0, 6, 8],              vol: 0.82, pan: 0.0 },
+      { preset: 'conga',       name: 'Tabla / Conga',steps: [0, 3, 6, 8, 11, 13, 14], vol: 0.80, pan: -0.14, rev: 0.16 },
+      { preset: 'tom',         name: 'Baya Tom',     steps: [0, 8, 14],             vol: 0.74, pan: -0.20, rev: 0.20 },
+      { preset: 'shaker',      name: 'Ghungroo',     steps: [0,2,4,6,8,10,12,14],   vol: 0.46, pan: 0.24 },
+      { preset: '808',         name: 'Tanpura Drone',mode: 'bass',                  vol: 0.78, pan: 0.0 },
+      { preset: 'pad',         name: 'Drone Pad',    mode: 'chords',                vol: 0.66, pan: -0.16, rev: 0.38 },
+      { preset: 'sitar',       name: 'Sitar Pluck',  mode: 'melody', contour: 'call_response', vol: 0.80, pan: 0.18, rev: 0.32, dly: 0.18 },
+      { preset: 'flute',       name: 'Bansuri Flute',mode: 'melody', contour: 'arch',vol: 0.74, pan: -0.10, rev: 0.38, dly: 0.16 },
+    ],
+  },
 };
 
 export class StudioAIClient {
@@ -243,15 +473,88 @@ export class StudioAIClient {
     this.store.emit('rack-changed');
   }
 
+  loadEraRack(kit) {
+    if (!kit) return null;
+    const bp = ERA_RACK_BLUEPRINTS[kit.id];
+    if (!bp) {
+      const produced = this.composeLocal(kit.prompt || kit.name || 'trap');
+      this.applyProduction(produced);
+      return produced;
+    }
+
+    const chordRes = this._composeLocalMelody({
+      key: bp.key, scale: bp.scale, style: bp.style, mode: 'chords', stepsCount: 16,
+    });
+    const bassRes = this._composeLocalMelody({
+      key: bp.key, scale: bp.scale, style: bp.style, mode: 'bass', stepsCount: 16, chordNotes: chordRes.notes,
+    });
+
+    const channelSpecs = bp.tracks.map((tr) => {
+      const preset = INSTRUMENT_PRESETS.find((p) => p.id === tr.preset) || { id: tr.preset, name: tr.name, type: 'synth', color: '#ff881a' };
+      const stepsArr = Array(16).fill(false);
+      let notes = [];
+
+      if (tr.mode === 'chords') {
+        notes = chordRes.notes.map((n) => ({ ...n }));
+        notes.forEach((n) => { if (n.step >= 0 && n.step < 16) stepsArr[Math.floor(n.step)] = true; });
+      } else if (tr.mode === 'bass') {
+        notes = bassRes.notes.map((n) => ({ ...n }));
+        notes.forEach((n) => { if (n.step >= 0 && n.step < 16) stepsArr[Math.floor(n.step)] = true; });
+      } else if (tr.mode === 'melody') {
+        const mel = this._composeLocalMelody({
+          key: bp.key, scale: bp.scale, style: bp.style, contour: tr.contour || 'call_response', mode: 'melody', stepsCount: 16, chordNotes: chordRes.notes,
+        });
+        notes = mel.notes.map((n) => ({ ...n }));
+        notes.forEach((n) => { if (n.step >= 0 && n.step < 16) stepsArr[Math.floor(n.step)] = true; });
+      } else {
+        (tr.steps || []).forEach((s) => { if (s >= 0 && s < 16) stepsArr[s] = true; });
+      }
+
+      const velArr = stepsArr.map((active, i) => {
+        if (!active) return 0.72;
+        return Number((i % 4 === 0 ? 0.90 : (i % 2 === 0 ? 0.78 : 0.66)).toFixed(2));
+      });
+
+      return {
+        id: `${tr.preset}_${Math.random().toString(36).slice(2, 6)}`,
+        name: tr.name || preset.name,
+        type: preset.type,
+        instrument: preset.id,
+        color: preset.color,
+        steps: stepsArr,
+        velocity: velArr,
+        notes,
+        volume: tr.vol ?? 0.80,
+        pan: tr.pan ?? 0,
+        reverbSend: tr.rev ?? 0,
+        delaySend: tr.dly ?? 0,
+      };
+    });
+
+    this.store.replaceRack(`Load ${kit.name}`, channelSpecs, {
+      bpm: bp.bpm,
+      swing: bp.swing,
+      steps: 16,
+      masterVolume: 0.88,
+    });
+    this.engine.syncTracksFromStore();
+    this.engine.setMasterVolume(this.store.masterVolume);
+    this.engine.setDelayTempo(bp.bpm);
+    return { name: kit.name, bpm: bp.bpm, key: bp.key, scale: bp.scale, count: channelSpecs.length };
+  }
+
   autoMix() {
-    this.store.pushUndo('Max Auto Mix');
+    this.store.pushUndo('AI Auto Mix');
     this.store.channels.forEach((ch) => {
-      const nm = (ch.name || '').toLowerCase();
-      if (nm.includes('kick')) { ch.volume = 0.94; ch.pan = 0; ch.eq = { low: 2, mid: -1, high: 0 }; }
-      else if (nm.includes('bass') || nm.includes('808')) { ch.volume = 0.88; ch.pan = 0; ch.eq = { low: 2.5, mid: -1.5, high: -2 }; }
-      else if (nm.includes('hat')) { ch.volume = 0.66; ch.pan = nm.includes('open') ? -0.24 : 0.22; ch.eq = { low: -4, mid: 0, high: 2.5 }; }
-      else if (nm.includes('key') || nm.includes('piano')) { ch.volume = 0.72; ch.pan = -0.14; ch.reverbSend = 0.26; ch.eq = { low: -2, mid: 1, high: 1.5 }; }
-      else if (nm.includes('lead') || nm.includes('pluck')) { ch.volume = 0.70; ch.pan = 0.16; ch.reverbSend = 0.22; ch.delaySend = 0.16; }
+      const nm = `${ch.name || ''} ${ch.instrument || ''}`.toLowerCase();
+      if (/kick|impact/.test(nm)) { ch.volume = 0.92; ch.pan = 0; ch.reverbSend = 0; ch.eq = { low: 2, mid: -1, high: 0.5 }; }
+      else if (/808|bass|reese|acid|upright|drone/.test(nm)) { ch.volume = 0.88; ch.pan = 0; ch.reverbSend = 0; ch.eq = { low: 2.5, mid: -1.5, high: -2 }; }
+      else if (/snare|clap|rim/.test(nm)) { ch.volume = 0.80; ch.pan = -0.04; ch.reverbSend = 0.14; ch.eq = { low: -2, mid: 1, high: 1.5 }; }
+      else if (/hat|shaker|ghungroo|cowbell/.test(nm)) { ch.volume = 0.62; ch.pan = /open/.test(nm) ? -0.22 : 0.20; ch.reverbSend = 0.08; ch.eq = { low: -4, mid: 0, high: 2.5 }; }
+      else if (/tom|conga|tabla/.test(nm)) { ch.volume = 0.74; ch.pan = -0.16; ch.reverbSend = 0.16; ch.eq = { low: 0.5, mid: 0.5, high: 0 }; }
+      else if (/strings|choir|pad/.test(nm)) { ch.volume = 0.72; ch.pan = -0.18; ch.reverbSend = 0.36; ch.eq = { low: -2.5, mid: -0.5, high: 1.2 }; }
+      else if (/key|piano|rhodes|organ|harpsichord|guitar/.test(nm)) { ch.volume = 0.73; ch.pan = -0.14; ch.reverbSend = 0.26; ch.eq = { low: -2, mid: 1, high: 1.5 }; }
+      else if (/lead|pluck|sitar|flute|brass|marimba|bell|retro|supersaw/.test(nm)) { ch.volume = 0.72; ch.pan = 0.16; ch.reverbSend = 0.24; ch.delaySend = 0.16; ch.eq = { low: -3, mid: 1.2, high: 2 }; }
     });
     this.engine.setWarmth(0.24);
     this.engine.setEQBand(0, 0, 34);
@@ -269,12 +572,41 @@ export class StudioAIClient {
     const low = q.toLowerCase();
     if (!q) return { kind: 'info', title: 'MAX', body: 'Type a studio command, melody request, or production question.' };
 
-    // Extract inline key/scale hints like "F# minor melody" or "in A dorian"
-    const keyMatch = q.match(/\b([A-G]#?)\s+(major|minor|dorian|phrygian|harmonic|pentatonic|blues)/i);
+    // Extract inline key/scale hints like "F# minor melody" or "in D yaman" or "C# phrygian dominant"
+    const keyMatch = q.match(/\b([A-G]#?)\s+(major|minor|dorian|phrygian\s+dominant|phrygian|lydian|mixolydian|harmonic\s+minor|harmonic|melodic\s+minor|melodic|pentatonic\s+maj|pentatonic\s+min|pentatonic|blues|yaman|bhairav)\b/i);
     if (keyMatch) {
       key = keyMatch[1].toUpperCase();
-      const s = keyMatch[2].toLowerCase();
-      scale = s === 'harmonic' ? 'harmonic_minor' : (s === 'pentatonic' ? 'pentatonic_min' : s);
+      const s = keyMatch[2].toLowerCase().replace(/\s+/g, '_');
+      if (s === 'harmonic' || s === 'harmonic_minor') scale = 'harmonic_minor';
+      else if (s === 'melodic' || s === 'melodic_minor') scale = 'melodic_minor';
+      else if (s === 'pentatonic' || s === 'pentatonic_min') scale = 'pentatonic_min';
+      else scale = s;
+    }
+
+    // Load Era Rack Command (e.g. "load baroque rack", "load jazz rack", "load indian rack", "load phonk rack")
+    const rackMatch = low.match(/\b(?:load|switch to|open|use)\s+([a-z0-9 &/-]+?)\s+(?:rack|kit|pack)\b/);
+    if (rackMatch) {
+      const wanted = rackMatch[1].trim();
+      const kitKeys = {
+        baroque: 'baroque-classical', classical: 'baroque-classical',
+        jazz: 'classic-jazz', gospel: 'gospel-soul', soul: 'gospel-soul',
+        cinematic: 'cinematic-score', orchestral: 'cinematic-score',
+        funk: 'funk-disco', disco: 'funk-disco', '70s': 'funk-disco',
+        synthwave: 'synthwave-80s', '80s': 'synthwave-80s', retro: 'synthwave-80s',
+        'boom bap': 'boom-bap-90s', '90s': 'boom-bap-90s',
+        house: 'classic-house',
+        trap: 'trap-808', drill: 'uk-drill', phonk: 'memphis-phonk',
+        lofi: 'lofi-chill', 'lo-fi': 'lofi-chill', 'r&b': 'modern-rnb', rnb: 'modern-rnb',
+        dnb: 'dnb-reese', 'drum & bass': 'dnb-reese', garage: 'uk-garage', ukg: 'uk-garage',
+        afro: 'afro-bounce', afrobeats: 'afro-bounce',
+        reggaeton: 'reggaeton-latin', latin: 'reggaeton-latin',
+        indian: 'indian-fusion', raga: 'indian-fusion', sitar: 'indian-fusion',
+      };
+      const hitId = Object.entries(kitKeys).find(([k]) => wanted.includes(k))?.[1];
+      if (hitId) {
+        const res = this.loadEraRack({ id: hitId, name: hitId.replace(/-/g, ' ').toUpperCase() });
+        return { kind: 'rack', title: 'MAX ERA RACK', body: `Loaded ${res.name} (${res.count} instruments, ${res.bpm} BPM, ${res.key} ${res.scale.replace('_', ' ')}).` };
+      }
     }
 
     // 1. Direct Transport, Mode & System Control Commands
@@ -372,7 +704,8 @@ export class StudioAIClient {
 
     // 3. Music Composition & Production Actions
     if (/\b(audit|analyze|check mix|review)\b/.test(low)) {
-      return { kind: 'knowledge', title: 'MAX AUDIT', body: this.analyzeSession() };
+      const deep = await this.analyzeSessionDeep();
+      return { kind: 'knowledge', title: 'MAX AUDIT', body: deep };
     }
     if (/\b(arrange|auto.?arrange|full song)\b/.test(low) && !/beat/.test(low)) {
       this.autoArrangeSong();
@@ -383,26 +716,26 @@ export class StudioAIClient {
       await exporter.exportMix(4);
       return { kind: 'action', title: 'MAX EXPORT', body: 'Rendered offline WAV mixdown.' };
     }
-    if (/(bassline|sub bass|808 line)/.test(low) && !/(beat|drums|full song)/.test(low)) {
+    if (/\b(bassline|sub bass|808 line)\b/.test(low) && !/\b(beat|drums|full song)\b/.test(low)) {
       const b = await this.generateMelody({ key, scale, style, mode: 'bass' });
       return { kind: 'melody', title: 'AI MELODY // BASS', body: `Generated ${b.noteCount} chord-locked bass notes on ${b.channelName} (${b.key} ${b.scale}).` };
     }
-    if (/(melody|counter|hook|arp|riff)/.test(low) && !/(beat|drums|full song)/.test(low)) {
+    if (/\b(melody|counter|counter-melody|hook|arp|arpeggio|riff)\b/.test(low) && !/\b(beat|drums|full song)\b/.test(low)) {
       const m = await this.generateMelody({
         key, scale, style,
-        contour: /arp/.test(low) ? 'arp' : (/hook/.test(low) ? 'hook' : (/counter/.test(low) ? 'counter' : 'call_response')),
+        contour: /\b(arp|arpeggio)\b/.test(low) ? 'arp' : (/\bhook\b/.test(low) ? 'hook' : (/\bcounter\b/.test(low) ? 'counter' : 'call_response')),
       });
       return { kind: 'melody', title: 'AI MELODY', body: `Generated ${m.noteCount} chord-synced notes on ${m.channelName} (${m.key} ${m.scale}).` };
     }
-    if (/chord|harmony/.test(low) && !/beat/.test(low)) {
+    if (/\b(chords?|harmony|harmonize)\b/.test(low) && !/\bbeat\b/.test(low)) {
       const c = await this.generateMelody({ key, scale, style, mode: 'chords' });
       return { kind: 'melody', title: 'AI HARMONY', body: `Generated ${c.noteCount} voiced chord notes on ${c.channelName} (${c.key} ${c.scale}).` };
     }
-    if (/humanize|groove/.test(low)) {
+    if (/\b(humanize|groove)\b/.test(low)) {
       this.humanizePattern();
       return { kind: 'action', title: 'MAX HUMANIZE', body: 'Applied natural metric accents and velocity dynamics across active tracks.' };
     }
-    if (/auto.?mix|balance mix/.test(low)) {
+    if (/\b(auto.?mix|balance mix)\b/.test(low)) {
       this.autoMix();
       return { kind: 'action', title: 'MAX MIXER', body: 'Balanced low-end center, stereo highs, sends, and master warmth.' };
     }
@@ -491,16 +824,34 @@ export class StudioAIClient {
     const p = prompt.toLowerCase();
     const bpmMatch = p.match(/(\d{2,3})\s*(?:bpm|tempo)/);
     let genre = 'trap';
-    if (p.includes('lofi') || p.includes('lo-fi') || p.includes('chill')) genre = 'lo-fi';
-    else if (p.includes('house') || p.includes('club')) genre = 'house';
-    else if (p.includes('drill')) genre = 'drill';
-    else if (p.includes('r&b') || p.includes('soul')) genre = 'r&b';
-    else if (p.includes('synthwave') || p.includes('80s')) genre = 'synthwave';
-    else if (p.includes('afro')) genre = 'afrobeats';
+    if (/baroque|harpsichord/.test(p)) genre = 'baroque';
+    else if (/classical|orchestral|symphony/.test(p)) genre = 'classical';
+    else if (/indian|sitar|raga|yaman|bhairav/.test(p)) genre = 'indian';
+    else if (/cinematic|film score|trailer/.test(p)) genre = 'cinematic';
+    else if (/jazz|swing|ii-v-i/.test(p)) genre = 'jazz';
+    else if (/blues/.test(p)) genre = 'blues';
+    else if (/gospel|soul/.test(p)) genre = 'soul';
+    else if (/funk/.test(p)) genre = 'funk';
+    else if (/disco/.test(p)) genre = 'disco';
+    else if (/boom[\s-]?bap|90s/.test(p)) genre = 'boom_bap';
+    else if (/uk garage|2-step|garage/.test(p)) genre = 'uk_garage';
+    else if (/dnb|drum (?:and|&) bass|reese/.test(p)) genre = 'dnb';
+    else if (/phonk|cowbell/.test(p)) genre = 'phonk';
+    else if (/reggaeton|dembow|latin/.test(p)) genre = 'reggaeton';
+    else if (/lofi|lo-fi|chill/.test(p)) genre = 'lo-fi';
+    else if (/house|club/.test(p)) genre = 'house';
+    else if (/drill/.test(p)) genre = 'drill';
+    else if (/r&b|rnb/.test(p)) genre = 'r&b';
+    else if (/synthwave|80s/.test(p)) genre = 'synthwave';
+    else if (/afro/.test(p)) genre = 'afrobeats';
 
-    const defaults = { trap: 140, 'lo-fi': 82, house: 126, drill: 142, 'r&b': 78, synthwave: 118, afrobeats: 106 };
+    const defaults = {
+      baroque: 108, classical: 92, jazz: 124, blues: 88, soul: 86, funk: 114, disco: 120, boom_bap: 90,
+      uk_garage: 132, dnb: 172, phonk: 148, reggaeton: 96, indian: 102, cinematic: 92,
+      trap: 140, 'lo-fi': 82, house: 126, drill: 142, 'r&b': 78, synthwave: 118, afrobeats: 106,
+    };
     const bpm = bpmMatch ? Math.max(50, Math.min(220, parseInt(bpmMatch[1], 10))) : (defaults[genre] || 130);
-    const swing = (genre === 'lo-fi' || genre === 'r&b') ? 0.14 : (genre === 'afrobeats' ? 0.08 : 0.03);
+    const swing = ['jazz', 'blues'].includes(genre) ? 0.20 : (['lo-fi', 'r&b', 'boom_bap', 'soul', 'uk_garage'].includes(genre) ? 0.14 : (genre === 'afrobeats' ? 0.08 : 0.03));
 
     const grooves = {
       trap: {
@@ -518,12 +869,38 @@ export class StudioAIClient {
         'Hi-Hat C': [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0], 'Hi-Hat O': [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
         Snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0], Bass: [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
       },
+      baroque: {
+        Kick: [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0], Clap: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+        'Hi-Hat C': [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0], 'Hi-Hat O': [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+        Snare: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0], Bass: [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+      },
+      jazz: {
+        Kick: [1,0,0,0, 0,0,0,0, 0,0,1,0, 0,0,0,0], Clap: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+        'Hi-Hat C': [1,0,0,1, 0,0,1,0, 1,0,0,1, 0,0,1,0], 'Hi-Hat O': [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1],
+        Snare: [0,0,0,0, 1,0,0,0, 0,0,1,0, 1,0,0,0], Bass: [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+      },
+      indian: {
+        Kick: [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,0], Clap: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+        'Hi-Hat C': [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0], 'Hi-Hat O': [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1],
+        Snare: [0,0,0,1, 0,0,0,0, 0,0,1,0, 0,1,0,0], Bass: [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+      },
+      reggaeton: {
+        Kick: [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0], Clap: [0,0,0,1, 0,0,1,0, 0,0,0,1, 0,0,1,0],
+        'Hi-Hat C': [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0], 'Hi-Hat O': [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1],
+        Snare: [0,0,0,1, 0,0,1,0, 0,0,0,1, 0,0,1,0], Bass: [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,1,0],
+      },
     };
-    const g = grooves[genre] || grooves.trap;
-    const key = genre === 'lo-fi' || genre === 'r&b' ? 'F' : (genre === 'house' ? 'A' : 'D');
-    const chordRes = this._composeLocalMelody({ key, scale: 'minor', style: genre, mode: 'chords', stepsCount: 16 });
-    const bassRes = this._composeLocalMelody({ key, scale: 'minor', style: genre, mode: 'bass', stepsCount: 16, chordNotes: chordRes.notes });
-    const leadRes = this._composeLocalMelody({ key, scale: 'minor', style: genre, mode: 'melody', stepsCount: 16, chordNotes: chordRes.notes });
+    const g = grooves[genre] || (['house', 'disco'].includes(genre) ? grooves.house : grooves.trap);
+    const scaleMap = {
+      baroque: 'harmonic_minor', classical: 'major', jazz: 'dorian', blues: 'blues', soul: 'pentatonic_maj',
+      funk: 'dorian', disco: 'major', indian: 'yaman', cinematic: 'lydian', reggaeton: 'phrygian_dominant',
+      trap: 'phrygian', drill: 'harmonic_minor', phonk: 'phrygian',
+    };
+    const scale = scaleMap[genre] || 'minor';
+    const key = ['lo-fi', 'r&b', 'boom_bap'].includes(genre) ? 'F' : (['house', 'synthwave'].includes(genre) ? 'A' : 'D');
+    const chordRes = this._composeLocalMelody({ key, scale, style: genre, mode: 'chords', stepsCount: 16 });
+    const bassRes = this._composeLocalMelody({ key, scale, style: genre, mode: 'bass', stepsCount: 16, chordNotes: chordRes.notes });
+    const leadRes = this._composeLocalMelody({ key, scale, style: genre, mode: 'melody', stepsCount: 16, chordNotes: chordRes.notes });
 
     const toSteps = (notes) => {
       const s = Array(16).fill(0);
@@ -643,15 +1020,34 @@ export class StudioAIClient {
     const chs = this.store.channels;
     const issues = [];
     const activeCount = chs.filter((c) => c.steps?.some(Boolean) || c.notes?.length).length;
-    const keys = chs.find((c) => /key|piano|pad/i.test(c.name));
+    const keys = chs.find((c) => /key|piano|pad|organ|strings|harpsichord|choir/i.test(`${c.name} ${c.instrument}`));
     const kick = chs.find((c) => /kick/i.test(c.name));
+    const bass = chs.find((c) => /808|bass|reese|acid|upright/i.test(`${c.name} ${c.instrument}`));
     if (activeCount < 3) issues.push(`Only ${activeCount} tracks active`);
-    if (!keys || (!keys.notes?.length && !keys.steps?.some(Boolean))) issues.push('Missing harmonic Keys/Chords progression');
+    if (!keys || (!keys.notes?.length && !keys.steps?.some(Boolean))) issues.push('Missing harmonic Keys/Strings/Chords bed');
     if (kick && Math.abs(kick.pan || 0) > 0.05) issues.push('Kick panned off-center');
-    if (this.store.swing === 0 && this.store.bpm >= 75 && this.store.bpm <= 110) issues.push('Add 8-14% swing for pocket feel');
+    if (bass && Math.abs(bass.pan || 0) > 0.05) issues.push('Bass/808 panned off-center');
+    if (this.store.swing === 0 && this.store.bpm >= 75 && this.store.bpm <= 112) issues.push('Add 8-16% swing for groove pocket');
+    const blocks = this.store.playlist.tracks.reduce((sum, t) => sum + (t.blocks?.length || 0), 0);
+    if (!blocks) issues.push('No Playlist blocks arranged yet');
     return issues.length
       ? `Audit (${this.store.bpm} BPM): ${issues.join(' | ')}.`
-      : `Audit (${this.store.bpm} BPM): Balanced ${activeCount}-track groove with centered low-end and wide stereo highs.`;
+      : `Audit (${this.store.bpm} BPM): Balanced ${activeCount}-track groove with centered low-end, harmony, and stereo width.`;
+  }
+
+  async analyzeSessionDeep() {
+    try {
+      const res = await fetch('/api/ai/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: this.store.toJSON() }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.summary) return data.summary;
+      }
+    } catch (_) {}
+    return this.analyzeSession();
   }
 
   async generateAudioClip(prompt, duration = 6) {

@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="favicon.ico">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="css/studio.css?v=20261218b">
+  <link rel="stylesheet" href="css/studio.css?v=20261220">
 </head>
 <body>
   <div id="app-shell">
@@ -79,9 +79,8 @@
         <div class="master-vu-wrap" title="Master Peak" aria-hidden="true">
           <div id="master-vu-bar" class="master-vu-fill"></div>
         </div>
-        <button type="button" id="btn-quick-start" class="tb-btn">Kits</button>
-        <button type="button" id="max-btn-open" class="tb-btn tb-accent">AI Melody</button>
-        <button type="button" id="btn-toggle-max-float" class="tb-btn" title="Open / Center Floating Max AI">Max AI</button>
+        <button type="button" id="btn-quick-start" class="tb-btn">Racks</button>
+        <button type="button" id="btn-toggle-max-float" class="tb-btn tb-accent" title="Open / Focus Floating Max AI">Max AI</button>
         <button type="button" id="btn-soft-reboot" class="tb-btn" title="Reset Audio Engine">Reset Audio</button>
       </div>
     </header>
@@ -95,7 +94,17 @@
           <button type="button" id="btn-toggle-browser" class="pane-action-btn" aria-expanded="true" title="Collapse Browser">Hide</button>
         </div>
         <div class="browser-search-wrap">
-          <input type="search" id="browser-search" class="studio-input" placeholder="Filter packs, instruments..." aria-label="Filter browser">
+          <input type="search" id="browser-search" class="studio-input" placeholder="Filter racks, instruments..." aria-label="Filter browser">
+          <select id="browser-category" class="tb-select" aria-label="Instrument Category">
+            <option value="all">All Categories</option>
+            <option value="drums">Drums &amp; Perc</option>
+            <option value="bass">Bass &amp; Sub</option>
+            <option value="keys">Keys &amp; Organ</option>
+            <option value="orch">Orchestral</option>
+            <option value="world">World &amp; Folk</option>
+            <option value="synth">Synths &amp; Leads</option>
+            <option value="racks">Era Rack Packs</option>
+          </select>
         </div>
         <div id="browser-content" class="browser-scroll"></div>
       </aside>
@@ -108,6 +117,7 @@
             <span id="rack-pattern-badge" class="rack-pat-tag">Pattern A</span>
           </div>
           <div class="pane-actions">
+            <button type="button" id="btn-rack-presets" class="pane-action-btn" title="Load Old-to-New Era Rack Preset">Racks</button>
             <button type="button" id="btn-add-channel" class="pane-action-btn accent" popovertarget="menu-add-channel">+ Channel</button>
             <button type="button" id="btn-clear-pattern" class="pane-action-btn">Clear</button>
           </div>
@@ -154,8 +164,15 @@
                 <option value="minor" selected>Minor</option>
                 <option value="major">Major</option>
                 <option value="dorian">Dorian</option>
+                <option value="phrygian">Phrygian</option>
+                <option value="phrygian_dominant">Phrygian Dom</option>
+                <option value="lydian">Lydian</option>
                 <option value="harmonic_minor">Harm Min</option>
+                <option value="melodic_minor">Melodic Min</option>
                 <option value="pentatonic">Pentatonic</option>
+                <option value="blues">Blues</option>
+                <option value="yaman">Raga Yaman</option>
+                <option value="bhairav">Raga Bhairav</option>
               </select>
             </label>
             <label class="sub-field" for="pr-root-select">
@@ -325,23 +342,48 @@
                     <select id="max-scale" class="tb-select">
                       <option value="minor">Natural Minor</option>
                       <option value="harmonic_minor">Harmonic Min</option>
+                      <option value="melodic_minor">Melodic Min</option>
                       <option value="dorian">Dorian</option>
                       <option value="phrygian">Phrygian</option>
+                      <option value="phrygian_dominant">Phrygian Dom</option>
+                      <option value="lydian">Lydian</option>
+                      <option value="mixolydian">Mixolydian</option>
                       <option value="major">Major</option>
-                      <option value="pentatonic_min">Pentatonic</option>
+                      <option value="pentatonic_min">Pentatonic Min</option>
+                      <option value="pentatonic_maj">Pentatonic Maj</option>
                       <option value="blues">Blues</option>
+                      <option value="yaman">Raga Yaman</option>
+                      <option value="bhairav">Raga Bhairav</option>
                     </select>
                   </label>
                   <label class="max-param">
                     <span>STYLE</span>
                     <select id="max-style" class="tb-select">
-                      <option value="trap">Trap</option>
-                      <option value="lofi">Lo-Fi</option>
-                      <option value="r&b">R&amp;B</option>
-                      <option value="drill">Drill</option>
-                      <option value="house">House</option>
-                      <option value="synthwave">Synthwave</option>
-                      <option value="afrobeats">Afrobeats</option>
+                      <optgroup label="Classic &amp; Vintage">
+                        <option value="baroque">Baroque</option>
+                        <option value="classical">Classical</option>
+                        <option value="jazz">Jazz</option>
+                        <option value="blues">Blues</option>
+                        <option value="soul">Soul / Gospel</option>
+                        <option value="funk">70s Funk</option>
+                        <option value="disco">Disco</option>
+                        <option value="synthwave">80s Synthwave</option>
+                        <option value="boom_bap">90s Boom Bap</option>
+                      </optgroup>
+                      <optgroup label="Modern &amp; Global">
+                        <option value="trap" selected>Trap</option>
+                        <option value="drill">UK Drill</option>
+                        <option value="phonk">Phonk</option>
+                        <option value="lo-fi">Lo-Fi</option>
+                        <option value="r&amp;b">R&amp;B</option>
+                        <option value="house">House</option>
+                        <option value="uk_garage">UK Garage</option>
+                        <option value="dnb">Drum &amp; Bass</option>
+                        <option value="afrobeats">Afrobeats</option>
+                        <option value="reggaeton">Reggaeton</option>
+                        <option value="indian">Indian Fusion</option>
+                        <option value="cinematic">Cinematic</option>
+                      </optgroup>
                     </select>
                   </label>
                   <label class="max-param">
@@ -442,14 +484,15 @@
   <!-- Native Popover: Add Channel -->
   <div id="menu-add-channel" popover="auto" class="studio-menu" role="menu" aria-label="Add Instrument Channel"></div>
 
-  <!-- Modal Dialog: Starter Kits -->
-  <dialog id="dialog-quick-start" class="studio-dialog" closedby="any" aria-labelledby="qs-title">
+  <!-- Modal Dialog: Era Racks & Starter Kits -->
+  <dialog id="dialog-quick-start" class="studio-dialog studio-dialog-wide" closedby="any" aria-labelledby="qs-title">
     <div class="dialog-header">
-      <h2 id="qs-title">Starter Kits</h2>
+      <h2 id="qs-title">Era Racks &amp; Starter Kits</h2>
       <form method="dialog">
-        <button type="submit" class="dialog-close" aria-label="Close Starter Kits">Close</button>
+        <button type="submit" class="dialog-close" aria-label="Close Era Racks">Close</button>
       </form>
     </div>
+    <div id="rack-era-filters" class="era-filter-row" role="group" aria-label="Filter racks by era"></div>
     <div id="quick-start-grid" class="kit-grid"></div>
   </dialog>
 
@@ -469,6 +512,6 @@
 
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="src/main.js?v=20261218b"></script>
+  <script type="module" src="src/main.js?v=20261220"></script>
 </body>
 </html>

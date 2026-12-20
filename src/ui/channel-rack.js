@@ -1,7 +1,7 @@
 /**
  * BeYou Studio — Hardware FL-Style Channel Rack & Step Sequencer
  */
-import { INSTRUMENT_PRESETS } from '../state.js';
+import { INSTRUMENT_CATEGORIES, INSTRUMENT_PRESETS } from '../state.js';
 import { showToast, setStatusHint } from './utils.js';
 
 export function initChannelRackUI({ store, engine, onSelectTab }) {
@@ -70,17 +70,34 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
 
   function renderAddMenu() {
     menuAddChannel.innerHTML = '';
-    INSTRUMENT_PRESETS.forEach((preset) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.setAttribute('role', 'menuitem');
-      btn.textContent = `${preset.name} (${preset.type})`;
-      btn.addEventListener('click', () => {
-        try { menuAddChannel.hidePopover(); } catch (_) {}
-        store.addChannel(preset);
-        showToast(`Added ${preset.name}`, 'ok');
+    INSTRUMENT_CATEGORIES.forEach((cat, idx) => {
+      if (idx > 0) {
+        const sep = document.createElement('hr');
+        sep.className = 'menu-sep';
+        menuAddChannel.appendChild(sep);
+      }
+      const head = document.createElement('div');
+      head.className = 'menu-group-label';
+      head.textContent = cat.label;
+      menuAddChannel.appendChild(head);
+
+      INSTRUMENT_PRESETS.filter((p) => p.category === cat.id).forEach((preset) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('role', 'menuitem');
+        const label = document.createElement('span');
+        label.textContent = preset.name;
+        const tag = document.createElement('span');
+        tag.className = 'kit-era-tag';
+        tag.textContent = preset.era || preset.type;
+        btn.append(label, tag);
+        btn.addEventListener('click', () => {
+          try { menuAddChannel.hidePopover(); } catch (_) {}
+          store.addChannel(preset);
+          showToast(`Added ${preset.name}`, 'ok');
+        });
+        menuAddChannel.appendChild(btn);
       });
-      menuAddChannel.appendChild(btn);
     });
   }
   renderAddMenu();

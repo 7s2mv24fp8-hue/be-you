@@ -442,15 +442,96 @@ export class AudioEngine {
       return;
     }
 
+    if (inst.includes('kick_boom') || inst.includes('boom')) return this._playKick(t, vel * 0.95, trackIdx, { ...opts, pitch: 1.08 });
+    if (inst.includes('kick_808')) return this._playKick(t, vel * 1.02, trackIdx, { ...opts, pitch: 0.78 });
     if (inst.includes('kick')) return this._playKick(t, vel, trackIdx, opts);
+    if (inst.includes('rim')) return this._playRimshot(t, vel, trackIdx, opts);
+    if (inst.includes('shaker')) return this._playShaker(t, vel, trackIdx, opts);
+    if (inst.includes('cowbell')) return this._playCowbell(t, vel, trackIdx, opts);
+    if (inst.includes('conga')) return this._playConga(t, vel, trackIdx, opts);
     if (inst.includes('snare')) return this._playSnare(t, vel, trackIdx, opts);
     if (inst.includes('clap')) return this._playClap(t, vel, trackIdx, opts);
     if (inst.includes('hihat_open') || inst.includes('open') || inst === 'hi-hat o') return this._playHihat(t, vel, true, trackIdx, opts);
     if (inst.includes('hat') || inst === 'hihat') return this._playHihat(t, vel, false, trackIdx, opts);
     if (inst.includes('tom')) return this._playTom(t, vel, trackIdx, opts);
     if (inst === '808') return this._play808(t, vel, opts.freq || midiToFreq(opts.midi || 36), opts.duration || 0.45, !!opts.slide, trackIdx, opts);
-    if (inst.includes('bass')) return this._playSynth(t, vel, opts.freq || midiToFreq(opts.midi || 36), opts.duration || 0.3, 'bass', trackIdx, opts);
-    return this._playSynth(t, vel, opts.freq || midiToFreq(opts.midi || 60), opts.duration || 0.35, inst || 'rhodes', trackIdx, opts);
+    if (inst.includes('bass') || inst === 'acid' || inst === 'reese' || inst === 'upright') {
+      const voice = ['acid', 'funk_bass', 'reese', 'upright'].find((v) => inst.includes(v)) || 'bass';
+      return this._playSynth(t, vel, opts.freq || midiToFreq(opts.midi || 36), opts.duration || 0.34, voice, trackIdx, opts);
+    }
+    return this._playSynth(t, vel, opts.freq || midiToFreq(opts.midi || 60), opts.duration || 0.38, inst || 'rhodes', trackIdx, opts);
+  }
+
+  _playRimshot(t, vel, trackIdx, opts) {
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520, t);
+    osc.frequency.exponentialRampToValueAtTime(340, t + 0.025);
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1650;
+    bp.Q.value = 2.6;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vel * 0.78, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+    osc.connect(bp);
+    bp.connect(g);
+    this._routeNode(g, trackIdx, opts);
+    osc.start(t);
+    osc.stop(t + 0.07);
+  }
+
+  _playShaker(t, vel, trackIdx, opts) {
+    const n = this.ctx.createBufferSource();
+    n.buffer = this._getNoiseBuffer(0.2);
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 6200;
+    bp.Q.value = 1.4;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(vel * 0.36, t + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+    n.connect(bp);
+    bp.connect(g);
+    this._routeNode(g, trackIdx, opts);
+    n.start(t);
+    n.stop(t + 0.11);
+  }
+
+  _playCowbell(t, vel, trackIdx, opts) {
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 720;
+    bp.Q.value = 2.2;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vel * 0.62, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    [540, 800].forEach((freq) => {
+      const o = this.ctx.createOscillator();
+      o.type = 'square';
+      o.frequency.setValueAtTime(freq, t);
+      o.connect(bp);
+      o.start(t);
+      o.stop(t + 0.3);
+    });
+    bp.connect(g);
+    this._routeNode(g, trackIdx, opts);
+  }
+
+  _playConga(t, vel, trackIdx, opts) {
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    const base = opts.midi ? midiToFreq(opts.midi) : 235;
+    osc.frequency.setValueAtTime(base * 1.38, t);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.78, t + 0.14);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vel * 0.72, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    osc.connect(g);
+    this._routeNode(g, trackIdx, opts);
+    osc.start(t);
+    osc.stop(t + 0.26);
   }
 
   _playKick(t, vel, trackIdx, opts) {
@@ -620,13 +701,28 @@ export class AudioEngine {
 
   _playSynth(t, vel, freq, duration, voice, trackIdx, opts) {
     const profiles = {
-      rhodes:   { w1: 'sine',     w2: 'triangle', r2: 2.0, m1: 0.72, m2: 0.28, det: 4,  a: 0.006, d: 0.26, s: 0.42, r: 0.34, fc: 3200, fp: 5400, q: 0.7 },
-      piano:    { w1: 'triangle', w2: 'sawtooth', r2: 1.0, m1: 0.76, m2: 0.16, det: 5,  a: 0.004, d: 0.24, s: 0.36, r: 0.36, fc: 2600, fp: 5000, q: 0.6 },
-      pad:      { w1: 'sawtooth', w2: 'triangle', r2: 0.5, m1: 0.52, m2: 0.48, det: 11, a: 0.09,  d: 0.22, s: 0.80, r: 0.55, fc: 1650, fp: 2400, q: 1.1 },
-      pluck:    { w1: 'triangle', w2: 'square',   r2: 1.0, m1: 0.65, m2: 0.35, det: 6,  a: 0.003, d: 0.11, s: 0.15, r: 0.18, fc: 900,  fp: 5600, q: 2.0 },
-      bell:     { w1: 'sine',     w2: 'sine',     r2: 3.0, m1: 0.70, m2: 0.30, det: 2,  a: 0.003, d: 0.30, s: 0.12, r: 0.44, fc: 5400, fp: 7400, q: 0.7 },
-      bass:     { w1: 'sawtooth', w2: 'triangle', r2: 0.5, m1: 0.65, m2: 0.35, det: 5,  a: 0.005, d: 0.09, s: 0.62, r: 0.14, fc: 720,  fp: 1450, q: 2.5 },
-      supersaw: { w1: 'sawtooth', w2: 'sawtooth', r2: 1.0, m1: 0.50, m2: 0.50, det: 15, a: 0.008, d: 0.12, s: 0.75, r: 0.26, fc: 3800, fp: 6400, q: 1.2 },
+      rhodes:      { w1: 'sine',     w2: 'triangle', r2: 2.0, m1: 0.72, m2: 0.28, det: 4,  a: 0.006, d: 0.26, s: 0.42, r: 0.34, fc: 3200, fp: 5400, q: 0.7 },
+      piano:       { w1: 'triangle', w2: 'sawtooth', r2: 1.0, m1: 0.76, m2: 0.16, det: 5,  a: 0.004, d: 0.24, s: 0.36, r: 0.36, fc: 2600, fp: 5000, q: 0.6 },
+      grand_piano: { w1: 'triangle', w2: 'sawtooth', r2: 2.0, m1: 0.68, m2: 0.24, det: 3,  a: 0.003, d: 0.32, s: 0.30, r: 0.46, fc: 3900, fp: 7200, q: 0.8 },
+      harpsichord: { w1: 'sawtooth', w2: 'square',   r2: 2.0, m1: 0.56, m2: 0.32, det: 2,  a: 0.002, d: 0.18, s: 0.14, r: 0.16, fc: 4400, fp: 8200, q: 1.6 },
+      organ:       { w1: 'sine',     w2: 'triangle', r2: 1.5, m1: 0.58, m2: 0.42, det: 3,  a: 0.012, d: 0.08, s: 0.90, r: 0.14, fc: 3200, fp: 3600, q: 0.9 },
+      strings:     { w1: 'sawtooth', w2: 'sawtooth', r2: 1.0, m1: 0.48, m2: 0.48, det: 14, a: 0.14,  d: 0.24, s: 0.84, r: 0.60, fc: 2400, fp: 3200, q: 0.9 },
+      brass:       { w1: 'sawtooth', w2: 'square',   r2: 0.5, m1: 0.62, m2: 0.32, det: 8,  a: 0.032, d: 0.16, s: 0.72, r: 0.22, fc: 2200, fp: 5200, q: 1.8 },
+      choir:       { w1: 'triangle', w2: 'sawtooth', r2: 1.0, m1: 0.55, m2: 0.38, det: 12, a: 0.16,  d: 0.28, s: 0.85, r: 0.68, fc: 1450, fp: 1950, q: 3.0 },
+      pad:         { w1: 'sawtooth', w2: 'triangle', r2: 0.5, m1: 0.52, m2: 0.48, det: 11, a: 0.09,  d: 0.22, s: 0.80, r: 0.55, fc: 1650, fp: 2400, q: 1.1 },
+      pluck:       { w1: 'triangle', w2: 'square',   r2: 1.0, m1: 0.65, m2: 0.35, det: 6,  a: 0.003, d: 0.11, s: 0.15, r: 0.18, fc: 900,  fp: 5600, q: 2.0 },
+      bell:        { w1: 'sine',     w2: 'sine',     r2: 3.0, m1: 0.70, m2: 0.30, det: 2,  a: 0.003, d: 0.30, s: 0.12, r: 0.44, fc: 5400, fp: 7400, q: 0.7 },
+      marimba:     { w1: 'sine',     w2: 'triangle', r2: 4.0, m1: 0.80, m2: 0.20, det: 1,  a: 0.002, d: 0.14, s: 0.05, r: 0.16, fc: 2800, fp: 4600, q: 0.9 },
+      sitar:       { w1: 'sawtooth', w2: 'sawtooth', r2: 1.5, m1: 0.62, m2: 0.34, det: 18, a: 0.005, d: 0.28, s: 0.24, r: 0.38, fc: 2800, fp: 6400, q: 4.2 },
+      flute:       { w1: 'sine',     w2: 'triangle', r2: 2.0, m1: 0.82, m2: 0.18, det: 3,  a: 0.045, d: 0.16, s: 0.78, r: 0.26, fc: 3400, fp: 4200, q: 0.8 },
+      guitar:      { w1: 'triangle', w2: 'sawtooth', r2: 1.0, m1: 0.64, m2: 0.32, det: 4,  a: 0.003, d: 0.22, s: 0.18, r: 0.28, fc: 2100, fp: 4800, q: 1.2 },
+      bass:        { w1: 'sawtooth', w2: 'triangle', r2: 0.5, m1: 0.65, m2: 0.35, det: 5,  a: 0.005, d: 0.09, s: 0.62, r: 0.14, fc: 720,  fp: 1450, q: 2.5 },
+      acid:        { w1: 'sawtooth', w2: 'square',   r2: 1.0, m1: 0.78, m2: 0.22, det: 2,  a: 0.003, d: 0.16, s: 0.34, r: 0.12, fc: 420,  fp: 2900, q: 8.5 },
+      funk_bass:   { w1: 'square',   w2: 'sawtooth', r2: 0.5, m1: 0.58, m2: 0.42, det: 3,  a: 0.003, d: 0.12, s: 0.40, r: 0.12, fc: 680,  fp: 2400, q: 3.4 },
+      reese:       { w1: 'sawtooth', w2: 'sawtooth', r2: 1.0, m1: 0.52, m2: 0.52, det: 22, a: 0.015, d: 0.18, s: 0.82, r: 0.24, fc: 640,  fp: 1350, q: 2.2 },
+      upright:     { w1: 'triangle', w2: 'sine',     r2: 0.5, m1: 0.74, m2: 0.26, det: 2,  a: 0.006, d: 0.24, s: 0.20, r: 0.24, fc: 520,  fp: 1200, q: 1.1 },
+      supersaw:    { w1: 'sawtooth', w2: 'sawtooth', r2: 1.0, m1: 0.50, m2: 0.50, det: 15, a: 0.008, d: 0.12, s: 0.75, r: 0.26, fc: 3800, fp: 6400, q: 1.2 },
+      retro_lead:  { w1: 'square',   w2: 'sawtooth', r2: 1.0, m1: 0.56, m2: 0.44, det: 9,  a: 0.005, d: 0.14, s: 0.68, r: 0.22, fc: 2800, fp: 5200, q: 2.4 },
     };
     const p = profiles[voice] || profiles.supersaw;
     const safeDur = Math.max(0.04, duration);

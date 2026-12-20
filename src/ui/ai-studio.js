@@ -60,10 +60,11 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
     }
   }
 
-  // Lazy load knowledge badge for AI Melody header
+  // Lazy load combined knowledge badge for AI Melody header
   aiClient.initKnowledge().then((loaded) => {
     if (loaded && kbBadge) {
-      kbBadge.textContent = `BRAIN: ${aiClient.kb.entries.length}`;
+      const stats = aiClient.kb.getStats();
+      kbBadge.textContent = `KB: ${stats.entries} | ${stats.genres}G`;
     }
   });
 
@@ -228,8 +229,14 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
     showToast('Humanized active pattern', 'ok');
   });
 
-  btnAnalyze.addEventListener('click', () => {
-    addLog('SESSION AUDIT', aiClient.analyzeSession());
+  btnAnalyze.addEventListener('click', async () => {
+    btnAnalyze.disabled = true;
+    try {
+      const report = await aiClient.analyzeSessionDeep();
+      addLog('DEEP AUDIT', report);
+    } finally {
+      btnAnalyze.disabled = false;
+    }
   });
 
   btnLearn.addEventListener('click', async () => {

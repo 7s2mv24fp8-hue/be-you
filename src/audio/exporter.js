@@ -176,25 +176,30 @@ export class AudioExporter {
       lpf.type = 'lowpass';
       const env = ctx.createGain();
 
-      if (ch.instrument === '808' || ch.instrument === 'bass') {
-        o1.type = ch.instrument === '808' ? 'sine' : 'sawtooth';
-        o2.type = 'triangle';
-        o1.frequency.setValueAtTime(ch.instrument === '808' ? f * 2.1 : f, t);
-        if (ch.instrument === '808') o1.frequency.exponentialRampToValueAtTime(f, t + 0.03);
-        o2.frequency.value = f * 0.5;
-        lpf.frequency.value = ch.instrument === '808' ? 340 : 800;
+      const inst = (ch.instrument || '').toLowerCase();
+      if (inst === '808' || inst.includes('bass') || inst === 'acid' || inst === 'reese' || inst === 'upright') {
+        o1.type = inst === '808' ? 'sine' : (inst === 'upright' ? 'triangle' : 'sawtooth');
+        o2.type = inst === 'reese' ? 'sawtooth' : 'triangle';
+        o1.frequency.setValueAtTime(inst === '808' ? f * 2.1 : f, t);
+        if (inst === '808') o1.frequency.exponentialRampToValueAtTime(f, t + 0.03);
+        o2.frequency.value = inst === 'reese' ? f * 1.012 : f * 0.5;
+        lpf.frequency.value = inst === '808' ? 340 : (inst === 'acid' ? 1400 : 800);
+        if (inst === 'acid') lpf.Q.value = 6.5;
         env.gain.setValueAtTime(0.001, t);
         env.gain.linearRampToValueAtTime(nv * 0.68, t + 0.006);
         env.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.14);
       } else {
-        o1.type = ch.instrument === 'rhodes' ? 'sine' : 'sawtooth';
-        o2.type = 'triangle';
+        const isSoft = ['strings', 'choir', 'pad', 'flute'].includes(inst);
+        const isBright = ['harpsichord', 'sitar', 'brass', 'retro_lead', 'supersaw'].includes(inst);
+        o1.type = ['rhodes', 'bell', 'marimba', 'flute', 'organ'].includes(inst) ? 'sine' : (isBright ? 'sawtooth' : 'triangle');
+        o2.type = inst === 'harpsichord' || inst === 'retro_lead' ? 'square' : 'triangle';
         o1.frequency.value = f;
-        o2.frequency.value = ch.instrument === 'rhodes' ? f * 2 : f * 1.006;
-        lpf.frequency.value = ch.instrument === 'rhodes' ? 3200 : 2800;
+        o2.frequency.value = ['rhodes', 'organ', 'flute'].includes(inst) ? f * 2 : (inst === 'sitar' ? f * 1.5 : f * 1.006);
+        lpf.frequency.value = isBright ? 3800 : (isSoft ? 2000 : 3000);
+        if (inst === 'sitar') lpf.Q.value = 3.5;
         env.gain.setValueAtTime(0.001, t);
-        env.gain.linearRampToValueAtTime(nv * 0.34, t + 0.008);
-        env.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.28);
+        env.gain.linearRampToValueAtTime(nv * 0.34, t + (isSoft ? 0.06 : 0.008));
+        env.gain.exponentialRampToValueAtTime(0.001, t + dur + (isSoft ? 0.42 : 0.28));
       }
       o1.connect(lpf); o2.connect(lpf);
       lpf.connect(env); env.connect(outGain);
@@ -209,13 +214,42 @@ export class AudioExporter {
     if (n.includes('kick')) {
       const o = ctx.createOscillator();
       o.type = 'sine';
-      o.frequency.setValueAtTime(175, t);
-      o.frequency.exponentialRampToValueAtTime(48, t + 0.085);
+      o.frequency.setValueAtTime(n.includes('808') ? 135 : 175, t);
+      o.frequency.exponentialRampToValueAtTime(n.includes('808') ? 38 : 48, t + 0.085);
       const g = ctx.createGain();
       g.gain.setValueAtTime(vel * 0.9, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
       o.connect(g); g.connect(dest);
       o.start(t); o.stop(t + 0.45);
+    } else if (n.includes('cowbell')) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 720; bp.Q.value = 2.0;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vel * 0.6, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+      [540, 800].forEach((freq) => {
+        const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = freq;
+        o.connect(bp); o.start(t); o.stop(t + 0.28);
+      });
+      bp.connect(g); g.connect(dest);
+    } else if (n.includes('rim')) {
+      const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(520, t);
+      const g = ctx.createGain(); g.gain.setValueAtTime(vel * 0.72, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+      o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.07);
+    } else if (n.includes('conga') || n.includes('tom')) {
+      const o = ctx.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(n.includes('conga') ? 310 : 175, t);
+      o.frequency.exponentialRampToValueAtTime(n.includes('conga') ? 185 : 92, t + 0.16);
+      const g = ctx.createGain(); g.gain.setValueAtTime(vel * 0.7, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.26);
+    } else if (n.includes('shaker')) {
+      const s = ctx.createBufferSource(); s.buffer = sharedNoise;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 6200;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(vel * 0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      s.connect(bp); bp.connect(g); g.connect(dest); s.start(t); s.stop(t + 0.11);
     } else if (n.includes('snare') || n.includes('clap')) {
       const s = ctx.createBufferSource();
       s.buffer = sharedNoise;

@@ -3,19 +3,61 @@
  * Manages channels, Pattern A-D+ banks, Playlist arrangement, Mixer/EQ, Undo/Redo, and persistence.
  */
 
+export const INSTRUMENT_CATEGORIES = [
+  { id: 'drums', label: 'Drums & Percussion' },
+  { id: 'bass',  label: 'Bass & Sub' },
+  { id: 'keys',  label: 'Keys & Organ' },
+  { id: 'orch',  label: 'Orchestral & Choir' },
+  { id: 'world', label: 'World & Acoustic' },
+  { id: 'synth', label: 'Synths & Retro' },
+];
+
 export const INSTRUMENT_PRESETS = [
-  { id: 'kick',       name: 'Punch Kick',  type: 'drum',  color: '#ff5252', steps: [0, 4, 8, 12] },
-  { id: 'clap',       name: 'Studio Clap', type: 'drum',  color: '#ffa502', steps: [4, 12] },
-  { id: 'hihat',      name: 'Closed Hat',  type: 'drum',  color: '#2ed573', steps: [0, 2, 4, 6, 8, 10, 12, 14] },
-  { id: 'hihat_open', name: 'Open Hat',    type: 'drum',  color: '#1e90ff', steps: [6, 14] },
-  { id: 'snare',      name: 'Crisp Snare', type: 'drum',  color: '#ff6b81', steps: [4, 12] },
-  { id: 'tom',        name: 'Warm Tom',    type: 'drum',  color: '#a855f7', steps: [10, 15] },
-  { id: '808',        name: '808 Sub',     type: 'synth', color: '#00d2d3', steps: [0, 4, 8], baseMidi: 36 },
-  { id: 'rhodes',     name: 'Rhodes Keys', type: 'synth', color: '#a29bfe', steps: [0, 8], baseMidi: 60 },
-  { id: 'piano',      name: 'Felt Piano',  type: 'synth', color: '#70a1ff', steps: [0, 4, 8, 12], baseMidi: 60 },
-  { id: 'pad',        name: 'Lush Pad',    type: 'synth', color: '#6366f1', steps: [0, 8], baseMidi: 60 },
-  { id: 'pluck',      name: 'Bell Pluck',  type: 'synth', color: '#10b981', steps: [0, 3, 6, 10, 12], baseMidi: 72 },
-  { id: 'supersaw',   name: 'SuperSaw',    type: 'synth', color: '#ff7700', steps: [0, 2, 5, 9, 12], baseMidi: 72 },
+  // Drums & Percussion (Vintage + Modern)
+  { id: 'kick',        name: 'Punch Kick',      type: 'drum',  category: 'drums', era: 'Modern',   color: '#ff5252', steps: [0, 4, 8, 12] },
+  { id: 'kick_boom',   name: 'Boom Bap Kick',   type: 'drum',  category: 'drums', era: 'Vintage',  color: '#e17055', steps: [0, 6, 9] },
+  { id: 'kick_808',    name: 'Trap 808 Kick',   type: 'drum',  category: 'drums', era: 'Modern',   color: '#d63031', steps: [0, 6, 10] },
+  { id: 'snare',       name: 'Crisp Snare',     type: 'drum',  category: 'drums', era: 'Classic',  color: '#ff6b81', steps: [4, 12] },
+  { id: 'rim',         name: 'Rimshot',         type: 'drum',  category: 'drums', era: 'Classic',  color: '#f7b731', steps: [4, 12] },
+  { id: 'clap',        name: 'Studio Clap',     type: 'drum',  category: 'drums', era: 'Modern',   color: '#ffa502', steps: [4, 12] },
+  { id: 'hihat',       name: 'Closed Hat',      type: 'drum',  category: 'drums', era: 'Classic',  color: '#2ed573', steps: [0, 2, 4, 6, 8, 10, 12, 14] },
+  { id: 'hihat_open',  name: 'Open Hat',        type: 'drum',  category: 'drums', era: 'Classic',  color: '#1e90ff', steps: [6, 14] },
+  { id: 'shaker',      name: 'Shaker',          type: 'drum',  category: 'drums', era: 'Global',   color: '#20bf6b', steps: [1, 3, 5, 7, 9, 11, 13, 15] },
+  { id: 'cowbell',     name: '808 Cowbell',     type: 'drum',  category: 'drums', era: 'Vintage',  color: '#fa8231', steps: [0, 3, 6, 10, 12] },
+  { id: 'tom',         name: 'Warm Tom',        type: 'drum',  category: 'drums', era: 'Classic',  color: '#a855f7', steps: [10, 15] },
+  { id: 'conga',       name: 'Conga',           type: 'drum',  category: 'drums', era: 'Global',   color: '#eb3b5a', steps: [2, 6, 11, 14] },
+
+  // Bass & Sub
+  { id: '808',         name: '808 Sub',         type: 'synth', category: 'bass',  era: 'Modern',   color: '#00d2d3', steps: [0, 4, 8], baseMidi: 36 },
+  { id: 'acid',        name: 'Acid 303 Bass',   type: 'synth', category: 'bass',  era: 'Vintage',  color: '#26de81', steps: [0, 2, 6, 8, 12, 14], baseMidi: 36 },
+  { id: 'funk_bass',   name: 'Funk Slap Bass',  type: 'synth', category: 'bass',  era: 'Vintage',  color: '#fd9644', steps: [0, 3, 6, 8, 11, 14], baseMidi: 38 },
+  { id: 'reese',       name: 'Reese Bass',      type: 'synth', category: 'bass',  era: 'Modern',   color: '#4b7bec', steps: [0, 8], baseMidi: 36 },
+  { id: 'upright',     name: 'Upright Bass',    type: 'synth', category: 'bass',  era: 'Classic',  color: '#a55eea', steps: [0, 4, 8, 12], baseMidi: 40 },
+
+  // Keys & Organ
+  { id: 'piano',       name: 'Felt Piano',      type: 'synth', category: 'keys',  era: 'Classic',  color: '#70a1ff', steps: [0, 4, 8, 12], baseMidi: 60 },
+  { id: 'grand_piano', name: 'Grand Piano',     type: 'synth', category: 'keys',  era: 'Classic',  color: '#a4b0be', steps: [0, 4, 8, 12], baseMidi: 60 },
+  { id: 'harpsichord', name: 'Harpsichord',     type: 'synth', category: 'keys',  era: 'Classic',  color: '#f5cd79', steps: [0, 2, 4, 6, 8, 10, 12, 14], baseMidi: 64 },
+  { id: 'rhodes',      name: 'Rhodes Keys',     type: 'synth', category: 'keys',  era: 'Vintage',  color: '#a29bfe', steps: [0, 8], baseMidi: 60 },
+  { id: 'organ',       name: 'Hammond Organ',   type: 'synth', category: 'keys',  era: 'Vintage',  color: '#e58e26', steps: [0, 8], baseMidi: 60 },
+
+  // Orchestral & Choir
+  { id: 'strings',     name: 'Strings',         type: 'synth', category: 'orch',  era: 'Classic',  color: '#78e08f', steps: [0, 8], baseMidi: 60 },
+  { id: 'brass',       name: 'Brass Section',   type: 'synth', category: 'orch',  era: 'Classic',  color: '#f6b93b', steps: [0, 6, 12], baseMidi: 55 },
+  { id: 'choir',       name: 'Choir Pad',       type: 'synth', category: 'orch',  era: 'Classic',  color: '#cf6a87', steps: [0, 8], baseMidi: 60 },
+
+  // World & Acoustic
+  { id: 'marimba',     name: 'Marimba',         type: 'synth', category: 'world', era: 'Global',   color: '#f8a5c2', steps: [0, 3, 6, 10, 12], baseMidi: 67 },
+  { id: 'sitar',       name: 'Sitar Pluck',     type: 'synth', category: 'world', era: 'Global',   color: '#e67e22', steps: [0, 3, 5, 8, 10, 14], baseMidi: 62 },
+  { id: 'flute',       name: 'Flute Lead',      type: 'synth', category: 'world', era: 'Classic',  color: '#82ccdd', steps: [0, 4, 7, 10, 12], baseMidi: 72 },
+  { id: 'guitar',      name: 'Acoustic Guitar', type: 'synth', category: 'world', era: 'Classic',  color: '#b8e994', steps: [0, 3, 6, 8, 11, 14], baseMidi: 55 },
+
+  // Synths & Retro
+  { id: 'pad',         name: 'Lush Pad',        type: 'synth', category: 'synth', era: 'Modern',   color: '#6366f1', steps: [0, 8], baseMidi: 60 },
+  { id: 'pluck',       name: 'Bell Pluck',      type: 'synth', category: 'synth', era: 'Modern',   color: '#10b981', steps: [0, 3, 6, 10, 12], baseMidi: 72 },
+  { id: 'bell',        name: 'Music Box',       type: 'synth', category: 'synth', era: 'Classic',  color: '#34ace0', steps: [0, 4, 8, 12], baseMidi: 76 },
+  { id: 'supersaw',    name: 'SuperSaw',        type: 'synth', category: 'synth', era: 'Modern',   color: '#ff7700', steps: [0, 2, 5, 9, 12], baseMidi: 72 },
+  { id: 'retro_lead',  name: 'Retro 80s Lead',  type: 'synth', category: 'synth', era: 'Vintage',  color: '#ff5e57', steps: [0, 2, 4, 7, 10, 12, 14], baseMidi: 72 },
 ];
 
 export const DEFAULT_EQ_BANDS = [
@@ -293,6 +335,50 @@ export class StudioStore {
       this.selectedChannelIdx = this.channels.length - 1;
     }
     this.emit('channels-changed');
+  }
+
+  replaceRack(label, channelSpecs, { bpm, swing, steps = 16, masterVolume = 0.88 } = {}) {
+    if (!Array.isArray(channelSpecs) || !channelSpecs.length) return;
+    this.pushUndo(label || 'Load Era Rack');
+    const keptAudio = this.channels.filter((c) => c.type === 'audio' && c.audioBuffer);
+    const targetSteps = Math.max(16, Math.min(64, Number(steps) || this.steps || 16));
+    this.steps = targetSteps;
+    if (bpm != null) this.bpm = Math.max(40, Math.min(260, Number(bpm)));
+    if (typeof swing === 'number') this.swing = Math.max(0, Math.min(0.6, swing));
+    if (masterVolume != null) this.masterVolume = Math.max(0.2, Math.min(1.1, masterVolume));
+
+    const nextChannels = channelSpecs.map((spec) => createChannel({
+      ...spec,
+      steps: Array.isArray(spec.steps) ? spec.steps.map((v, i) => (v ? i : -1)).filter((i) => i >= 0) : [],
+      notes: Array.isArray(spec.notes) ? spec.notes : [],
+    }, targetSteps));
+
+    nextChannels.forEach((ch, idx) => {
+      const spec = channelSpecs[idx];
+      if (Array.isArray(spec.steps) && spec.steps.length === targetSteps) {
+        ch.steps = spec.steps.map(Boolean);
+      }
+      if (Array.isArray(spec.velocity) && spec.velocity.length === targetSteps) {
+        ch.velocity = spec.velocity.map((v) => Number(v) || 0.8);
+      }
+    });
+
+    keptAudio.forEach((ac) => {
+      nextChannels.push(ac);
+    });
+
+    this.channels = nextChannels;
+    this.playlist.tracks = this.channels.map((ch) => ({ name: ch.name, color: ch.color, blocks: [] }));
+    this.selectedChannelIdx = Math.max(
+      0,
+      Math.min(this.channels.length - 1, this.channels.findIndex((c) => c.type !== 'drum'))
+    );
+    if (this.selectedChannelIdx < 0) this.selectedChannelIdx = 0;
+    this.patterns[this.activePattern] = this.snapshotPattern();
+    this.emit('channels-changed');
+    this.emit('rack-changed');
+    this.emit('playlist-changed');
+    this.emit('mixer-changed');
   }
 
   syncChannelStepsFromNotes(channelIdx) {

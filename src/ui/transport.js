@@ -1,7 +1,7 @@
 /**
  * BeYou Studio — Top Transport, Pattern Bank, File Actions & Soft Reboot Controller
  */
-import { bindSlider, syncSlider, showToast, setStatusHint, STARTER_KITS } from './utils.js';
+import { bindSlider, syncSlider, showToast, setStatusHint, STARTER_KITS, RACK_ERAS } from './utils.js';
 
 const LOCAL_SESSIONS_KEY = 'beyou_studio_sessions_v1';
 
@@ -26,7 +26,7 @@ export function initTransportUI({ store, engine, exporter, aiClient, onSelectTab
   const masterVuBar = document.getElementById('master-vu-bar');
   const titleInput = document.getElementById('project-title-input');
   const btnQuickStart = document.getElementById('btn-quick-start');
-  const btnOpenMax = document.getElementById('max-btn-open');
+  const btnRackPresets = document.getElementById('btn-rack-presets');
   const btnSoftReboot = document.getElementById('btn-soft-reboot');
   const statusBadge = document.getElementById('backend-status-badge');
 
@@ -34,6 +34,7 @@ export function initTransportUI({ store, engine, exporter, aiClient, onSelectTab
   const hiddenOpenInput = document.getElementById('hidden-open-project');
   const hiddenImportAudio = document.getElementById('hidden-import-audio');
   const dialogQuickStart = document.getElementById('dialog-quick-start');
+  const rackEraFilters = document.getElementById('rack-era-filters');
   const quickStartGrid = document.getElementById('quick-start-grid');
   const dialogCloud = document.getElementById('dialog-cloud-projects');
   const cloudList = document.getElementById('cloud-projects-list');
@@ -212,37 +213,69 @@ export function initTransportUI({ store, engine, exporter, aiClient, onSelectTab
     setStatusHint(`Audio output active (${sr}) with current project intact.`);
   });
 
-  // Starter Kits Dialog
-  function populateQuickStart() {
+  // Era Racks & Starter Kits Dialog
+  let selectedEra = 'All';
+
+  function renderEraFilters() {
+    if (!rackEraFilters) return;
+    rackEraFilters.innerHTML = '';
+    RACK_ERAS.forEach((era) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `era-filter-btn${era === selectedEra ? ' active' : ''}`;
+      btn.setAttribute('aria-pressed', String(era === selectedEra));
+      btn.textContent = era;
+      btn.addEventListener('click', () => {
+        selectedEra = era;
+        renderEraFilters();
+        renderRackCards();
+      });
+      rackEraFilters.appendChild(btn);
+    });
+  }
+
+  function renderRackCards() {
     quickStartGrid.innerHTML = '';
-    STARTER_KITS.forEach((kit) => {
+    const filtered = selectedEra === 'All'
+      ? STARTER_KITS
+      : STARTER_KITS.filter((k) => k.era === selectedEra);
+    filtered.forEach((kit) => {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'kit-card';
+      const head = document.createElement('div');
+      head.className = 'kit-card-head';
       const title = document.createElement('strong');
       title.textContent = kit.name;
+      const eraTag = document.createElement('span');
+      eraTag.className = 'kit-era-tag';
+      eraTag.textContent = kit.era;
+      head.append(title, eraTag);
       const desc = document.createElement('span');
       desc.textContent = kit.desc;
-      card.append(title, desc);
+      card.append(head, desc);
       card.addEventListener('click', async () => {
         dialogQuickStart.close();
         await engine.resume();
-        const result = aiClient.composeLocal(kit.prompt);
-        aiClient.applyProduction(result);
-        showToast(`Loaded ${kit.name} kit (${store.bpm} BPM)`, 'ok');
+        const res = aiClient.loadEraRack(kit);
+        showToast(`Loaded ${kit.name} rack (${res?.bpm || store.bpm} BPM)`, 'ok');
       });
       quickStartGrid.appendChild(card);
     });
   }
 
-  btnQuickStart.addEventListener('click', () => {
+  function populateQuickStart() {
+    renderEraFilters();
+    renderRackCards();
+  }
+
+  const openRacksModal = () => {
     populateQuickStart();
     dialogQuickStart.showModal();
-  });
+  };
 
-  btnOpenMax?.addEventListener('click', () => {
-    onSelectTab?.('ai-studio');
-  });
+  btnQuickStart.addEventListener('click', openRacksModal);
+  btnRackPresets?.addEventListener('click', openRacksModal);
 
   // Local Saved Sessions Dialog
   function getLocalSessions() {
