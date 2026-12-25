@@ -17,6 +17,28 @@ import {
   WARMTH_PRESETS,
   CHORUS_PRESETS,
   FILTER_PRESETS,
+  BITCRUSH_PRESETS,
+  FLANGER_PRESETS,
+  PHASER_PRESETS,
+  TREMOLO_PRESETS,
+  WIDTH_PRESETS,
+  SUB_PRESETS,
+  AIR_PRESETS,
+  LIMITER_PRESETS,
+  AUTOPAN_PRESETS,
+  RINGMOD_PRESETS,
+  AUTOWAH_PRESETS,
+  DOUBLER_PRESETS,
+  WOW_PRESETS,
+  VINYL_PRESETS,
+  DEESS_PRESETS,
+  MIDEQ_PRESETS,
+  RUMBLE_PRESETS,
+  TILT_PRESETS,
+  BASSMONO_PRESETS,
+  TRANSIENT_PRESETS,
+  CLIPPER2_PRESETS,
+  TRIM_PRESETS,
   EQ_PRESETS,
   MASTER_CHAIN_PRESETS,
 } from './fx-presets.js';
@@ -94,22 +116,101 @@ export class AudioEngine {
     }
 
     this.masterLimiter = this.ctx.createDynamicsCompressor();
-    this.masterLimiter.threshold.value = -1.0;
+    this.masterLimiter.threshold.value = this.store?.fx?.limiterCeiling ?? -1.0;
     this.masterLimiter.knee.value = 0.0;
     this.masterLimiter.ratio.value = 20.0;
     this.masterLimiter.attack.value = 0.001;
-    this.masterLimiter.release.value = 0.06;
+    this.masterLimiter.release.value = this.store?.fx?.limiterRelease ?? 0.06;
 
-    // Master Filter (tone/FX sweep) + Stereo Chorus bus
+    // 1. Sub-Bass Enhancer & Air Exciter
+    this.subEnhancer = this.ctx.createBiquadFilter();
+    this.subEnhancer.type = 'lowshelf';
+    this.subEnhancer.frequency.value = this.store?.fx?.subFreq ?? 68;
+    this.subEnhancer.gain.value = this.store?.fx?.subOn ? (this.store?.fx?.subGain ?? 0) : 0;
+
+    this.airExciter = this.ctx.createBiquadFilter();
+    this.airExciter.type = 'highshelf';
+    this.airExciter.frequency.value = this.store?.fx?.airFreq ?? 9500;
+    this.airExciter.gain.value = this.store?.fx?.airOn ? (this.store?.fx?.airGain ?? 0) : 0;
+
+    // 2. Bitcrusher / Lo-Fi Quantizer (dry/wet WaveShaper)
+    this.bitInput = this.ctx.createGain();
+    this.bitDry = this.ctx.createGain();
+    this.bitWet = this.ctx.createGain();
+    this.bitShaper = typeof this.ctx.createWaveShaper === 'function' ? this.ctx.createWaveShaper() : null;
+    this.bitOutput = this.ctx.createGain();
+    if (this.bitShaper) {
+      this.bitShaper.curve = this._makeBitcrushCurve(this.store?.fx?.bitDepth ?? 16);
+    }
+    const bitW = this.store?.fx?.bitOn ? (this.store?.fx?.bitMix ?? 0) : 0;
+    this.bitDry.gain.value = 1 - bitW * 0.65;
+    this.bitWet.gain.value = bitW;
+
+    // 3. Master Filter (tone/FX sweep)
     this.masterFilter = this.ctx.createBiquadFilter();
     this.masterFilter.type = this.store?.fx?.filterType || 'lowpass';
-    this.masterFilter.frequency.value = this.store?.fx?.filterFreq ?? 20000;
-    this.masterFilter.Q.value = this.store?.fx?.filterQ ?? 0.7;
+    this.masterFilter.frequency.value = this.store?.fx?.filterOn === false ? 20000 : (this.store?.fx?.filterFreq ?? 20000);
+    this.masterFilter.Q.value = this.store?.fx?.filterOn === false ? 0.7 : (this.store?.fx?.filterQ ?? 0.7);
 
+    // 4. Studio Flanger (LFO comb delay + feedback)
+    this.flangerIn = this.ctx.createGain();
+    this.flangerOut = this.ctx.createGain();
+    this.flangerDelay = typeof this.ctx.createDelay === 'function' ? this.ctx.createDelay(0.05) : null;
+    this.flangerFb = this.ctx.createGain();
+    this.flangerWet = this.ctx.createGain();
+    this.flangerLfo = typeof this.ctx.createOscillator === 'function' ? this.ctx.createOscillator() : null;
+    this.flangerDepth = this.ctx.createGain();
+    this.flangerFb.gain.value = this.store?.fx?.flangerFeedback ?? 0.45;
+    this.flangerWet.gain.value = this.store?.fx?.flangerOn ? (this.store?.fx?.flangerMix ?? 0) * 0.65 : 0;
+    this.flangerDepth.gain.value = this.store?.fx?.flangerDepth ?? 0.002;
+    this.flangerIn.connect(this.flangerOut);
+    if (this.flangerDelay && this.flangerLfo) {
+      this.flangerDelay.delayTime.value = 0.004;
+      this.flangerLfo.frequency.value = this.store?.fx?.flangerRate ?? 0.45;
+      this.flangerLfo.connect(this.flangerDepth);
+      this.flangerDepth.connect(this.flangerDelay.delayTime);
+      this.flangerIn.connect(this.flangerDelay);
+      this.flangerDelay.connect(this.flangerFb);
+      this.flangerFb.connect(this.flangerDelay);
+      this.flangerDelay.connect(this.flangerWet);
+      this.flangerWet.connect(this.flangerOut);
+      this.flangerLfo.start();
+    }
+
+    // 5. Studio Phaser (4-stage cascaded allpass filters swept by LFO)
+    this.phaserIn = this.ctx.createGain();
+    this.phaserOut = this.ctx.createGain();
+    this.phaserWet = this.ctx.createGain();
+    this.phaserWet.gain.value = this.store?.fx?.phaserOn ? (this.store?.fx?.phaserMix ?? 0) * 0.72 : 0;
+    this.phaserLfo = typeof this.ctx.createOscillator === 'function' ? this.ctx.createOscillator() : null;
+    this.phaserDepth = this.ctx.createGain();
+    this.phaserDepth.gain.value = this.store?.fx?.phaserDepth ?? 850;
+    this.phaserIn.connect(this.phaserOut);
+    this.phaserStages = [];
+    if (this.phaserLfo) {
+      this.phaserLfo.frequency.value = this.store?.fx?.phaserRate ?? 0.65;
+      this.phaserLfo.connect(this.phaserDepth);
+      let pLast = this.phaserIn;
+      [340, 720, 1480, 2900].forEach((baseF) => {
+        const ap = this.ctx.createBiquadFilter();
+        ap.type = 'allpass';
+        ap.frequency.value = baseF;
+        ap.Q.value = 1.6;
+        this.phaserDepth.connect(ap.frequency);
+        pLast.connect(ap);
+        pLast = ap;
+        this.phaserStages.push(ap);
+      });
+      pLast.connect(this.phaserWet);
+      this.phaserWet.connect(this.phaserOut);
+      this.phaserLfo.start();
+    }
+
+    // 6. Stereo Chorus bus
     this.chorusDelayL = typeof this.ctx.createDelay === 'function' ? this.ctx.createDelay(0.05) : null;
     this.chorusDelayR = typeof this.ctx.createDelay === 'function' ? this.ctx.createDelay(0.05) : null;
     this.chorusWet = this.ctx.createGain();
-    this.chorusWet.gain.value = (this.store?.fx?.chorusMix ?? 0.24) * 0.55;
+    this.chorusWet.gain.value = this.store?.fx?.chorusOn !== false ? (this.store?.fx?.chorusMix ?? 0.24) * 0.55 : 0;
     this.chorusLfo = typeof this.ctx.createOscillator === 'function' ? this.ctx.createOscillator() : null;
     this.chorusDepthL = this.ctx.createGain();
     this.chorusDepthR = this.ctx.createGain();
@@ -128,6 +229,220 @@ export class AudioEngine {
       this.chorusLfo.start();
     }
 
+    // 7. Studio Tremolo / Auto-Chop
+    this.tremGain = this.ctx.createGain();
+    this.tremGain.gain.value = 1;
+    this.tremLfo = typeof this.ctx.createOscillator === 'function' ? this.ctx.createOscillator() : null;
+    this.tremDepth = this.ctx.createGain();
+    this.tremDepth.gain.value = this.store?.fx?.tremOn ? (this.store?.fx?.tremDepth ?? 0) * 0.45 : 0;
+    if (this.tremLfo) {
+      this.tremLfo.frequency.value = this.store?.fx?.tremRate ?? 4.0;
+      this.tremLfo.connect(this.tremDepth);
+      this.tremDepth.connect(this.tremGain.gain);
+      this.tremLfo.start();
+    }
+
+    // 8. Mid/Side Stereo Widener
+    this.widenerIn = this.ctx.createGain();
+    this.widenerOut = this.ctx.createGain();
+    this.midGain = this.ctx.createGain();
+    this.sideGain = this.ctx.createGain();
+    this.midGain.gain.value = 1;
+    this.sideGain.gain.value = this.store?.fx?.widthOn !== false ? (this.store?.fx?.widthAmount ?? 1.0) : 1.0;
+
+    // 9. DC & Rumble High-Pass
+    this.rumbleHP = this.ctx.createBiquadFilter();
+    this.rumbleHP.type = 'highpass';
+    this.rumbleHP.frequency.value = this.store?.fx?.rumbleOn ? (this.store?.fx?.rumbleFreq ?? 28) : 12;
+    this.rumbleHP.Q.value = 0.707;
+
+    // 10. Mid-Range Presence EQ
+    this.midEQ = this.ctx.createBiquadFilter();
+    this.midEQ.type = 'peaking';
+    this.midEQ.frequency.value = this.store?.fx?.mideqFreq ?? 1400;
+    this.midEQ.Q.value = 1.1;
+    this.midEQ.gain.value = this.store?.fx?.mideqOn ? (this.store?.fx?.mideqGain ?? 0) : 0;
+
+    // 11. De-Esser (HF Sibilance Tamer)
+    this.deEss = this.ctx.createBiquadFilter();
+    this.deEss.type = 'peaking';
+    this.deEss.frequency.value = this.store?.fx?.deessFreq ?? 6800;
+    this.deEss.Q.value = 2.0;
+    this.deEss.gain.value = this.store?.fx?.deessOn ? (this.store?.fx?.deessCut ?? 0) : 0;
+
+    // 12. Tilt Tone EQ (LowShelf + inverted HighShelf)
+    this.tiltLow = this.ctx.createBiquadFilter();
+    this.tiltLow.type = 'lowshelf';
+    this.tiltLow.frequency.value = 650;
+    this.tiltHigh = this.ctx.createBiquadFilter();
+    this.tiltHigh.type = 'highshelf';
+    this.tiltHigh.frequency.value = 650;
+    const tAmt = this.store?.fx?.tiltOn ? (this.store?.fx?.tiltAmount ?? 0) : 0;
+    this.tiltLow.gain.value = -tAmt;
+    this.tiltHigh.gain.value = tAmt;
+
+    // 13. Transient Punch Shaper (Body 110Hz + Snap 3.2kHz)
+    this.transBody = this.ctx.createBiquadFilter();
+    this.transBody.type = 'peaking';
+    this.transBody.frequency.value = 110;
+    this.transBody.Q.value = 1.2;
+    this.transBody.gain.value = this.store?.fx?.transOn ? (this.store?.fx?.transBody ?? 0) : 0;
+    this.transSnap = this.ctx.createBiquadFilter();
+    this.transSnap.type = 'peaking';
+    this.transSnap.frequency.value = 3200;
+    this.transSnap.Q.value = 1.4;
+    this.transSnap.gain.value = this.store?.fx?.transOn ? (this.store?.fx?.transSnap ?? 0) : 0;
+
+    // 14. Multiband Soft Clipper (secondary parallel tube clipper)
+    this.clip2In = this.ctx.createGain();
+    this.clip2Dry = this.ctx.createGain();
+    this.clip2Wet = this.ctx.createGain();
+    this.clip2Shaper = typeof this.ctx.createWaveShaper === 'function' ? this.ctx.createWaveShaper() : null;
+    this.clip2Out = this.ctx.createGain();
+    if (this.clip2Shaper) this.clip2Shaper.curve = this._makeSoftSatCurve(10 + (this.store?.fx?.clip2Drive ?? 0) * 50);
+    const c2m = this.store?.fx?.clip2On ? (this.store?.fx?.clip2Mix ?? 0) : 0;
+    this.clip2Dry.gain.value = 1 - c2m * 0.65;
+    this.clip2Wet.gain.value = c2m;
+
+    // 15. Slapback Doubler (ultra-short stereo micro-delay)
+    this.doublerIn = this.ctx.createGain();
+    this.doublerOut = this.ctx.createGain();
+    this.doublerDelay = typeof this.ctx.createDelay === 'function' ? this.ctx.createDelay(0.1) : null;
+    this.doublerWet = this.ctx.createGain();
+    this.doublerWet.gain.value = this.store?.fx?.doublerOn ? (this.store?.fx?.doublerMix ?? 0) * 0.65 : 0;
+    this.doublerIn.connect(this.doublerOut);
+    if (this.doublerDelay) {
+      this.doublerDelay.delayTime.value = this.store?.fx?.doublerTime ?? 0.022;
+      this.doublerIn.connect(this.doublerDelay);
+      this.doublerDelay.connect(this.doublerWet);
+      this.doublerWet.connect(this.doublerOut);
+    }
+
+    // 16. Tape Wow & Flutter (pitch-drift delay line)
+    this.wowIn = this.ctx.createGain();
+    this.wowOut = this.ctx.createGain();
+    this.wowDry = this.ctx.createGain();
+    this.wowWet = this.ctx.createGain();
+    this.wowDelay = typeof this.ctx.createDelay === 'function' ? this.ctx.createDelay(0.05) : null;
+    this.wowLfo = typeof this.ctx.createOscillator === 'function' ? this.ctx.createOscillator() : null;
+    this.wowDepth = this.ctx.createGain();
+    const wm = this.store?.fx?.wowOn ? (this.store?.fx?.wowMix ?? 0) : 0;
+    this.wowDry.gain.value = 1 - wm * 0.7;
+    this.wowWet.gain.value = wm;
+    this.wowIn.connect(this.wowDry);
+    this.wowDry.connect(this.wowOut);
+    if (this.wowDelay && this.wowLfo) {
+      this.wowDelay.delayTime.value = 0.008;
+      this.wowLfo.frequency.value = this.store?.fx?.wowRate ?? 1.1;
+      this.wowDepth.gain.value = this.store?.fx?.wowDepth ?? 0;
+      this.wowLfo.connect(this.wowDepth);
+      this.wowDepth.connect(this.wowDelay.delayTime);
+      this.wowIn.connect(this.wowDelay);
+      this.wowDelay.connect(this.wowWet);
+      this.wowWet.connect(this.wowOut);
+      this.wowLfo.start();
+    }
+
+    // 17. Resonant Auto-Wah (LFO bandpass filter)
+    this.wahIn = this.ctx.createGain();
+    this.wahOut = this.ctx.createGain();
+    this.wahDry = this.ctx.createGain();
+    this.wahWet = this.ctx.createGain();
+    this.wahFilt = this.ctx.createBiquadFilter();
+    this.wahFilt.type = 'bandpass';
+    this.wahFilt.frequency.value = this.store?.fx?.wahFreq ?? 950;
+    this.wahFilt.Q.value = 4.2;
+    this.wahLfo = typeof this.ctx.createOscillator === 'function' ? this.ctx.createOscillator() : null;
+    this.wahDepth = this.ctx.createGain();
+    const wahM = this.store?.fx?.wahOn ? (this.store?.fx?.wahMix ?? 0) : 0;
+    this.wahDry.gain.value = 1 - wahM * 0.55;
+    this.wahWet.gain.value = wahM;
+    this.wahIn.connect(this.wahDry); this.wahDry.connect(this.wahOut);
+    this.wahIn.connect(this.wahFilt); this.wahFilt.connect(this.wahWet); this.wahWet.connect(this.wahOut);
+    if (this.wahLfo) {
+      this.wahLfo.frequency.value = this.store?.fx?.wahRate ?? 1.8;
+      this.wahDepth.gain.value = this.store?.fx?.wahDepth ?? 0;
+      this.wahLfo.connect(this.wahDepth);
+      this.wahDepth.connect(this.wahFilt.frequency);
+      this.wahLfo.start();
+    }
+
+    // 18. Ring Modulator (carrier AM blend)
+    this.ringIn = this.ctx.createGain();
+    this.ringOut = this.ctx.createGain();
+    this.ringDry = this.ctx.createGain();
+    this.ringWet = this.ctx.createGain();
+    this.ringModNode = this.ctx.createGain();
+    this.ringModNode.gain.value = 0;
+    this.ringOsc = typeof this.ctx.createOscillator === 'function' ? this.ctx.createOscillator() : null;
+    const rMix = this.store?.fx?.ringOn ? (this.store?.fx?.ringMix ?? 0) : 0;
+    this.ringDry.gain.value = 1 - rMix * 0.6;
+    this.ringWet.gain.value = rMix;
+    this.ringIn.connect(this.ringDry); this.ringDry.connect(this.ringOut);
+    this.ringIn.connect(this.ringModNode); this.ringModNode.connect(this.ringWet); this.ringWet.connect(this.ringOut);
+    if (this.ringOsc) {
+      this.ringOsc.type = 'sine';
+      this.ringOsc.frequency.value = this.store?.fx?.ringFreq ?? 180;
+      this.ringOsc.connect(this.ringModNode.gain);
+      this.ringOsc.start();
+    }
+
+    // 19. Auto-Pan Stereo (LFO stereo panner)
+    this.autoPanNode = typeof this.ctx.createStereoPanner === 'function' ? this.ctx.createStereoPanner() : null;
+    this.autoPanLfo = typeof this.ctx.createOscillator === 'function' ? this.ctx.createOscillator() : null;
+    this.autoPanDepth = this.ctx.createGain();
+    this.autoPanDepth.gain.value = this.store?.fx?.autopanOn ? (this.store?.fx?.autopanDepth ?? 0) : 0;
+    if (this.autoPanNode && this.autoPanLfo) {
+      this.autoPanNode.pan.value = 0;
+      this.autoPanLfo.frequency.value = this.store?.fx?.autopanRate ?? 1.5;
+      this.autoPanLfo.connect(this.autoPanDepth);
+      this.autoPanDepth.connect(this.autoPanNode.pan);
+      this.autoPanLfo.start();
+    }
+
+    // 20. Bass Mono Maker (dual-band crossover collapsing sub < freq to mono)
+    this.bmIn = this.ctx.createGain();
+    this.bmOut = this.ctx.createGain();
+    this.bmLP = this.ctx.createBiquadFilter();
+    this.bmLP.type = 'lowpass';
+    this.bmLP.frequency.value = this.store?.fx?.bassmonoFreq ?? 110;
+    this.bmHP = this.ctx.createBiquadFilter();
+    this.bmHP.type = 'highpass';
+    this.bmHP.frequency.value = this.store?.fx?.bassmonoFreq ?? 110;
+    this.bmBypass = this.ctx.createGain();
+    this.bmActive = this.ctx.createGain();
+    const bmOn = !!this.store?.fx?.bassmonoOn;
+    this.bmBypass.gain.value = bmOn ? 0 : 1;
+    this.bmActive.gain.value = bmOn ? 1 : 0;
+    this.bmIn.connect(this.bmBypass); this.bmBypass.connect(this.bmOut);
+    this.bmIn.connect(this.bmHP); this.bmHP.connect(this.bmActive);
+    this.bmIn.connect(this.bmLP);
+    if (typeof this.ctx.createChannelSplitter === 'function' && typeof this.ctx.createChannelMerger === 'function') {
+      const bmSp = this.ctx.createChannelSplitter(2);
+      const bmMg = this.ctx.createChannelMerger(2);
+      const mSum = this.ctx.createGain(); mSum.gain.value = 0.5;
+      this.bmLP.connect(bmSp);
+      bmSp.connect(mSum, 0); bmSp.connect(mSum, 1);
+      mSum.connect(bmMg, 0, 0); mSum.connect(bmMg, 0, 1);
+      bmMg.connect(this.bmActive);
+    } else {
+      this.bmLP.connect(this.bmActive);
+    }
+    this.bmActive.connect(this.bmOut);
+
+    // 21. Vinyl Lo-Fi Texture (looping micro-crackle & hiss, muted at 0 when off)
+    this.vinylGain = this.ctx.createGain();
+    this.vinylGain.gain.value = this.store?.fx?.vinylOn ? (this.store?.fx?.vinylLevel ?? 0) * 0.08 : 0;
+    this.vinylFilt = this.ctx.createBiquadFilter();
+    this.vinylFilt.type = 'lowpass';
+    this.vinylFilt.frequency.value = this.store?.fx?.vinylTone ?? 3800;
+    this._startVinylLoop();
+
+    // 22. Output Trim & Polarity Invert
+    this.trimGain = this.ctx.createGain();
+    const tPol = this.store?.fx?.phaseFlip ? -1 : 1;
+    this.trimGain.gain.value = Math.pow(10, (this.store?.fx?.trimDb ?? 0) / 20) * tPol;
+
     this.masterGain = this.ctx.createGain();
     this.masterGain.gain.value = (this.store?.masterVolume ?? 0.88) * 0.9;
 
@@ -137,9 +452,12 @@ export class AudioEngine {
       this.analyser.smoothingTimeConstant = 0.72;
     }
 
+    // Connect master chain
     let last = this.masterCompressor;
     this.eqNodes.forEach((n) => { last.connect(n); last = n; });
-    last.connect(this.warmthInput);
+    last.connect(this.subEnhancer);
+    this.subEnhancer.connect(this.airExciter);
+    this.airExciter.connect(this.warmthInput);
     this.warmthInput.connect(this.warmthDry);
     this.warmthDry.connect(this.warmthOutput);
     if (this.warmthShaper) {
@@ -147,18 +465,79 @@ export class AudioEngine {
       this.warmthShaper.connect(this.warmthWet);
       this.warmthWet.connect(this.warmthOutput);
     }
-    this.warmthOutput.connect(this.masterFilter);
-    this.masterFilter.connect(this.masterLimiter);
+    this.warmthOutput.connect(this.bitInput);
+    this.bitInput.connect(this.bitDry);
+    this.bitDry.connect(this.bitOutput);
+    if (this.bitShaper) {
+      this.bitInput.connect(this.bitShaper);
+      this.bitShaper.connect(this.bitWet);
+      this.bitWet.connect(this.bitOutput);
+    }
+    this.bitOutput.connect(this.masterFilter);
+    this.masterFilter.connect(this.flangerIn);
+    this.flangerOut.connect(this.phaserIn);
+    this.phaserOut.connect(this.tremGain);
     if (this.chorusDelayL && this.chorusDelayR && typeof this.ctx.createChannelMerger === 'function') {
       const cMerger = this.ctx.createChannelMerger(2);
-      this.masterFilter.connect(this.chorusDelayL);
-      this.masterFilter.connect(this.chorusDelayR);
+      this.phaserOut.connect(this.chorusDelayL);
+      this.phaserOut.connect(this.chorusDelayR);
       this.chorusDelayL.connect(cMerger, 0, 0);
       this.chorusDelayR.connect(cMerger, 0, 1);
       cMerger.connect(this.chorusWet);
-      this.chorusWet.connect(this.masterLimiter);
+      this.chorusWet.connect(this.tremGain);
     }
-    this.masterLimiter.connect(this.masterGain);
+    this.tremGain.connect(this.widenerIn);
+    if (typeof this.ctx.createChannelSplitter === 'function' && typeof this.ctx.createChannelMerger === 'function') {
+      const sp = this.ctx.createChannelSplitter(2);
+      const mg = this.ctx.createChannelMerger(2);
+      const lToM = this.ctx.createGain(); lToM.gain.value = 0.5;
+      const rToM = this.ctx.createGain(); rToM.gain.value = 0.5;
+      const lToS = this.ctx.createGain(); lToS.gain.value = 0.5;
+      const rToS = this.ctx.createGain(); rToS.gain.value = -0.5;
+      const sInv = this.ctx.createGain(); sInv.gain.value = -1;
+      this.widenerIn.connect(sp);
+      sp.connect(lToM, 0); sp.connect(rToM, 1);
+      lToM.connect(this.midGain); rToM.connect(this.midGain);
+      sp.connect(lToS, 0); sp.connect(rToS, 1);
+      lToS.connect(this.sideGain); rToS.connect(this.sideGain);
+      this.midGain.connect(mg, 0, 0); this.midGain.connect(mg, 0, 1);
+      this.sideGain.connect(mg, 0, 0);
+      this.sideGain.connect(sInv); sInv.connect(mg, 0, 1);
+      mg.connect(this.widenerOut);
+    } else {
+      this.widenerIn.connect(this.widenerOut);
+    }
+    this.widenerOut.connect(this.rumbleHP);
+    this.rumbleHP.connect(this.midEQ);
+    this.midEQ.connect(this.deEss);
+    this.deEss.connect(this.tiltLow);
+    this.tiltLow.connect(this.tiltHigh);
+    this.tiltHigh.connect(this.transBody);
+    this.transBody.connect(this.transSnap);
+    this.transSnap.connect(this.clip2In);
+    this.clip2In.connect(this.clip2Dry); this.clip2Dry.connect(this.clip2Out);
+    if (this.clip2Shaper) {
+      this.clip2In.connect(this.clip2Shaper);
+      this.clip2Shaper.connect(this.clip2Wet);
+      this.clip2Wet.connect(this.clip2Out);
+    }
+    this.clip2Out.connect(this.doublerIn);
+    this.doublerOut.connect(this.wowIn);
+    this.wowOut.connect(this.wahIn);
+    this.wahOut.connect(this.ringIn);
+    this.ringOut.connect(this.bmIn);
+    if (this.autoPanNode) {
+      this.bmOut.connect(this.autoPanNode);
+      this.autoPanNode.connect(this.masterLimiter);
+    } else {
+      this.bmOut.connect(this.masterLimiter);
+    }
+    if (this.vinylSrc) {
+      this.vinylFilt.connect(this.vinylGain);
+      this.vinylGain.connect(this.masterLimiter);
+    }
+    this.masterLimiter.connect(this.trimGain);
+    this.trimGain.connect(this.masterGain);
     if (this.analyser) {
       this.masterGain.connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
@@ -291,6 +670,37 @@ export class AudioEngine {
       this.delayRet.connect(this.masterCompressor);
       this.setDelayTempo(this.store?.bpm || 140);
     }
+  }
+
+  _startVinylLoop() {
+    if (!this.ctx || typeof this.ctx.createBufferSource !== 'function') return;
+    const sr = this.ctx.sampleRate || 44100;
+    const len = sr * 2;
+    const buf = this.ctx.createBuffer(1, len, sr);
+    const d = buf.getChannelData(0);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      lp = lp * 0.92 + (Math.random() * 2 - 1) * 0.08;
+      const pop = Math.random() < 0.00055 ? (Math.random() * 2 - 1) * 0.9 : 0;
+      d[i] = lp * 0.35 + pop;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(this.vinylFilt);
+    src.start();
+    this.vinylSrc = src;
+  }
+
+  _makeBitcrushCurve(bits = 16) {
+    const n = 512;
+    const curve = new Float32Array(n);
+    const levels = Math.pow(2, Math.max(2, Math.min(16, bits)) - 1);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      curve[i] = Math.round(x * levels) / levels;
+    }
+    return curve;
   }
 
   _makeSoftSatCurve(drive = 18) {
@@ -482,6 +892,356 @@ export class AudioEngine {
     p.gains.forEach((db, idx) => this.setEQBand(idx, db));
   }
 
+  setBitcrushParams({ preset = null, bits, mix, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && BITCRUSH_PRESETS[preset]) {
+      const p = BITCRUSH_PRESETS[preset];
+      bits = p.bits; mix = p.mix; on = preset !== 'off';
+      if (fx) fx.bitPreset = preset;
+    }
+    if (fx) {
+      if (on != null) fx.bitOn = !!on;
+      if (bits != null) fx.bitDepth = bits;
+      if (mix != null) fx.bitMix = mix;
+    }
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime || 0;
+    if (bits != null && this.bitShaper) this.bitShaper.curve = this._makeBitcrushCurve(bits);
+    const effMix = fx?.bitOn ? Math.max(0, Math.min(1, fx?.bitMix ?? 0)) : 0;
+    if (this.bitDry) this._setParam(this.bitDry.gain, 1 - effMix * 0.65, t, 0.02);
+    if (this.bitWet) this._setParam(this.bitWet.gain, effMix, t, 0.02);
+  }
+
+  setFlangerParams({ preset = null, rate, depth, feedback, mix, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && FLANGER_PRESETS[preset]) {
+      const p = FLANGER_PRESETS[preset];
+      rate = p.rate; depth = p.depth; feedback = p.feedback; mix = p.mix; on = preset !== 'off';
+      if (fx) fx.flangerPreset = preset;
+    }
+    if (fx) {
+      if (on != null) fx.flangerOn = !!on;
+      if (rate != null) fx.flangerRate = rate;
+      if (depth != null) fx.flangerDepth = depth;
+      if (feedback != null) fx.flangerFeedback = feedback;
+      if (mix != null) fx.flangerMix = mix;
+    }
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime || 0;
+    if (rate != null && this.flangerLfo) this._setParam(this.flangerLfo.frequency, Math.max(0.05, Math.min(6, rate)), t, 0.02);
+    if (depth != null && this.flangerDepth) this._setParam(this.flangerDepth.gain, Math.max(0, Math.min(0.008, depth)), t, 0.02);
+    if (feedback != null && this.flangerFb) this._setParam(this.flangerFb.gain, Math.max(0, Math.min(0.85, feedback)), t, 0.02);
+    if (this.flangerWet) this._setParam(this.flangerWet.gain, fx?.flangerOn ? (fx?.flangerMix ?? 0) * 0.65 : 0, t, 0.02);
+  }
+
+  setPhaserParams({ preset = null, rate, depth, mix, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && PHASER_PRESETS[preset]) {
+      const p = PHASER_PRESETS[preset];
+      rate = p.rate; depth = p.depth; mix = p.mix; on = preset !== 'off';
+      if (fx) fx.phaserPreset = preset;
+    }
+    if (fx) {
+      if (on != null) fx.phaserOn = !!on;
+      if (rate != null) fx.phaserRate = rate;
+      if (depth != null) fx.phaserDepth = depth;
+      if (mix != null) fx.phaserMix = mix;
+    }
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime || 0;
+    if (rate != null && this.phaserLfo) this._setParam(this.phaserLfo.frequency, Math.max(0.05, Math.min(8, rate)), t, 0.02);
+    if (depth != null && this.phaserDepth) this._setParam(this.phaserDepth.gain, Math.max(0, Math.min(2000, depth)), t, 0.02);
+    if (this.phaserWet) this._setParam(this.phaserWet.gain, fx?.phaserOn ? (fx?.phaserMix ?? 0) * 0.72 : 0, t, 0.02);
+  }
+
+  setTremoloParams({ preset = null, rate, depth, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && TREMOLO_PRESETS[preset]) {
+      const p = TREMOLO_PRESETS[preset];
+      rate = p.rate; depth = p.depth; on = preset !== 'off';
+      if (fx) fx.tremPreset = preset;
+    }
+    if (fx) {
+      if (on != null) fx.tremOn = !!on;
+      if (rate != null) fx.tremRate = rate;
+      if (depth != null) fx.tremDepth = depth;
+    }
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime || 0;
+    if (rate != null && this.tremLfo) this._setParam(this.tremLfo.frequency, Math.max(0.1, Math.min(16, rate)), t, 0.02);
+    if (this.tremDepth) this._setParam(this.tremDepth.gain, fx?.tremOn ? Math.max(0, Math.min(1, fx?.tremDepth ?? 0)) * 0.45 : 0, t, 0.02);
+  }
+
+  setWidthParams({ preset = null, width, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && WIDTH_PRESETS[preset]) {
+      width = WIDTH_PRESETS[preset].width; on = true;
+      if (fx) fx.widthPreset = preset;
+    }
+    if (fx) {
+      if (on != null) fx.widthOn = !!on;
+      if (width != null) fx.widthAmount = width;
+    }
+    if (!this.ctx || !this.sideGain) return;
+    const t = this.ctx.currentTime || 0;
+    this._setParam(this.sideGain.gain, fx?.widthOn !== false ? Math.max(0, Math.min(2.0, fx?.widthAmount ?? 1.0)) : 1.0, t, 0.02);
+  }
+
+  setSubParams({ preset = null, freq, gain, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && SUB_PRESETS[preset]) {
+      const p = SUB_PRESETS[preset];
+      freq = p.freq; gain = p.gain; on = preset !== 'off';
+      if (fx) fx.subPreset = preset;
+    }
+    if (fx) {
+      if (on != null) fx.subOn = !!on;
+      if (freq != null) fx.subFreq = freq;
+      if (gain != null) fx.subGain = gain;
+    }
+    if (!this.ctx || !this.subEnhancer) return;
+    const t = this.ctx.currentTime || 0;
+    if (freq != null) this._setParam(this.subEnhancer.frequency, Math.max(35, Math.min(140, freq)), t, 0.02);
+    this._setParam(this.subEnhancer.gain, fx?.subOn ? Math.max(0, Math.min(10, fx?.subGain ?? 0)) : 0, t, 0.02);
+  }
+
+  setAirParams({ preset = null, freq, gain, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && AIR_PRESETS[preset]) {
+      const p = AIR_PRESETS[preset];
+      freq = p.freq; gain = p.gain; on = preset !== 'off';
+      if (fx) fx.airPreset = preset;
+    }
+    if (fx) {
+      if (on != null) fx.airOn = !!on;
+      if (freq != null) fx.airFreq = freq;
+      if (gain != null) fx.airGain = gain;
+    }
+    if (!this.ctx || !this.airExciter) return;
+    const t = this.ctx.currentTime || 0;
+    if (freq != null) this._setParam(this.airExciter.frequency, Math.max(3500, Math.min(16000, freq)), t, 0.02);
+    this._setParam(this.airExciter.gain, fx?.airOn ? Math.max(0, Math.min(10, fx?.airGain ?? 0)) : 0, t, 0.02);
+  }
+
+  setLimiterParams({ preset = null, ceiling, release, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && LIMITER_PRESETS[preset]) {
+      const p = LIMITER_PRESETS[preset];
+      ceiling = p.ceiling; release = p.release; on = true;
+      if (fx) fx.limiterPreset = preset;
+    }
+    if (fx) {
+      if (on != null) fx.limiterOn = !!on;
+      if (ceiling != null) fx.limiterCeiling = ceiling;
+      if (release != null) fx.limiterRelease = release;
+    }
+    if (!this.ctx || !this.masterLimiter) return;
+    const t = this.ctx.currentTime || 0;
+    if (fx?.limiterOn === false) {
+      this._setParam(this.masterLimiter.threshold, 0, t, 0.02);
+      this._setParam(this.masterLimiter.ratio, 1, t, 0.02);
+    } else {
+      this._setParam(this.masterLimiter.threshold, Math.max(-12, Math.min(0, fx?.limiterCeiling ?? -1.0)), t, 0.02);
+      this._setParam(this.masterLimiter.ratio, 20.0, t, 0.02);
+      this._setParam(this.masterLimiter.release, Math.max(0.015, Math.min(0.4, fx?.limiterRelease ?? 0.06)), t, 0.02);
+    }
+  }
+
+  setAutoPanParams({ preset = null, rate, depth, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && AUTOPAN_PRESETS[preset]) {
+      const p = AUTOPAN_PRESETS[preset]; rate = p.rate; depth = p.depth; on = preset !== 'off';
+      if (fx) fx.autopanPreset = preset;
+    }
+    if (fx) { if (on != null) fx.autopanOn = !!on; if (rate != null) fx.autopanRate = rate; if (depth != null) fx.autopanDepth = depth; }
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime || 0;
+    if (rate != null && this.autoPanLfo) this._setParam(this.autoPanLfo.frequency, Math.max(0.1, Math.min(14, rate)), t, 0.02);
+    if (this.autoPanDepth) this._setParam(this.autoPanDepth.gain, fx?.autopanOn ? Math.max(0, Math.min(1, fx?.autopanDepth ?? 0)) : 0, t, 0.02);
+  }
+
+  setRingModParams({ preset = null, freq, mix, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && RINGMOD_PRESETS[preset]) {
+      const p = RINGMOD_PRESETS[preset]; freq = p.freq; mix = p.mix; on = preset !== 'off';
+      if (fx) fx.ringPreset = preset;
+    }
+    if (fx) { if (on != null) fx.ringOn = !!on; if (freq != null) fx.ringFreq = freq; if (mix != null) fx.ringMix = mix; }
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime || 0;
+    if (freq != null && this.ringOsc) this._setParam(this.ringOsc.frequency, Math.max(20, Math.min(1600, freq)), t, 0.02);
+    const m = fx?.ringOn ? Math.max(0, Math.min(1, fx?.ringMix ?? 0)) : 0;
+    if (this.ringDry) this._setParam(this.ringDry.gain, 1 - m * 0.6, t, 0.02);
+    if (this.ringWet) this._setParam(this.ringWet.gain, m, t, 0.02);
+  }
+
+  setAutoWahParams({ preset = null, rate, freq, depth, mix, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && AUTOWAH_PRESETS[preset]) {
+      const p = AUTOWAH_PRESETS[preset]; rate = p.rate; freq = p.freq; depth = p.depth; mix = p.mix; on = preset !== 'off';
+      if (fx) fx.wahPreset = preset;
+    }
+    if (fx) { if (on != null) fx.wahOn = !!on; if (rate != null) fx.wahRate = rate; if (freq != null) fx.wahFreq = freq; if (depth != null) fx.wahDepth = depth; if (mix != null) fx.wahMix = mix; }
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime || 0;
+    if (rate != null && this.wahLfo) this._setParam(this.wahLfo.frequency, Math.max(0.1, Math.min(8, rate)), t, 0.02);
+    if (freq != null && this.wahFilt) this._setParam(this.wahFilt.frequency, Math.max(200, Math.min(4000, freq)), t, 0.02);
+    if (this.wahDepth) this._setParam(this.wahDepth.gain, fx?.wahOn ? Math.max(0, Math.min(2000, fx?.wahDepth ?? 0)) : 0, t, 0.02);
+    const m = fx?.wahOn ? Math.max(0, Math.min(1, fx?.wahMix ?? 0)) : 0;
+    if (this.wahDry) this._setParam(this.wahDry.gain, 1 - m * 0.55, t, 0.02);
+    if (this.wahWet) this._setParam(this.wahWet.gain, m, t, 0.02);
+  }
+
+  setDoublerParams({ preset = null, time, mix, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && DOUBLER_PRESETS[preset]) {
+      const p = DOUBLER_PRESETS[preset]; time = p.time; mix = p.mix; on = preset !== 'off';
+      if (fx) fx.doublerPreset = preset;
+    }
+    if (fx) { if (on != null) fx.doublerOn = !!on; if (time != null) fx.doublerTime = time; if (mix != null) fx.doublerMix = mix; }
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime || 0;
+    if (time != null && this.doublerDelay) this._setParam(this.doublerDelay.delayTime, Math.max(0.008, Math.min(0.06, time)), t, 0.02);
+    if (this.doublerWet) this._setParam(this.doublerWet.gain, fx?.doublerOn ? (fx?.doublerMix ?? 0) * 0.65 : 0, t, 0.02);
+  }
+
+  setWowParams({ preset = null, rate, depth, mix, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && WOW_PRESETS[preset]) {
+      const p = WOW_PRESETS[preset]; rate = p.rate; depth = p.depth; mix = p.mix; on = preset !== 'off';
+      if (fx) fx.wowPreset = preset;
+    }
+    if (fx) { if (on != null) fx.wowOn = !!on; if (rate != null) fx.wowRate = rate; if (depth != null) fx.wowDepth = depth; if (mix != null) fx.wowMix = mix; }
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime || 0;
+    if (rate != null && this.wowLfo) this._setParam(this.wowLfo.frequency, Math.max(0.1, Math.min(5, rate)), t, 0.02);
+    if (this.wowDepth) this._setParam(this.wowDepth.gain, fx?.wowOn ? Math.max(0, Math.min(0.006, fx?.wowDepth ?? 0)) : 0, t, 0.02);
+    const m = fx?.wowOn ? Math.max(0, Math.min(1, fx?.wowMix ?? 0)) : 0;
+    if (this.wowDry) this._setParam(this.wowDry.gain, 1 - m * 0.7, t, 0.02);
+    if (this.wowWet) this._setParam(this.wowWet.gain, m, t, 0.02);
+  }
+
+  setVinylParams({ preset = null, level, tone, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && VINYL_PRESETS[preset]) {
+      const p = VINYL_PRESETS[preset]; level = p.level; tone = p.tone; on = preset !== 'off';
+      if (fx) fx.vinylPreset = preset;
+    }
+    if (fx) { if (on != null) fx.vinylOn = !!on; if (level != null) fx.vinylLevel = level; if (tone != null) fx.vinylTone = tone; }
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime || 0;
+    if (tone != null && this.vinylFilt) this._setParam(this.vinylFilt.frequency, Math.max(800, Math.min(10000, tone)), t, 0.02);
+    if (this.vinylGain) this._setParam(this.vinylGain.gain, fx?.vinylOn ? Math.max(0, Math.min(1, fx?.vinylLevel ?? 0)) * 0.08 : 0, t, 0.03);
+  }
+
+  setDeEssParams({ preset = null, freq, cut, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && DEESS_PRESETS[preset]) {
+      const p = DEESS_PRESETS[preset]; freq = p.freq; cut = p.cut; on = preset !== 'off';
+      if (fx) fx.deessPreset = preset;
+    }
+    if (fx) { if (on != null) fx.deessOn = !!on; if (freq != null) fx.deessFreq = freq; if (cut != null) fx.deessCut = cut; }
+    if (!this.ctx || !this.deEss) return;
+    const t = this.ctx.currentTime || 0;
+    if (freq != null) this._setParam(this.deEss.frequency, Math.max(3500, Math.min(12000, freq)), t, 0.02);
+    this._setParam(this.deEss.gain, fx?.deessOn ? Math.max(-12, Math.min(0, fx?.deessCut ?? 0)) : 0, t, 0.02);
+  }
+
+  setMidEQParams({ preset = null, freq, gain, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && MIDEQ_PRESETS[preset]) {
+      const p = MIDEQ_PRESETS[preset]; freq = p.freq; gain = p.gain; on = preset !== 'off';
+      if (fx) fx.mideqPreset = preset;
+    }
+    if (fx) { if (on != null) fx.mideqOn = !!on; if (freq != null) fx.mideqFreq = freq; if (gain != null) fx.mideqGain = gain; }
+    if (!this.ctx || !this.midEQ) return;
+    const t = this.ctx.currentTime || 0;
+    if (freq != null) this._setParam(this.midEQ.frequency, Math.max(200, Math.min(5000, freq)), t, 0.02);
+    this._setParam(this.midEQ.gain, fx?.mideqOn ? Math.max(-10, Math.min(10, fx?.mideqGain ?? 0)) : 0, t, 0.02);
+  }
+
+  setRumbleParams({ preset = null, freq, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && RUMBLE_PRESETS[preset]) {
+      freq = RUMBLE_PRESETS[preset].freq; on = preset !== 'off';
+      if (fx) fx.rumblePreset = preset;
+    }
+    if (fx) { if (on != null) fx.rumbleOn = !!on; if (freq != null) fx.rumbleFreq = freq; }
+    if (!this.ctx || !this.rumbleHP) return;
+    this._setParam(this.rumbleHP.frequency, fx?.rumbleOn ? Math.max(18, Math.min(200, fx?.rumbleFreq ?? 28)) : 12, this.ctx.currentTime || 0, 0.02);
+  }
+
+  setTiltParams({ preset = null, amount, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && TILT_PRESETS[preset]) {
+      amount = TILT_PRESETS[preset].amount; on = preset !== 'flat';
+      if (fx) fx.tiltPreset = preset;
+    }
+    if (fx) { if (on != null) fx.tiltOn = !!on; if (amount != null) fx.tiltAmount = amount; }
+    if (!this.ctx) return;
+    const a = fx?.tiltOn ? Math.max(-8, Math.min(8, fx?.tiltAmount ?? 0)) : 0;
+    if (this.tiltLow) this._setParam(this.tiltLow.gain, -a, this.ctx.currentTime || 0, 0.02);
+    if (this.tiltHigh) this._setParam(this.tiltHigh.gain, a, this.ctx.currentTime || 0, 0.02);
+  }
+
+  setBassMonoParams({ preset = null, freq, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && BASSMONO_PRESETS[preset]) {
+      freq = BASSMONO_PRESETS[preset].freq; on = preset !== 'off';
+      if (fx) fx.bassmonoPreset = preset;
+    }
+    if (fx) { if (on != null) fx.bassmonoOn = !!on; if (freq != null) fx.bassmonoFreq = freq; }
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime || 0;
+    if (freq != null) {
+      if (this.bmLP) this._setParam(this.bmLP.frequency, Math.max(50, Math.min(260, freq)), t, 0.02);
+      if (this.bmHP) this._setParam(this.bmHP.frequency, Math.max(50, Math.min(260, freq)), t, 0.02);
+    }
+    if (this.bmBypass) this._setParam(this.bmBypass.gain, fx?.bassmonoOn ? 0 : 1, t, 0.02);
+    if (this.bmActive) this._setParam(this.bmActive.gain, fx?.bassmonoOn ? 1 : 0, t, 0.02);
+  }
+
+  setTransientParams({ preset = null, snap, body, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && TRANSIENT_PRESETS[preset]) {
+      const p = TRANSIENT_PRESETS[preset]; snap = p.snap; body = p.body; on = preset !== 'off';
+      if (fx) fx.transPreset = preset;
+    }
+    if (fx) { if (on != null) fx.transOn = !!on; if (snap != null) fx.transSnap = snap; if (body != null) fx.transBody = body; }
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime || 0;
+    if (this.transSnap) this._setParam(this.transSnap.gain, fx?.transOn ? Math.max(-8, Math.min(8, fx?.transSnap ?? 0)) : 0, t, 0.02);
+    if (this.transBody) this._setParam(this.transBody.gain, fx?.transOn ? Math.max(-8, Math.min(8, fx?.transBody ?? 0)) : 0, t, 0.02);
+  }
+
+  setClip2Params({ preset = null, drive, mix, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && CLIPPER2_PRESETS[preset]) {
+      const p = CLIPPER2_PRESETS[preset]; drive = p.drive; mix = p.mix; on = preset !== 'off';
+      if (fx) fx.clip2Preset = preset;
+    }
+    if (fx) { if (on != null) fx.clip2On = !!on; if (drive != null) fx.clip2Drive = drive; if (mix != null) fx.clip2Mix = mix; }
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime || 0;
+    if (drive != null && this.clip2Shaper) this.clip2Shaper.curve = this._makeSoftSatCurve(10 + drive * 50);
+    const m = fx?.clip2On ? Math.max(0, Math.min(1, fx?.clip2Mix ?? 0)) : 0;
+    if (this.clip2Dry) this._setParam(this.clip2Dry.gain, 1 - m * 0.65, t, 0.02);
+    if (this.clip2Wet) this._setParam(this.clip2Wet.gain, m, t, 0.02);
+  }
+
+  setTrimParams({ preset = null, db, flip, on } = {}) {
+    const fx = this.store?.fx;
+    if (preset && TRIM_PRESETS[preset]) {
+      const p = TRIM_PRESETS[preset]; db = p.db; flip = p.flip; on = true;
+      if (fx) fx.trimPreset = preset;
+    }
+    if (fx) { if (on != null) fx.trimOn = !!on; if (db != null) fx.trimDb = db; if (flip != null) fx.phaseFlip = !!flip; }
+    if (!this.ctx || !this.trimGain) return;
+    const pol = fx?.phaseFlip ? -1 : 1;
+    const gain = fx?.trimOn !== false ? Math.pow(10, Math.max(-12, Math.min(6, fx?.trimDb ?? 0)) / 20) * pol : 1;
+    this._setParam(this.trimGain.gain, gain, this.ctx.currentTime || 0, 0.02);
+  }
+
   applyMasterChainPreset(presetKey) {
     const mc = MASTER_CHAIN_PRESETS[presetKey];
     if (!mc) return false;
@@ -493,6 +1253,14 @@ export class AudioEngine {
     this.setChorusParams({ preset: mc.chorus });
     this.setMasterFilter({ preset: mc.filter });
     this.setEQPreset(mc.eq);
+    if (mc.bit) this.setBitcrushParams({ preset: mc.bit });
+    if (mc.flanger) this.setFlangerParams({ preset: mc.flanger });
+    if (mc.phaser) this.setPhaserParams({ preset: mc.phaser });
+    if (mc.trem) this.setTremoloParams({ preset: mc.trem });
+    if (mc.width) this.setWidthParams({ preset: mc.width });
+    if (mc.sub) this.setSubParams({ preset: mc.sub });
+    if (mc.air) this.setAirParams({ preset: mc.air });
+    if (mc.limiter) this.setLimiterParams({ preset: mc.limiter });
     this.store?.emit('mixer-changed');
     return true;
   }
@@ -514,6 +1282,13 @@ export class AudioEngine {
     eqHigh.type = 'highshelf';
     eqHigh.frequency.value = 6500;
 
+    const lpf = this.ctx.createBiquadFilter();
+    lpf.type = 'lowpass';
+    lpf.frequency.value = 18000;
+
+    const driveShaper = typeof this.ctx.createWaveShaper === 'function' ? this.ctx.createWaveShaper() : null;
+    if (driveShaper) driveShaper.curve = getSatCurve(2);
+
     const gain = this.ctx.createGain();
     const muteGate = this.ctx.createGain();
     const pan = typeof this.ctx.createStereoPanner === 'function' ? this.ctx.createStereoPanner() : null;
@@ -526,7 +1301,13 @@ export class AudioEngine {
     input.connect(eqLow);
     eqLow.connect(eqMid);
     eqMid.connect(eqHigh);
-    eqHigh.connect(gain);
+    eqHigh.connect(lpf);
+    if (driveShaper) {
+      lpf.connect(driveShaper);
+      driveShaper.connect(gain);
+    } else {
+      lpf.connect(gain);
+    }
     gain.connect(muteGate);
     const postPan = pan || muteGate;
     if (pan) muteGate.connect(pan);
@@ -548,7 +1329,7 @@ export class AudioEngine {
       delaySend.connect(this.delaySendBus);
     }
 
-    this.tracks[key] = { input, eqLow, eqMid, eqHigh, gain, muteGate, pan, analyser, reverbSend, delaySend };
+    this.tracks[key] = { input, eqLow, eqMid, eqHigh, lpf, driveShaper, gain, muteGate, pan, analyser, reverbSend, delaySend };
     return this.tracks[key];
   }
 
@@ -568,6 +1349,8 @@ export class AudioEngine {
       this._setParam(tr.eqLow.gain, ch.eq?.low || 0, t, 0.02);
       this._setParam(tr.eqMid.gain, ch.eq?.mid || 0, t, 0.02);
       this._setParam(tr.eqHigh.gain, ch.eq?.high || 0, t, 0.02);
+      if (tr.lpf) this._setParam(tr.lpf.frequency, Math.max(180, Math.min(20000, ch.filterFreq ?? 18000)), t, 0.02);
+      if (tr.driveShaper) tr.driveShaper.curve = getSatCurve(Math.max(0.5, (ch.drive || 0) * 32));
     });
   }
 
@@ -638,7 +1421,9 @@ export class AudioEngine {
     const dest = this._getRouteDest(trackIdx, opts);
     if (!dest) return;
 
-    const isDrum = ch.type === 'drum' || /^(kick|rim|shaker|cowbell|conga|snare|clap|hihat|hi-hat|open|hat|tom)/.test(inst);
+    const isDrum = ch.type === 'drum' || /^(kick|rim|shaker|cowbell|conga|snare|clap|hihat|hi-hat|open|hat|tom|sub_drop|riser|crash|rev_swell|vinyl|laser|impact|whoosh)/.test(inst);
+    const pitchRatio = Math.pow(2, (ch.pitchShift || 0) / 12);
+    const decayScale = Math.max(0.25, Math.min(2.5, ch.decayScale ?? 1.0));
     if (isDrum && inst !== '808') {
       const isClosedHat = !inst.includes('open') && inst !== 'hi-hat o' && (inst.includes('hat') || inst === 'hihat');
       if (isClosedHat && this._activeOpenHihat && this._activeOpenHihat.endAt > t) {
@@ -651,13 +1436,13 @@ export class AudioEngine {
         this._activeOpenHihat = null;
       }
       return triggerRealisticDrum(this.ctx, dest, inst, t, vel, {
-        freq: opts.midi ? midiToFreq(opts.midi) : undefined,
+        freq: (opts.midi ? midiToFreq(opts.midi) : 238) * pitchRatio,
         onOpenHat: (handle) => { this._activeOpenHihat = handle; },
       });
     }
 
     if (inst === '808') {
-      return this._play808(t, vel, opts.freq || midiToFreq(opts.midi || 36), opts.duration || 0.48, !!opts.slide, trackIdx, opts);
+      return this._play808(t, vel, (opts.freq || midiToFreq(opts.midi || 36)) * pitchRatio, (opts.duration || 0.48) * decayScale, !!opts.slide, trackIdx, opts);
     }
 
     const defaultMidi = ['bass', 'acid', 'funk_bass', 'reese', 'upright'].some((k) => inst.includes(k)) ? 36 : 60;
@@ -666,8 +1451,8 @@ export class AudioEngine {
       dest,
       t,
       vel,
-      opts.freq || midiToFreq(opts.midi || defaultMidi),
-      opts.duration || 0.38,
+      (opts.freq || midiToFreq(opts.midi || defaultMidi)) * pitchRatio,
+      (opts.duration || 0.38) * decayScale,
       inst || 'rhodes',
       opts
     );

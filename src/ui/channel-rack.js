@@ -277,6 +277,100 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
     });
   }
 
+  function renderInspector() {
+    const box = document.getElementById('rack-sound-inspector');
+    if (!box) return;
+    const idx = Math.max(0, Math.min(store.channels.length - 1, store.selectedChannelIdx || 0));
+    const ch = store.channels[idx];
+    if (!ch) { box.innerHTML = ''; return; }
+
+    box.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'inspector-head';
+    const title = document.createElement('strong');
+    title.textContent = `SOUND: ${ch.name}`;
+
+    const voiceSel = document.createElement('select');
+    voiceSel.id = 'insp-voice-select';
+    voiceSel.className = 'tb-select';
+    voiceSel.setAttribute('aria-label', 'Channel Instrument Voice');
+    INSTRUMENT_PRESETS.forEach((p) => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = `${p.name} (${p.category})`;
+      voiceSel.appendChild(opt);
+    });
+    voiceSel.value = ch.instrument || 'kick';
+    voiceSel.addEventListener('change', () => {
+      const preset = INSTRUMENT_PRESETS.find((p) => p.id === voiceSel.value);
+      if (!preset) return;
+      store.pushUndo(`Swap ${ch.name} Voice`);
+      ch.instrument = preset.id;
+      ch.type = preset.type;
+      ch.color = preset.color;
+      engine.syncTracksFromStore();
+      store.emit('channels-changed');
+      showToast(`${ch.name} -> ${preset.name}`, 'ok');
+    });
+
+    const testBtn = document.createElement('button');
+    testBtn.type = 'button';
+    testBtn.id = 'insp-test-btn';
+    testBtn.className = 'pane-action-btn accent';
+    testBtn.textContent = 'Test';
+    testBtn.addEventListener('click', async () => {
+      await engine.resume();
+      engine.triggerChannel(ch, engine.ctx?.currentTime || 0, 0.9, {
+        trackIdx: idx,
+        midi: ch.notes?.[0]?.midi || (ch.type === 'drum' ? 60 : (ch.instrument === '808' ? 36 : 60)),
+        duration: 0.45,
+      });
+    });
+
+    head.append(title, voiceSel, testBtn);
+
+    const grid = document.createElement('div');
+    grid.className = 'inspector-grid';
+
+    const mkCtrl = (label, id, min, max, step, val, fmt, onChange) => {
+      const wrap = document.createElement('label');
+      wrap.className = 'insp-ctrl';
+      const top = document.createElement('div');
+      top.className = 'insp-ctrl-top';
+      const sp = document.createElement('span');
+      sp.textContent = label;
+      const out = document.createElement('output');
+      out.textContent = fmt(val);
+      top.append(sp, out);
+      const inp = document.createElement('input');
+      inp.type = 'range';
+      inp.id = id;
+      inp.className = 'studio-slider';
+      inp.min = String(min);
+      inp.max = String(max);
+      inp.step = String(step);
+      inp.value = String(val);
+      inp.addEventListener('input', () => {
+        const num = Number(inp.value);
+        out.textContent = fmt(num);
+        onChange(num);
+      });
+      wrap.append(top, inp);
+      return wrap;
+    };
+
+    const fmtHz = (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`);
+    grid.append(
+      mkCtrl('PITCH', 'insp-pitch', -12, 12, 1, ch.pitchShift || 0, (v) => `${v > 0 ? '+' : ''}${Math.round(v)}st`, (v) => { ch.pitchShift = v; }),
+      mkCtrl('CUT', 'insp-cutoff', 200, 18000, 100, ch.filterFreq ?? 18000, fmtHz, (v) => { ch.filterFreq = v; engine.syncTracksFromStore(); }),
+      mkCtrl('DECAY', 'insp-decay', 0.3, 2.5, 0.05, ch.decayScale ?? 1.0, (v) => `${v.toFixed(1)}x`, (v) => { ch.decayScale = v; }),
+      mkCtrl('DRIVE', 'insp-drive', 0, 1, 0.02, ch.drive || 0, (v) => `${Math.round(v * 100)}%`, (v) => { ch.drive = v; engine.syncTracksFromStore(); }),
+      mkCtrl('REV', 'insp-rev', 0, 1, 0.02, ch.reverbSend || 0, (v) => `${Math.round(v * 100)}%`, (v) => { ch.reverbSend = v; engine.syncTracksFromStore(); }),
+      mkCtrl('DLY', 'insp-dly', 0, 1, 0.02, ch.delaySend || 0, (v) => `${Math.round(v * 100)}%`, (v) => { ch.delaySend = v; engine.syncTracksFromStore(); }),
+    );
+    box.append(head, grid);
+  }
+
   function updatePlayhead(step) {
     const pads = rowsContainer.querySelectorAll('.step-pad');
     pads.forEach((pad) => {
@@ -285,12 +379,13 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
   }
 
   engine.onStep((step) => updatePlayhead(step));
-  store.on('rack-changed', render);
-  store.on('channels-changed', render);
-  store.on('pattern-changed', render);
-  store.on('mixer-changed', render);
-  store.on('reset', render);
+  store.on('rack-changed', () => { render(); renderInspector(); });
+  store.on('channels-changed', () => { render(); renderInspector(); });
+  store.on('pattern-changed', () => { render(); renderInspector(); });
+  store.on('mixer-changed', () => { render(); renderInspector(); });
+  store.on('reset', () => { render(); renderInspector(); });
 
   render();
-  return { render };
+  renderInspector();
+  return { render, renderInspector };
 }

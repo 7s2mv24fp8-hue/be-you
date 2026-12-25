@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="favicon.ico">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="css/studio.css?v=20261221b">
+  <link rel="stylesheet" href="css/studio.css?v=20261226b">
 </head>
 <body>
   <div id="app-shell">
@@ -146,6 +146,7 @@
             <option value="orch">Orchestral</option>
             <option value="world">World &amp; Folk</option>
             <option value="synth">Synths &amp; Leads</option>
+            <option value="sfx">SFX &amp; Impacts</option>
             <option value="racks">Era Rack Packs</option>
           </select>
         </div>
@@ -167,6 +168,7 @@
           </div>
         </div>
         <div id="rack-rows" class="rack-scroll" role="list"></div>
+        <div id="rack-sound-inspector" class="sound-inspector" aria-label="Selected Sound Controls"></div>
       </section>
 
       <!-- Floating Window: Piano Roll -->
@@ -479,73 +481,23 @@
         </div>
       </section>
 
-      <!-- Floating Window: Studio FX Rack & Presets -->
-      <section id="panel-fx-rack" class="work-panel float-win" aria-label="Studio FX Rack and Presets" hidden>
+      <!-- Floating Window: Studio FX Rack & 28 Plugins -->
+      <section id="panel-fx-rack" class="work-panel float-win" aria-label="Studio FX Rack and Plugins" hidden>
         <div id="fx-win-head" class="pane-header float-win-head" title="Drag to move Studio FX Rack">
           <div class="pane-title-row">
-            <h2 class="pane-title">Studio FX Rack &amp; Presets</h2>
+            <h2 class="pane-title">Studio FX Rack (28 Plugins)</h2>
+            <span id="fx-master-meter" class="hw-badge">PK 0%</span>
             <select id="fx-master-preset" class="tb-select" aria-label="All-in-One Master Chain Preset"></select>
             <select id="fx-eq-preset" class="tb-select" aria-label="Parametric EQ Preset"></select>
+            <button type="button" id="fx-reset-all" class="pane-action-btn" title="Reset All 28 Plugins">Reset FX</button>
           </div>
           <button type="button" class="pane-action-btn win-close-btn" data-win-close aria-label="Close FX Rack">x</button>
         </div>
-
-        <div class="fx-rack-grid">
-          <div class="rack-fx-card fx-unit">
-            <div class="rack-fx-head">
-              <h3>Studio Reverb</h3>
-              <select id="fx-reverb-preset" class="tb-select" aria-label="Studio Reverb Preset"></select>
-            </div>
-            <label class="fx-slider-row" for="fx-reverb-decay"><span>Decay</span><input type="range" id="fx-reverb-decay" class="studio-slider" min="0.3" max="5.5" step="0.05" value="1.9"><output id="fx-reverb-decay-out">1.9s</output></label>
-            <label class="fx-slider-row" for="fx-reverb-damp"><span>Damp</span><input type="range" id="fx-reverb-damp" class="studio-slider" min="600" max="14000" step="100" value="5200"><output id="fx-reverb-damp-out">5.2k</output></label>
-            <label class="fx-slider-row" for="fx-reverb-mix"><span>Wet</span><input type="range" id="fx-reverb-mix" class="studio-slider" min="0" max="1" step="0.01" value="0.62"><output id="fx-reverb-mix-out">62%</output></label>
-          </div>
-
-          <div class="rack-fx-card fx-unit">
-            <div class="rack-fx-head">
-              <h3>Studio Delay</h3>
-              <select id="fx-delay-preset" class="tb-select" aria-label="Studio Delay Preset"></select>
-            </div>
-            <label class="fx-slider-row" for="fx-delay-fb"><span>Fdbk</span><input type="range" id="fx-delay-fb" class="studio-slider" min="0" max="0.82" step="0.01" value="0.34"><output id="fx-delay-fb-out">34%</output></label>
-            <label class="fx-slider-row" for="fx-delay-tone"><span>Tone</span><input type="range" id="fx-delay-tone" class="studio-slider" min="500" max="10000" step="100" value="2800"><output id="fx-delay-tone-out">2.8k</output></label>
-            <label class="fx-slider-row" for="fx-delay-mix"><span>Wet</span><input type="range" id="fx-delay-mix" class="studio-slider" min="0" max="1" step="0.01" value="0.55"><output id="fx-delay-mix-out">55%</output></label>
-          </div>
-
-          <div class="rack-fx-card fx-unit">
-            <div class="rack-fx-head">
-              <h3>Studio Compressor</h3>
-              <select id="fx-comp-preset" class="tb-select" aria-label="Studio Compressor Preset"></select>
-            </div>
-            <label class="fx-slider-row" for="fx-comp-thresh"><span>Thresh</span><input type="range" id="fx-comp-thresh" class="studio-slider" min="-36" max="0" step="1" value="-10"><output id="fx-comp-thresh-out">-10dB</output></label>
-            <label class="fx-slider-row" for="fx-comp-ratio"><span>Ratio</span><input type="range" id="fx-comp-ratio" class="studio-slider" min="1" max="16" step="0.5" value="3.5"><output id="fx-comp-ratio-out">3.5:1</output></label>
-          </div>
-
-          <div class="rack-fx-card fx-unit">
-            <div class="rack-fx-head">
-              <h3>Soft Clipper / Tape</h3>
-              <select id="fx-warmth-preset" class="tb-select" aria-label="Soft Clipper and Tape Preset"></select>
-            </div>
-            <label class="fx-slider-row" for="fx-warmth-amt"><span>Drive</span><input type="range" id="fx-warmth-amt" class="studio-slider" min="0" max="1" step="0.01" value="0.22"><output id="fx-warmth-amt-out">22%</output></label>
-          </div>
-
-          <div class="rack-fx-card fx-unit">
-            <div class="rack-fx-head">
-              <h3>Studio Chorus</h3>
-              <select id="fx-chorus-preset" class="tb-select" aria-label="Studio Chorus Preset"></select>
-            </div>
-            <label class="fx-slider-row" for="fx-chorus-rate"><span>Rate</span><input type="range" id="fx-chorus-rate" class="studio-slider" min="0.1" max="6" step="0.1" value="0.9"><output id="fx-chorus-rate-out">0.9Hz</output></label>
-            <label class="fx-slider-row" for="fx-chorus-mix"><span>Mix</span><input type="range" id="fx-chorus-mix" class="studio-slider" min="0" max="0.85" step="0.01" value="0.24"><output id="fx-chorus-mix-out">24%</output></label>
-          </div>
-
-          <div class="rack-fx-card fx-unit">
-            <div class="rack-fx-head">
-              <h3>Master Filter</h3>
-              <select id="fx-filter-preset" class="tb-select" aria-label="Master Filter Preset"></select>
-            </div>
-            <label class="fx-slider-row" for="fx-filter-freq"><span>Cut</span><input type="range" id="fx-filter-freq" class="studio-slider" min="120" max="20000" step="40" value="20000"><output id="fx-filter-freq-out">20.0k</output></label>
-            <label class="fx-slider-row" for="fx-filter-q"><span>Res</span><input type="range" id="fx-filter-q" class="studio-slider" min="0.5" max="8" step="0.1" value="0.7"><output id="fx-filter-q-out">0.7</output></label>
-          </div>
+        <div class="fx-toolbar-row">
+          <div id="fx-cat-bar" class="fx-cat-bar" role="group" aria-label="Filter plugins by category"></div>
+          <input type="search" id="fx-search" class="studio-input fx-search-input" placeholder="Search 28 plugins..." aria-label="Search plugins">
         </div>
+        <div id="fx-rack-grid" class="fx-rack-grid"></div>
       </section>
     </main>
 
@@ -605,6 +557,6 @@
 
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="src/main.js?v=20261221b"></script>
+  <script type="module" src="src/main.js?v=20261226b"></script>
 </body>
 </html>

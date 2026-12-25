@@ -288,25 +288,140 @@
     display: flex;
   }
 
-  /* Studio FX Rack Grid */
+  /* Studio FX Rack (28 Plugins) */
+  .fx-toolbar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 8px;
+    background: #1d2127;
+    border-bottom: 1px solid var(--border-dark);
+    flex-shrink: 0;
+  }
+
+  .fx-cat-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .fx-search-input {
+    width: 170px;
+    flex-shrink: 0;
+  }
+
   .fx-rack-grid {
     flex: 1;
     min-height: 0;
     overflow: auto;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
     gap: 6px;
     padding: 8px;
     background: #17191d;
   }
 
   .fx-unit {
-    min-height: 112px;
+    min-height: 102px;
     justify-content: flex-start;
   }
 
+  .fx-unit.is-bypassed {
+    opacity: 0.56;
+  }
+
+  .fx-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .fx-title-wrap h3 {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .fx-bypass-btn {
+    height: 18px;
+    padding: 0 5px;
+    border: 1px solid #0d0f12;
+    border-radius: 2px;
+    background: #2f3540;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .fx-bypass-btn.on {
+    background: #1f5c3e;
+    border-color: #2ad86d;
+    color: #9ff7c4;
+  }
+
   .fx-unit .tb-select {
-    max-width: 148px;
+    max-width: 128px;
+  }
+
+  /* Channel Rack Sound Controls Inspector */
+  .sound-inspector {
+    flex-shrink: 0;
+    padding: 6px 8px;
+    background: #1a1e24;
+    border-top: 1px solid var(--border-dark);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .inspector-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .inspector-head strong {
+    font-size: 10px;
+    font-family: var(--font-mono);
+    color: var(--accent-amber);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .inspector-head .tb-select {
+    flex: 1;
+    max-width: 240px;
+  }
+
+  .inspector-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .insp-ctrl {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 9px;
+    color: var(--text-secondary);
+  }
+
+  .insp-ctrl-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+  }
+
+  .insp-ctrl input[type="range"] {
+    width: 100%;
   }
 
   /* Override legacy 1100px hide for floating Browser */

@@ -135,11 +135,25 @@ export class AudioExporter {
   _scheduleOfflineChannel(ctx, dest, reverbBus, ch, stepNotes, t, vel, stepDur, sr) {
     const outGain = ctx.createGain();
     outGain.gain.value = 1;
-    let outNode = outGain;
+    let chainEnd = outGain;
+    if (ch.filterFreq && ch.filterFreq < 17500) {
+      const lpf = ctx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.frequency.value = Math.max(180, ch.filterFreq);
+      chainEnd.connect(lpf);
+      chainEnd = lpf;
+    }
+    if (ch.drive && ch.drive > 0.01 && typeof ctx.createWaveShaper === 'function') {
+      const sh = ctx.createWaveShaper();
+      sh.curve = getSatCurve(Math.max(0.5, ch.drive * 32));
+      chainEnd.connect(sh);
+      chainEnd = sh;
+    }
+    let outNode = chainEnd;
     if (ch.pan && Math.abs(ch.pan) > 0.01 && typeof ctx.createStereoPanner === 'function') {
       const p = ctx.createStereoPanner();
       p.pan.value = Math.max(-1, Math.min(1, ch.pan));
-      outGain.connect(p);
+      chainEnd.connect(p);
       outNode = p;
     }
     outNode.connect(dest);
@@ -150,9 +164,13 @@ export class AudioExporter {
       rs.connect(reverbBus);
     }
 
+    const pitchRatio = Math.pow(2, (ch.pitchShift || 0) / 12);
+    const decayScale = Math.max(0.25, Math.min(2.5, ch.decayScale ?? 1.0));
+
     if (ch.type === 'audio' && ch.audioBuffer) {
       const s = ctx.createBufferSource();
       s.buffer = ch.audioBuffer;
+      s.playbackRate.value = pitchRatio;
       const g = ctx.createGain();
       g.gain.setValueAtTime(vel, t);
       s.connect(g); g.connect(outGain);
@@ -161,7 +179,7 @@ export class AudioExporter {
     }
 
     if (ch.type === 'drum') {
-      return triggerRealisticDrum(ctx, outGain, ch.instrument || ch.name, t, vel);
+      return triggerRealisticDrum(ctx, outGain, ch.instrument || ch.name, t, vel, { freq: 238 * pitchRatio });
     }
 
     const inst = (ch.instrument || ch.name || '').toLowerCase();
@@ -173,8 +191,8 @@ export class AudioExporter {
       : [{ midi: defaultMidi, length: 2, velocity: 0.85 }];
 
     notes.forEach((n) => {
-      const f = midiToFreq(n.midi || defaultMidi);
-      const dur = Math.max(0.06, (n.length || 1) * stepDur);
+      const f = midiToFreq(n.midi || defaultMidi) * pitchRatio;
+      const dur = Math.max(0.06, (n.length || 1) * stepDur * decayScale);
       const nv = Math.max(0.05, (n.velocity ?? 0.82) * vel);
 
       if (inst === '808') {

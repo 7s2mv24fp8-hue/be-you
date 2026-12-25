@@ -157,6 +157,14 @@ export function triggerRealisticDrum(ctx, dest, instName, t, vel, opts = {}) {
   const v = safeVel(vel);
   const n = String(instName || '').toLowerCase();
 
+  if (n.includes('sub_drop')) return _playSubDrop(ctx, dest, t, v);
+  if (n.includes('riser')) return _playRiser(ctx, dest, t, v);
+  if (n.includes('crash')) return _playCrash(ctx, dest, t, v);
+  if (n.includes('rev_swell')) return _playReverseSwell(ctx, dest, t, v);
+  if (n.includes('vinyl')) return _playVinylCrackle(ctx, dest, t, v);
+  if (n.includes('laser')) return _playLaser(ctx, dest, t, v);
+  if (n.includes('impact')) return _playImpactBoom(ctx, dest, t, v);
+  if (n.includes('whoosh')) return _playWhoosh(ctx, dest, t, v);
   if (n.includes('kick_boom') || n.includes('boom')) {
     return _playKick(ctx, dest, t, v, { startF: 162, bodyF: 54, tail: 0.34, clickF: 1900, clickG: 0.20, sat: 10 });
   }
@@ -472,6 +480,134 @@ function _playHihat(ctx, dest, t, v, open, opts = {}) {
   if (typeof opts.onOpenHat === 'function' && open) {
     opts.onOpenHat({ gainNode, endAt: t + dur });
   }
+}
+
+// ── SOUND EFFECTS & TRANSITIONS ──────────────────────────────────────────────
+
+function _playSubDrop(ctx, dest, t, v) {
+  const osc = ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(140, t);
+  osc.frequency.exponentialRampToValueAtTime(30, t + 1.15);
+  const sat = ctx.createWaveShaper();
+  sat.curve = getSatCurve(10);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0005, t);
+  g.gain.linearRampToValueAtTime(v * 0.85, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + 1.25);
+  osc.connect(sat); sat.connect(g); g.connect(dest);
+  osc.start(t); osc.stop(t + 1.28);
+}
+
+function _playRiser(ctx, dest, t, v) {
+  const src = ctx.createBufferSource();
+  src.buffer = getWhiteNoise(ctx, 1.5);
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(280, t);
+  bp.frequency.exponentialRampToValueAtTime(6400, t + 1.32);
+  bp.Q.value = 1.6;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.018, t);
+  g.gain.exponentialRampToValueAtTime(v * 0.56, t + 1.28);
+  g.gain.linearRampToValueAtTime(0.0001, t + 1.38);
+  src.connect(bp); bp.connect(g); g.connect(dest);
+  src.start(t); src.stop(t + 1.42);
+}
+
+function _playCrash(ctx, dest, t, v) {
+  const nyquist = (ctx.sampleRate || 44100) * 0.46;
+  const src = ctx.createBufferSource();
+  src.buffer = getWhiteNoise(ctx, 1.6);
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = Math.min(nyquist * 0.65, 3600);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.001, t);
+  g.gain.linearRampToValueAtTime(v * 0.48, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0006, t + 1.42);
+  src.connect(hp); hp.connect(g); g.connect(dest);
+  src.start(t); src.stop(t + 1.46);
+  [304.4, 522.7, 800.0].forEach((f) => {
+    const o = ctx.createOscillator();
+    o.type = 'square';
+    o.frequency.value = f * 7.2;
+    const mg = ctx.createGain();
+    mg.gain.value = 0.06;
+    o.connect(mg); mg.connect(hp);
+    o.start(t); o.stop(t + 1.4);
+  });
+}
+
+function _playReverseSwell(ctx, dest, t, v) {
+  const o1 = ctx.createOscillator();
+  const o2 = ctx.createOscillator();
+  o1.type = 'sawtooth'; o2.type = 'triangle';
+  o1.frequency.setValueAtTime(220, t); o2.frequency.setValueAtTime(330, t);
+  const lpf = ctx.createBiquadFilter();
+  lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(300, t);
+  lpf.frequency.exponentialRampToValueAtTime(5200, t + 0.85);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.001, t);
+  g.gain.exponentialRampToValueAtTime(v * 0.42, t + 0.84);
+  g.gain.linearRampToValueAtTime(0.0001, t + 0.89);
+  o1.connect(lpf); o2.connect(lpf); lpf.connect(g); g.connect(dest);
+  o1.start(t); o2.start(t); o1.stop(t + 0.92); o2.stop(t + 0.92);
+}
+
+function _playVinylCrackle(ctx, dest, t, v) {
+  const src = ctx.createBufferSource();
+  src.buffer = getPinkNoise(ctx, 0.9);
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 2600;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(v * 0.65, t);
+  g.gain.exponentialRampToValueAtTime(0.0008, t + 0.82);
+  src.connect(hp); hp.connect(g); g.connect(dest);
+  src.start(t); src.stop(t + 0.85);
+  [0.09, 0.24, 0.43, 0.61].forEach((off) => {
+    addTransientNoise(ctx, dest, t + off, { pink: false, freq: 5200, q: 2.0, dur: 0.004, gain: v * 0.34 });
+  });
+}
+
+function _playLaser(ctx, dest, t, v) {
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(1850, t);
+  o.frequency.exponentialRampToValueAtTime(95, t + 0.26);
+  const lpf = ctx.createBiquadFilter();
+  lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(5200, t);
+  lpf.frequency.exponentialRampToValueAtTime(420, t + 0.26);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(v * 0.44, t);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + 0.28);
+  o.connect(lpf); lpf.connect(g); g.connect(dest);
+  o.start(t); o.stop(t + 0.30);
+}
+
+function _playImpactBoom(ctx, dest, t, v) {
+  _playKick(ctx, dest, t, v * 1.05, { startF: 145, bodyF: 36, tail: 0.92, clickF: 1800, clickG: 0.32, sat: 18 });
+  addTransientNoise(ctx, dest, t, { pink: true, freq: 640, endFreq: 180, q: 0.7, dur: 0.52, gain: v * 0.38 });
+}
+
+function _playWhoosh(ctx, dest, t, v) {
+  const src = ctx.createBufferSource();
+  src.buffer = getWhiteNoise(ctx, 0.85);
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(340, t);
+  bp.frequency.exponentialRampToValueAtTime(2800, t + 0.36);
+  bp.frequency.exponentialRampToValueAtTime(380, t + 0.74);
+  bp.Q.value = 2.0;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.001, t);
+  g.gain.linearRampToValueAtTime(v * 0.42, t + 0.34);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + 0.76);
+  src.connect(bp); bp.connect(g); g.connect(dest);
+  src.start(t); src.stop(t + 0.80);
 }
 
 // ── REALISTIC MELODIC, KEYS, ORCHESTRAL, WORLD & BASS INSTRUMENTS ────────────

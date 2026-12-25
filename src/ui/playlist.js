@@ -60,35 +60,34 @@ export function initPlaylistUI({ store, engine, aiClient }) {
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, width, height);
 
-    // 1. Top Ruler & Section Markers
+    // 1. Clean Pro-DAW Numbered Bar Ruler (zero intro/verse clutter)
     ctx.fillStyle = '#181c23';
     ctx.fillRect(0, 0, width, HEADER_H);
     ctx.fillStyle = '#202630';
     ctx.fillRect(0, 0, TRACK_LABEL_W, HEADER_H);
     ctx.fillStyle = '#a2adbd';
-    ctx.font = '700 11px ui-sans-serif, sans-serif';
-    ctx.fillText('TRACKS', 12, 23);
+    ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
+    ctx.fillText('BARS / TRACKS', 10, 23);
 
-    // Section markers along top half of ruler
-    (store.playlist.sectionMarkers || []).forEach((sec) => {
-      const sx = TRACK_LABEL_W + sec.bar * BAR_W;
-      const sw = (sec.length || 4) * BAR_W;
-      ctx.fillStyle = 'rgb(255 122 24 / 0.16)';
-      ctx.fillRect(sx + 1, 2, sw - 2, 16);
-      ctx.fillStyle = '#ffb020';
-      ctx.font = '700 10px ui-sans-serif, sans-serif';
-      ctx.fillText(sec.name, sx + 5, 13);
-    });
+    ctx.strokeStyle = '#333b4a';
+    ctx.beginPath();
+    ctx.moveTo(0, HEADER_H - 0.5);
+    ctx.lineTo(width, HEADER_H - 0.5);
+    ctx.stroke();
 
-    // Bar ticks cleanly (ticks only every bar, group accent every 4 bars)
     for (let b = 0; b <= totalBars; b++) {
       const bx = TRACK_LABEL_W + b * BAR_W;
       const major = b % 4 === 0;
-      ctx.strokeStyle = major ? '#475163' : '#242a34';
+      ctx.strokeStyle = major ? '#4b5568' : '#252b36';
       ctx.beginPath();
-      ctx.moveTo(bx, HEADER_H - (major ? 14 : 7));
+      ctx.moveTo(bx, major ? 6 : HEADER_H - 10);
       ctx.lineTo(bx, height);
       ctx.stroke();
+      if (b < totalBars && (major || BAR_W >= 32)) {
+        ctx.fillStyle = major ? '#dce3ee' : '#6f7c91';
+        ctx.font = major ? '700 11px ui-monospace, SFMono-Regular, monospace' : '500 9px ui-monospace, SFMono-Regular, monospace';
+        ctx.fillText(String(b + 1), bx + 4, major ? 20 : 25);
+      }
     }
 
     // 2. Track Rows + Placed Pattern Blocks
@@ -134,14 +133,21 @@ export function initPlaylistUI({ store, engine, aiClient }) {
       });
     });
 
-    // 3. Playhead Cursor in Song Mode
+    // 3. Playhead Cursor & Ruler Cap in Song Mode
     if (store.playbackMode === 'song' && songPlayStep >= 0) {
       const barPos = songPlayStep / 16;
       const px = TRACK_LABEL_W + barPos * BAR_W;
+      ctx.fillStyle = '#22d37a';
+      ctx.beginPath();
+      ctx.moveTo(px - 6, HEADER_H - 12);
+      ctx.lineTo(px + 6, HEADER_H - 12);
+      ctx.lineTo(px, HEADER_H);
+      ctx.closePath();
+      ctx.fill();
       ctx.strokeStyle = '#22d37a';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(px, 0);
+      ctx.moveTo(px, HEADER_H);
       ctx.lineTo(px, height);
       ctx.stroke();
       ctx.lineWidth = 1;
@@ -245,7 +251,7 @@ export function initPlaylistUI({ store, engine, aiClient }) {
   arrangeBtn.addEventListener('click', () => {
     store.pushUndo('Auto-Arrange Song');
     aiClient.autoArrangeSong();
-    showToast('Arranged intro, hook, verse, chorus, and outro into Song Mode', 'ok');
+    showToast('Arranged 48-bar song blocks into Song Mode', 'ok');
   });
 
   clearBtn.addEventListener('click', () => {

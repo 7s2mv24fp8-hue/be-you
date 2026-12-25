@@ -9,12 +9,12 @@ import { showToast } from './utils.js';
 const POS_KEY = 'beyou_float_windows_v1';
 
 const WINDOW_DEFAULTS = {
-  rack:         { elId: 'rack-pane',        handleId: 'rack-win-head',   left: 16,  top: 410, width: 690, height: 340, startOpen: true },
-  browser:      { elId: 'browser-pane',     handleId: 'browser-win-head',left: 16,  top: 96,  width: 248, height: 520, startOpen: false },
+  rack:         { elId: 'rack-pane',        handleId: 'rack-win-head',   left: 16,  top: 392, width: 730, height: 420, startOpen: true },
+  browser:      { elId: 'browser-pane',     handleId: 'browser-win-head',left: 16,  top: 96,  width: 256, height: 540, startOpen: false },
   'piano-roll': { elId: 'panel-piano-roll', handleId: 'pr-win-head',     left: 140, top: 102, width: 980, height: 540, startOpen: false },
-  mixer:        { elId: 'panel-mixer',      handleId: 'mx-win-head',     left: 110, top: 118, width: 1020,height: 500, startOpen: false },
+  mixer:        { elId: 'panel-mixer',      handleId: 'mx-win-head',     left: 110, top: 118, width: 1040,height: 520, startOpen: false },
   'ai-studio':  { elId: 'panel-ai-studio',  handleId: 'ai-win-head',     left: 220, top: 112, width: 840, height: 500, startOpen: false },
-  'fx-rack':    { elId: 'panel-fx-rack',    handleId: 'fx-win-head',     left: 340, top: 120, width: 760, height: 470, startOpen: false },
+  'fx-rack':    { elId: 'panel-fx-rack',    handleId: 'fx-win-head',     left: 220, top: 98,  width: 960, height: 580, startOpen: false },
 };
 
 export function initFloatingWindows({ store }) {

@@ -189,6 +189,8 @@ export function initMixerUI({ store, engine }) {
         mkMiniSlider('LOW', -12, 12, 0.5, ch.eq.low || 0, (v) => { ch.eq.low = v; engine.syncTracksFromStore(); }),
         mkMiniSlider('MID', -12, 12, 0.5, ch.eq.mid || 0, (v) => { ch.eq.mid = v; engine.syncTracksFromStore(); }),
         mkMiniSlider('HI',  -12, 12, 0.5, ch.eq.high || 0, (v) => { ch.eq.high = v; engine.syncTracksFromStore(); }),
+        mkMiniSlider('CUT', 200, 18000, 100, ch.filterFreq ?? 18000, (v) => { ch.filterFreq = v; engine.syncTracksFromStore(); }),
+        mkMiniSlider('DRV', 0, 1, 0.02, ch.drive || 0, (v) => { ch.drive = v; engine.syncTracksFromStore(); }),
         mkMiniSlider('REV', 0, 1, 0.02, ch.reverbSend || 0, (v) => { ch.reverbSend = v; engine.syncTracksFromStore(); }),
         mkMiniSlider('DLY', 0, 1, 0.02, ch.delaySend || 0, (v) => { ch.delaySend = v; engine.syncTracksFromStore(); })
       );
