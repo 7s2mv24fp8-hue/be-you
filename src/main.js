@@ -16,6 +16,7 @@ import { initAIStudioUI } from './ui/ai-studio.js';
 import { initFloatingMaxUI } from './ui/max-floating.js';
 import { initFloatingWindows } from './ui/floating-windows.js';
 import { initFXRackUI } from './ui/fx-rack.js';
+import { initSoundPadsUI } from './ui/sound-pads.js';
 
 function initWorkspaceTabs(windows) {
   const tablist = document.getElementById('work-tablist');
@@ -98,6 +99,7 @@ function bootstrap() {
   initPlaylistUI({ store, engine, aiClient });
   initMixerUI({ store, engine });
   const fxRack = initFXRackUI({ store, engine });
+  const soundPads = initSoundPadsUI({ store, engine });
   initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab: selectTab });
   const floatingMax = initFloatingMaxUI({ store, engine, exporter, aiClient, onSelectTab: selectTab });
   initKeyboardShortcuts({ engine, store, transport });
@@ -127,7 +129,7 @@ function bootstrap() {
   window.addEventListener('keydown', unlockAudio, { capture: true, passive: true });
 
   // Expose handle for automated tests & quick diagnostics
-  window.__BEYOU_STUDIO__ = { store, engine, exporter, aiClient, selectTab, floatingMax, windows, fxRack };
+  window.__BEYOU_STUDIO__ = { store, engine, exporter, aiClient, selectTab, floatingMax, windows, fxRack, soundPads };
 }
 
 if (document.readyState === 'loading') {

@@ -246,6 +246,189 @@ const ERA_RACK_BLUEPRINTS = {
       { preset: 'flute',       name: 'Bansuri Flute',mode: 'melody', contour: 'arch',vol: 0.74, pan: -0.10, rev: 0.38, dly: 0.16 },
     ],
   },
+  'baroque-harp': {
+    bpm: 98, swing: 0.0, key: 'G', scale: 'harmonic_minor', style: 'baroque',
+    tracks: [
+      { preset: 'tom',         name: 'Timpani',      steps: [0, 8],                 vol: 0.54, pan: -0.14, rev: 0.34 },
+      { preset: 'cello',       name: 'Solo Cello',   mode: 'bass',                  vol: 0.80, pan: -0.10, rev: 0.36 },
+      { preset: 'harp',        name: 'Concert Harp', mode: 'chords',                vol: 0.76, pan: -0.16, rev: 0.42 },
+      { preset: 'harpsichord', name: 'Harpsichord',  mode: 'melody', contour: 'arp',vol: 0.70, pan: 0.18,  rev: 0.28 },
+      { preset: 'violin',      name: 'Violin Lead',  mode: 'melody', contour: 'arch',vol: 0.78, pan: 0.12, rev: 0.40 },
+    ],
+  },
+  'clav-funk-70s': {
+    bpm: 112, swing: 0.12, key: 'E', scale: 'dorian', style: 'funk',
+    tracks: [
+      { preset: 'kick_boom',   name: 'Kick',         steps: [0, 6, 8, 11],          vol: 0.90, pan: 0.0 },
+      { preset: 'rim',         name: 'Rimshot',      steps: [4, 12],                vol: 0.78, pan: -0.04, rev: 0.14 },
+      { preset: 'hihat',       name: 'Closed Hat',   steps: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], vol: 0.62, pan: 0.20 },
+      { preset: 'funk_bass',   name: 'Funk Slap Bass',mode: 'bass',                 vol: 0.92, pan: 0.0 },
+      { preset: 'wurlitzer',   name: 'Wurlitzer EP', mode: 'chords',                vol: 0.76, pan: -0.16, rev: 0.22 },
+      { preset: 'clavinet',    name: 'Clavinet',     mode: 'melody', contour: 'hook',vol: 0.76, pan: 0.18, rev: 0.16 },
+    ],
+  },
+  'caribbean-island': {
+    bpm: 104, swing: 0.06, key: 'G', scale: 'major', style: 'afrobeats',
+    tracks: [
+      { preset: 'kick',        name: 'Kick',         steps: [0, 6, 10],             vol: 0.88, pan: 0.0 },
+      { preset: 'conga',       name: 'Conga',        steps: [2, 6, 11, 14],         vol: 0.78, pan: -0.18 },
+      { preset: 'shaker',      name: 'Shaker',       steps: [0,2,4,6,8,10,12,14],   vol: 0.54, pan: 0.22 },
+      { preset: 'sub_sine',    name: 'Sub Sine Bass',mode: 'bass',                  vol: 0.88, pan: 0.0 },
+      { preset: 'guitar',      name: 'Guitar Chords',mode: 'chords',                vol: 0.72, pan: -0.14, rev: 0.26 },
+      { preset: 'steel_drum',  name: 'Steel Drum',   mode: 'melody', contour: 'hook',vol: 0.80, pan: 0.16, rev: 0.28, dly: 0.14 },
+      { preset: 'kalimba',     name: 'Kalimba',      mode: 'melody', contour: 'arp',vol: 0.68, pan: -0.12, rev: 0.28 },
+    ],
+  },
+  'melodic-trap': {
+    bpm: 144, swing: 0.03, key: 'F', scale: 'minor', style: 'trap',
+    tracks: [
+      { preset: 'kick_808',    name: 'Trap Kick',    steps: [0, 6, 10],             vol: 0.94, pan: 0.0 },
+      { preset: 'clap',        name: 'Clap',         steps: [4, 12],                vol: 0.78, pan: 0.0, rev: 0.16 },
+      { preset: 'hihat',       name: 'Trap Hats',    steps: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], vol: 0.66, pan: 0.20 },
+      { preset: 'sub_sine',    name: 'Sub Sine Bass',mode: 'bass',                  vol: 0.94, pan: 0.0 },
+      { preset: 'grand_piano', name: 'Grand Piano',  mode: 'chords',                vol: 0.76, pan: -0.14, rev: 0.34 },
+      { preset: 'violin',      name: 'Violin Lead',  mode: 'melody', contour: 'arch',vol: 0.74, pan: 0.18, rev: 0.36, dly: 0.18 },
+    ],
+  },
+  'retro-dx-pop': {
+    bpm: 116, swing: 0.03, key: 'A', scale: 'major', style: 'synthwave',
+    tracks: [
+      { preset: 'kick',        name: '80s Kick',     steps: [0, 4, 8, 12],          vol: 0.90, pan: 0.0 },
+      { preset: 'clap',        name: 'Clap',         steps: [4, 12],                vol: 0.80, pan: 0.0, rev: 0.26 },
+      { preset: 'hihat',       name: 'Closed Hat',   steps: [0,2,4,6,8,10,12,14],   vol: 0.60, pan: 0.18 },
+      { preset: 'acid',        name: 'Synth Bass',   mode: 'bass',                  vol: 0.84, pan: 0.0 },
+      { preset: 'pad',         name: 'Lush Pad',     mode: 'chords',                vol: 0.72, pan: -0.18, rev: 0.36 },
+      { preset: 'fm_pluck',    name: 'DX FM Pluck',  mode: 'melody', contour: 'hook',vol: 0.78, pan: 0.16, rev: 0.26, dly: 0.20 },
+    ],
+  },
+  'tabla-violin': {
+    bpm: 96, swing: 0.04, key: 'D', scale: 'yaman', style: 'indian',
+    tracks: [
+      { preset: 'tabla',       name: 'Tabla Hit',    steps: [0, 3, 6, 8, 11, 13, 14], vol: 0.84, pan: -0.12, rev: 0.18 },
+      { preset: 'shaker',      name: 'Ghungroo',     steps: [0,2,4,6,8,10,12,14],   vol: 0.44, pan: 0.22 },
+      { preset: 'bagpipe',     name: 'Reed Drone',   mode: 'bass',                  vol: 0.62, pan: 0.0, rev: 0.36 },
+      { preset: 'sitar',       name: 'Sitar Pluck',  mode: 'chords',                vol: 0.74, pan: -0.16, rev: 0.34 },
+      { preset: 'violin',      name: 'Violin Lead',  mode: 'melody', contour: 'arch',vol: 0.78, pan: 0.16, rev: 0.38, dly: 0.16 },
+    ],
+  },
+  'chamber-winds': {
+    bpm: 92, swing: 0.02, key: 'G', scale: 'major', style: 'classical',
+    tracks: [
+      { preset: 'contrabass', name: 'Contrabass', mode: 'bass', vol: 0.80, pan: -0.1, rev: 0.32 },
+      { preset: 'viola',      name: 'Solo Viola', mode: 'chords', vol: 0.72, pan: 0.15, rev: 0.38 },
+      { preset: 'clarinet',   name: 'Clarinet',   mode: 'melody', contour: 'arch', vol: 0.74, pan: -0.2, rev: 0.34 },
+      { preset: 'oboe',       name: 'Solo Oboe',  mode: 'melody', contour: 'counter', vol: 0.68, pan: 0.24, rev: 0.34 },
+    ],
+  },
+  'cathedral-choral': {
+    bpm: 80, swing: 0.0, key: 'D', scale: 'minor', style: 'baroque',
+    tracks: [
+      { preset: 'pipe_organ', name: 'Pipe Organ', mode: 'chords', vol: 0.78, pan: 0.0, rev: 0.48 },
+      { preset: 'trombone',   name: 'Trombone',   mode: 'bass', vol: 0.76, pan: -0.12, rev: 0.42 },
+      { preset: 'choir',      name: 'Choir Pad',  mode: 'chords', vol: 0.66, pan: 0.14, rev: 0.50 },
+      { preset: 'celesta',    name: 'Celesta',    mode: 'melody', contour: 'arp', vol: 0.70, pan: -0.18, rev: 0.44 },
+    ],
+  },
+  'saloon-ragtime': {
+    bpm: 112, swing: 0.16, key: 'C', scale: 'major', style: 'jazz',
+    tracks: [
+      { preset: 'snare_brush', name: 'Brush Snare', steps: [2, 4, 10, 12], vol: 0.68, pan: -0.1 },
+      { preset: 'tambourine',  name: 'Tambourine',  steps: [2, 6, 10, 14], vol: 0.52, pan: 0.22 },
+      { preset: 'upright',     name: 'Upright Bass',mode: 'bass', vol: 0.84, pan: 0.0 },
+      { preset: 'honky_tonk',  name: 'Honky-Tonk',  mode: 'melody', contour: 'hook', vol: 0.80, pan: 0.1, rev: 0.18 },
+    ],
+  },
+  'paris-musette': {
+    bpm: 104, swing: 0.1, key: 'A', scale: 'minor', style: 'classical',
+    tracks: [
+      { preset: 'snare_brush', name: 'Brush',    steps: [2, 6, 10, 14], vol: 0.60, pan: 0.12 },
+      { preset: 'upright',     name: 'Bass',     mode: 'bass', vol: 0.82, pan: 0.0 },
+      { preset: 'mandolin',    name: 'Mandolin', mode: 'chords', vol: 0.72, pan: -0.22, rev: 0.28 },
+      { preset: 'accordion',   name: 'Accordion',mode: 'melody', contour: 'arch', vol: 0.76, pan: 0.16, rev: 0.26 },
+    ],
+  },
+  'desert-oud': {
+    bpm: 100, swing: 0.06, key: 'E', scale: 'phrygian_dominant', style: 'indian',
+    tracks: [
+      { preset: 'djembe',    name: 'Djembe',    steps: [0, 3, 6, 8, 12, 14], vol: 0.86, pan: -0.08, rev: 0.2 },
+      { preset: 'bongo',     name: 'Bongo',     steps: [2, 5, 9, 11, 15],    vol: 0.68, pan: 0.22, rev: 0.22 },
+      { preset: 'bagpipe',   name: 'Drone',     mode: 'bass', vol: 0.56, pan: 0.0, rev: 0.36 },
+      { preset: 'oud',       name: 'Oud',       mode: 'chords', vol: 0.78, pan: -0.14, rev: 0.30 },
+      { preset: 'pan_flute', name: 'Pan Flute', mode: 'melody', contour: 'arch', vol: 0.72, pan: 0.18, rev: 0.38 },
+    ],
+  },
+  'afro-djembe': {
+    bpm: 110, swing: 0.12, key: 'F', scale: 'pentatonic_maj', style: 'afrobeats',
+    tracks: [
+      { preset: 'djembe',  name: 'Djembe',  steps: [0, 3, 6, 8, 11, 14], vol: 0.88, pan: -0.1 },
+      { preset: 'bongo',   name: 'Bongo',   steps: [1, 4, 7, 10, 13],    vol: 0.68, pan: 0.2 },
+      { preset: 'shaker',  name: 'Shaker',  steps: [0,2,4,6,8,10,12,14], vol: 0.48, pan: -0.22 },
+      { preset: 'kalimba', name: 'Kalimba', mode: 'melody', contour: 'arp', vol: 0.78, pan: 0.14, rev: 0.24 },
+      { preset: 'marimba', name: 'Marimba', mode: 'chords', vol: 0.72, pan: -0.16, rev: 0.22 },
+    ],
+  },
+  'jazz-vibes': {
+    bpm: 94, swing: 0.18, key: 'Bb', scale: 'dorian', style: 'jazz',
+    tracks: [
+      { preset: 'snare_brush',   name: 'Brush',         steps: [2, 4, 10, 12], vol: 0.62, pan: -0.1 },
+      { preset: 'triangle_perc', name: 'Triangle',      steps: [0, 6, 12],     vol: 0.46, pan: 0.24, rev: 0.28 },
+      { preset: 'fretless_bass', name: 'Fretless Bass', mode: 'bass', vol: 0.84, pan: 0.0 },
+      { preset: 'vibraphone',    name: 'Vibraphone',    mode: 'chords', vol: 0.72, pan: -0.18, rev: 0.34 },
+      { preset: 'saxophone',     name: 'Tenor Sax',     mode: 'melody', contour: 'arch', vol: 0.78, pan: 0.14, rev: 0.30 },
+    ],
+  },
+  'country-bluegrass': {
+    bpm: 128, swing: 0.08, key: 'G', scale: 'major', style: 'soul',
+    tracks: [
+      { preset: 'kick_boom', name: 'Kick',     steps: [0, 4, 8, 12], vol: 0.78, pan: 0.0 },
+      { preset: 'tambourine',name: 'Tamb',     steps: [2, 6, 10, 14], vol: 0.52, pan: 0.2 },
+      { preset: 'upright',   name: 'Upright',  mode: 'bass', vol: 0.84, pan: 0.0 },
+      { preset: 'banjo',     name: 'Banjo',    mode: 'melody', contour: 'arp', vol: 0.76, pan: -0.18, rev: 0.16 },
+      { preset: 'dulcimer',  name: 'Dulcimer', mode: 'chords', vol: 0.70, pan: 0.18, rev: 0.22 },
+    ],
+  },
+  'analog-electro': {
+    bpm: 122, swing: 0.04, key: 'A', scale: 'minor', style: 'synthwave',
+    tracks: [
+      { preset: 'kick_club',    name: 'Club Kick',   steps: [0, 4, 8, 12], vol: 0.90, pan: 0.0 },
+      { preset: 'snare_piccolo',name: 'Piccolo Sn',  steps: [4, 12],       vol: 0.78, pan: 0.0, rev: 0.22 },
+      { preset: 'hihat',        name: 'Hat',         steps: [2, 6, 10, 14],vol: 0.62, pan: 0.18 },
+      { preset: 'moog_bass',    name: 'Moog Bass',   mode: 'bass', vol: 0.88, pan: 0.0 },
+      { preset: 'analog_brass', name: 'Poly Brass',  mode: 'chords', vol: 0.72, pan: -0.16, rev: 0.26 },
+      { preset: 'sync_lead',    name: 'Sync Lead',   mode: 'melody', contour: 'hook', vol: 0.74, pan: 0.16, dly: 0.2 },
+    ],
+  },
+  'future-bass-arp': {
+    bpm: 150, swing: 0.02, key: 'F#', scale: 'minor', style: 'trap',
+    tracks: [
+      { preset: 'kick_808',     name: 'Trap Kick',  steps: [0, 6, 10], vol: 0.90, pan: 0.0 },
+      { preset: 'clap',         name: 'Clap',       steps: [4, 12],    vol: 0.82, pan: 0.0, rev: 0.24 },
+      { preset: 'sub_growl',    name: 'Growl Sub',  mode: 'bass', vol: 0.84, pan: 0.0 },
+      { preset: 'vocal_formant',name: 'Formant Pad',mode: 'chords', vol: 0.70, pan: -0.16, rev: 0.4 },
+      { preset: 'glass_pad',    name: 'Glass Pad',  mode: 'chords', vol: 0.62, pan: 0.18, rev: 0.44 },
+      { preset: 'pluck_arp',    name: 'Arp Pluck',  mode: 'melody', contour: 'arp', vol: 0.76, pan: 0.0, dly: 0.24 },
+    ],
+  },
+  'retro-8bit': {
+    bpm: 134, swing: 0.0, key: 'C', scale: 'major', style: 'synthwave',
+    tracks: [
+      { preset: 'kick',            name: 'Kick',      steps: [0, 4, 8, 12], vol: 0.84, pan: 0.0 },
+      { preset: 'snare_piccolo',   name: 'Snare',     steps: [4, 12],       vol: 0.76, pan: 0.0 },
+      { preset: 'hihat',           name: 'Hat',       steps: [0,2,4,6,8,10,12,14], vol: 0.56, pan: 0.14 },
+      { preset: 'synth_bass_pluck',name: 'FM Bass',   mode: 'bass', vol: 0.82, pan: 0.0 },
+      { preset: 'chiptune_arp',    name: '8-Bit Lead',mode: 'melody', contour: 'arp', vol: 0.72, pan: 0.0, dly: 0.16 },
+    ],
+  },
+  'latin-timbale': {
+    bpm: 108, swing: 0.08, key: 'G', scale: 'dorian', style: 'reggaeton',
+    tracks: [
+      { preset: 'timbale',   name: 'Timbale', steps: [2, 5, 8, 11, 14], vol: 0.80, pan: 0.18 },
+      { preset: 'bongo',     name: 'Bongo',   steps: [0, 3, 6, 9, 12],  vol: 0.76, pan: -0.18 },
+      { preset: 'conga',     name: 'Conga',   steps: [1, 4, 7, 10, 13], vol: 0.74, pan: 0.08 },
+      { preset: 'pick_bass', name: 'Bass',    mode: 'bass', vol: 0.84, pan: 0.0 },
+      { preset: 'trombone',  name: 'Trombone',mode: 'chords', vol: 0.72, pan: -0.12, rev: 0.24 },
+    ],
+  },
 };
 
 export class StudioAIClient {

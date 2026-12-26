@@ -153,16 +153,25 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
   }
 
   btnWriteMelody.addEventListener('click', async () => {
-    await composeWithMax('melody');
-    onSelectTab?.('piano-roll');
+    btnWriteMelody.disabled = true;
+    try {
+      await composeWithMax('melody');
+      if (store.activeTab === 'ai-studio') onSelectTab?.('piano-roll');
+    } finally { btnWriteMelody.disabled = false; }
   });
   btnWriteChords.addEventListener('click', async () => {
-    await composeWithMax('chords');
-    onSelectTab?.('piano-roll');
+    btnWriteChords.disabled = true;
+    try {
+      await composeWithMax('chords');
+      if (store.activeTab === 'ai-studio') onSelectTab?.('piano-roll');
+    } finally { btnWriteChords.disabled = false; }
   });
   btnWriteBass.addEventListener('click', async () => {
-    await composeWithMax('bass');
-    onSelectTab?.('piano-roll');
+    btnWriteBass.disabled = true;
+    try {
+      await composeWithMax('bass');
+      if (store.activeTab === 'ai-studio') onSelectTab?.('piano-roll');
+    } finally { btnWriteBass.disabled = false; }
   });
   btnFlip.addEventListener('click', async () => {
     const contours = ['call_response', 'hook', 'arp', 'arch', 'counter'];
@@ -180,7 +189,7 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
       if (withArrangement) aiClient.autoArrangeSong();
       addLog(withArrangement ? 'FULL ARRANGEMENT' : 'BEAT GENERATED', res?.message || `Produced at ${store.bpm} BPM.`);
       showToast(withArrangement ? 'Generated 48-bar song arrangement' : 'Generated pattern in Channel Rack', 'ok');
-      if (withArrangement) onSelectTab?.('playlist');
+      if (withArrangement && store.activeTab === 'ai-studio') onSelectTab?.('playlist');
     } finally {
       [btnProduceSong, btnBeat, btnExec].forEach((b) => { if (b) b.disabled = false; });
     }
@@ -219,8 +228,11 @@ export function initAIStudioUI({ store, engine, exporter, aiClient, onSelectTab 
   btnBeat.addEventListener('click', () => runProduction(false));
 
   btnMelody.addEventListener('click', async () => {
-    await composeWithMax('melody', 'counter');
-    onSelectTab?.('piano-roll');
+    btnMelody.disabled = true;
+    try {
+      await composeWithMax('melody', 'counter');
+      if (store.activeTab === 'ai-studio') onSelectTab?.('piano-roll');
+    } finally { btnMelody.disabled = false; }
   });
 
   btnMix.addEventListener('click', () => {

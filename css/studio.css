@@ -168,7 +168,8 @@
   .pane-title-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
+    min-width: 0;
   }
 
   .pane-title {
@@ -271,6 +272,18 @@
     cursor: grab;
     user-select: none;
     touch-action: none;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .float-win-head .pane-actions {
+    flex-shrink: 0;
+    gap: 4px;
+  }
+
+  .float-win-head .pane-action-btn,
+  .float-win-head .rack-pat-tag {
+    white-space: nowrap;
   }
 
   .float-win-head:active {
@@ -288,7 +301,7 @@
     display: flex;
   }
 
-  /* Studio FX Rack (28 Plugins) */
+  /* Studio FX Rack (36 Plugins) */
   .fx-toolbar-row {
     display: flex;
     align-items: center;
@@ -1977,5 +1990,152 @@
 
   .max-float-input {
     flex: 1;
+  }
+
+  /* Sound Inspector Mini Audition Keyboard & Chord Pills */
+  .inspector-grid {
+    grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
+  }
+
+  .insp-mini-keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    padding-top: 4px;
+    border-top: 1px solid #242933;
+  }
+
+  .mini-key-btn {
+    height: 22px;
+    min-width: 28px;
+    padding: 0 6px;
+    background: #2b313c;
+    border: 1px solid #0d0f13;
+    border-bottom: 2px solid #15181e;
+    border-radius: 2px;
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .mini-key-btn:hover {
+    background: #3a4252;
+    border-color: var(--accent-orange);
+  }
+
+  .mini-key-btn:active {
+    background: var(--accent-orange);
+    color: #0b0d10;
+  }
+
+  .mini-key-btn.chord-pill {
+    background: #20313d;
+    color: #7dd3fc;
+  }
+
+  /* Mixer Dual Visualizer (Oscilloscope + FFT Spectrum) */
+  .rack-vis-card {
+    min-width: 440px;
+  }
+
+  .vis-canvas-row {
+    display: flex;
+    gap: 6px;
+    padding-top: 4px;
+  }
+
+  .vis-canvas-row canvas {
+    border: 1px solid #0d0f13;
+    border-radius: 2px;
+    background: #0d1015;
+    display: block;
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* 12-Pad MPC Sampler Deck & Atmosphere / Foley Beds */
+  .mpc-pads-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+    flex: 1;
+    min-height: 0;
+    background: #14171d;
+  }
+
+  .mpc-pad {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 8px;
+    background: #242a34;
+    border: 1px solid #0c0e12;
+    border-top: 3px solid var(--pad-color, #ff7a18);
+    border-radius: 2px;
+    color: var(--text-primary);
+    cursor: pointer;
+    min-height: 64px;
+    text-align: left;
+    transition: background 60ms linear, transform 60ms linear;
+  }
+
+  .mpc-pad:hover {
+    background: #2e3643;
+  }
+
+  .mpc-pad.is-hit,
+  .mpc-pad:active {
+    background: var(--pad-color, #ff7a18);
+    color: #0b0d10;
+    transform: translateY(1px);
+  }
+
+  .mpc-pad-key {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 2px;
+    background: rgb(0 0 0 / 0.35);
+    color: #dce3ee;
+  }
+
+  .mpc-pad-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .foley-bed-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    background: #1d2128;
+    border-top: 1px solid var(--border-dark);
+    flex-shrink: 0;
+  }
+
+  .foley-level-row {
+    flex: 1;
+    max-width: 220px;
+  }
+
+  #mx-clip-led.is-clip {
+    background: #c0392b;
+    color: #fff;
+    border-color: #ff6b6b;
+  }
+
+  #mx-mono-btn[aria-pressed="true"] {
+    background: #523b18;
+    border-color: var(--accent-orange);
+    color: #fff;
   }
 }

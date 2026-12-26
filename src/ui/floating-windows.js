@@ -9,12 +9,13 @@ import { showToast } from './utils.js';
 const POS_KEY = 'beyou_float_windows_v1';
 
 const WINDOW_DEFAULTS = {
-  rack:         { elId: 'rack-pane',        handleId: 'rack-win-head',   left: 16,  top: 392, width: 730, height: 420, startOpen: true },
+  rack:         { elId: 'rack-pane',        handleId: 'rack-win-head',   left: 16,  top: 392, width: 920, height: 430, startOpen: true },
   browser:      { elId: 'browser-pane',     handleId: 'browser-win-head',left: 16,  top: 96,  width: 256, height: 540, startOpen: false },
   'piano-roll': { elId: 'panel-piano-roll', handleId: 'pr-win-head',     left: 140, top: 102, width: 980, height: 540, startOpen: false },
   mixer:        { elId: 'panel-mixer',      handleId: 'mx-win-head',     left: 110, top: 118, width: 1040,height: 520, startOpen: false },
   'ai-studio':  { elId: 'panel-ai-studio',  handleId: 'ai-win-head',     left: 220, top: 112, width: 840, height: 500, startOpen: false },
-  'fx-rack':    { elId: 'panel-fx-rack',    handleId: 'fx-win-head',     left: 220, top: 98,  width: 960, height: 580, startOpen: false },
+  'sound-pads': { elId: 'panel-sound-pads', handleId: 'pads-win-head',   left: 520, top: 110, width: 490, height: 390, startOpen: false },
+  'fx-rack':    { elId: 'panel-fx-rack',    handleId: 'fx-win-head',     left: 220, top: 98,  width: 980, height: 590, startOpen: false },
 };
 
 export function initFloatingWindows({ store }) {
@@ -81,6 +82,7 @@ export function initFloatingWindows({ store }) {
 
     const toggleMap = {
       rack: document.getElementById('btn-toggle-rack'),
+      'sound-pads': document.getElementById('btn-toggle-pads'),
       browser: document.getElementById('btn-toggle-browser-dock'),
       'fx-rack': document.getElementById('btn-toggle-fx-rack'),
     };
@@ -208,6 +210,7 @@ export function initFloatingWindows({ store }) {
 
   // Wire dock toggles
   document.getElementById('btn-toggle-rack')?.addEventListener('click', () => toggleWindow('rack'));
+  document.getElementById('btn-toggle-pads')?.addEventListener('click', () => toggleWindow('sound-pads'));
   document.getElementById('btn-toggle-browser-dock')?.addEventListener('click', () => toggleWindow('browser'));
   document.getElementById('btn-toggle-fx-rack')?.addEventListener('click', () => toggleWindow('fx-rack'));
   document.getElementById('btn-reset-windows')?.addEventListener('click', resetAllWindows);

@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="favicon.ico">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="css/studio.css?v=20261226b">
+  <link rel="stylesheet" href="css/studio.css?v=20261226e">
 </head>
 <body>
   <div id="app-shell">
@@ -97,6 +97,7 @@
         </div>
         <div class="win-dock-actions">
           <button type="button" id="btn-toggle-rack" class="pane-action-btn" aria-pressed="true" title="Show/Hide Floating Channel Rack">Channel Rack</button>
+          <button type="button" id="btn-toggle-pads" class="pane-action-btn" aria-pressed="false" title="Show/Hide 12-Pad MPC Sampler &amp; Foley Beds">Pads</button>
           <button type="button" id="btn-toggle-fx-rack" class="pane-action-btn" aria-pressed="false" title="Show/Hide Floating Studio FX Rack &amp; Presets">FX Rack</button>
           <button type="button" id="btn-toggle-browser-dock" class="pane-action-btn" aria-pressed="false" title="Show/Hide Floating Browser">Browser</button>
           <button type="button" id="btn-reset-windows" class="pane-action-btn" title="Reset Floating Windows">Reset Layout</button>
@@ -112,6 +113,7 @@
             <select id="pl-paint-select" class="tb-select"></select>
           </label>
           <button type="button" id="pl-new-pat-btn" class="tb-btn">+ Pattern</button>
+          <button type="button" id="pl-add-track-btn" class="tb-btn" title="Add Track lane">+ Track</button>
           <button type="button" id="pl-arrange-btn" class="tb-btn tb-accent">Auto-Arrange</button>
           <button type="button" id="pl-clear-btn" class="tb-btn">Clear</button>
           <span class="toolbar-hint">Full-Page Playlist | Click bar: paint | Drag edge: length | Shift+Click: cycle | Right-Click: erase</span>
@@ -159,10 +161,12 @@
           <div class="pane-title-row">
             <h2 class="pane-title">Channel Rack</h2>
             <span id="rack-pattern-badge" class="rack-pat-tag">Pattern A</span>
+            <button type="button" id="rack-play-btn" class="pane-action-btn accent" aria-pressed="false" title="Play Active Pattern Only">Play Pat</button>
+            <button type="button" id="rack-stop-btn" class="pane-action-btn" title="Stop Pattern Player">Stop</button>
           </div>
           <div class="pane-actions">
             <button type="button" id="btn-rack-presets" class="pane-action-btn" title="Load Old-to-New Era Rack Preset">Racks</button>
-            <button type="button" id="btn-add-channel" class="pane-action-btn accent" popovertarget="menu-add-channel">+ Channel</button>
+            <button type="button" id="btn-add-channel" class="pane-action-btn accent" popovertarget="menu-add-channel">+ Ch</button>
             <button type="button" id="btn-clear-pattern" class="pane-action-btn">Clear</button>
             <button type="button" class="pane-action-btn win-close-btn" data-win-close aria-label="Close Channel Rack">x</button>
           </div>
@@ -269,6 +273,10 @@
             <h2 class="pane-title">Mixer &amp; Master Bus</h2>
             <select id="mx-master-preset" class="tb-select" aria-label="Quick Master FX Chain Preset" title="Master FX Chain Preset"></select>
             <select id="mx-reverb-preset" class="tb-select" aria-label="Quick Studio Reverb Preset" title="Studio Reverb Preset"></select>
+            <button type="button" id="mx-mono-btn" class="pane-action-btn" aria-pressed="false" title="Toggle Mono Mix Translation Check">Mono</button>
+            <button type="button" id="mx-ref440-btn" class="pane-action-btn" title="Play A4 440Hz Reference Tone">440Hz</button>
+            <button type="button" id="mx-refsub-btn" class="pane-action-btn" title="Play 55Hz Sub Bass Check">55Hz</button>
+            <span id="mx-clip-led" class="hw-badge">OK</span>
           </div>
           <button type="button" class="pane-action-btn win-close-btn" data-win-close aria-label="Close Mixer">x</button>
         </div>
@@ -295,6 +303,17 @@
                 <button type="button" id="mx-eq-reset" class="tb-btn">Flat</button>
               </div>
               <div id="mx-eq-bands" class="eq-bands-row"></div>
+            </div>
+
+            <div class="rack-fx-card rack-vis-card">
+              <div class="rack-fx-head">
+                <h3>Scope &amp; Spectrum</h3>
+                <span id="mx-rms-readout" class="hw-badge">RMS -inf</span>
+              </div>
+              <div class="vis-canvas-row">
+                <canvas id="mx-scope-canvas" width="210" height="62" aria-label="Live Master Oscilloscope"></canvas>
+                <canvas id="mx-spec-canvas" width="210" height="62" aria-label="Live FFT Spectrum Analyzer"></canvas>
+              </div>
             </div>
           </div>
 
@@ -481,21 +500,56 @@
         </div>
       </section>
 
-      <!-- Floating Window: Studio FX Rack & 28 Plugins -->
+      <!-- Floating Window: 12-Pad MPC Sampler Deck & Foley Beds -->
+      <section id="panel-sound-pads" class="work-panel float-win" aria-label="12-Pad Sampler Deck and Atmosphere Beds" hidden>
+        <div id="pads-win-head" class="pane-header float-win-head" title="Drag to move Sound Pads">
+          <div class="pane-title-row">
+            <h2 class="pane-title">Sampler Pads &amp; Foley</h2>
+            <select id="pads-kit-select" class="tb-select" aria-label="Sampler Kit Bank"></select>
+            <button type="button" id="pads-rec-btn" class="pane-action-btn" aria-pressed="false" title="Arm Live Step Recording">Step Rec</button>
+          </div>
+          <button type="button" class="pane-action-btn win-close-btn" data-win-close aria-label="Close Sound Pads">x</button>
+        </div>
+        <div id="pads-grid" class="mpc-pads-grid" role="group" aria-label="12 Velocity Trigger Pads"></div>
+        <div class="foley-bed-bar">
+          <label class="sub-field" for="foley-type-select">
+            <span>Atmosphere</span>
+            <select id="foley-type-select" class="tb-select">
+              <option value="off">Off</option>
+              <option value="rain">Soft Rain</option>
+              <option value="vinyl">Vinyl Crackle</option>
+              <option value="tape">Analog Tape Hiss</option>
+              <option value="ocean">Ocean Swell</option>
+              <option value="night_air">Night Air</option>
+              <option value="warm_drone">Warm Synth Drone</option>
+            </select>
+          </label>
+          <label class="fx-slider-row foley-level-row" for="foley-level">
+            <span>Level</span>
+            <input type="range" id="foley-level" class="studio-slider" min="0" max="1" step="0.02" value="0.25">
+            <output id="foley-readout">25%</output>
+          </label>
+        </div>
+      </section>
+
+      <!-- Floating Window: Studio FX Rack & 52 Plugins -->
       <section id="panel-fx-rack" class="work-panel float-win" aria-label="Studio FX Rack and Plugins" hidden>
         <div id="fx-win-head" class="pane-header float-win-head" title="Drag to move Studio FX Rack">
           <div class="pane-title-row">
-            <h2 class="pane-title">Studio FX Rack (28 Plugins)</h2>
+            <h2 class="pane-title">Studio FX Rack (52 Plugins)</h2>
             <span id="fx-master-meter" class="hw-badge">PK 0%</span>
             <select id="fx-master-preset" class="tb-select" aria-label="All-in-One Master Chain Preset"></select>
             <select id="fx-eq-preset" class="tb-select" aria-label="Parametric EQ Preset"></select>
-            <button type="button" id="fx-reset-all" class="pane-action-btn" title="Reset All 28 Plugins">Reset FX</button>
+            <button type="button" id="fx-save-chain" class="pane-action-btn" title="Save Custom Master FX Chain">Save Chain</button>
+            <button type="button" id="fx-load-chain" class="pane-action-btn" title="Load Saved Custom FX Chain">Load Chain</button>
+            <button type="button" id="fx-ab-btn" class="pane-action-btn" aria-pressed="false" title="Compare Active FX (A) vs Raw Bypass (B)">A/B</button>
+            <button type="button" id="fx-reset-all" class="pane-action-btn" title="Reset All 52 Plugins">Reset FX</button>
           </div>
           <button type="button" class="pane-action-btn win-close-btn" data-win-close aria-label="Close FX Rack">x</button>
         </div>
         <div class="fx-toolbar-row">
           <div id="fx-cat-bar" class="fx-cat-bar" role="group" aria-label="Filter plugins by category"></div>
-          <input type="search" id="fx-search" class="studio-input fx-search-input" placeholder="Search 28 plugins..." aria-label="Search plugins">
+          <input type="search" id="fx-search" class="studio-input fx-search-input" placeholder="Search 52 plugins..." aria-label="Search plugins">
         </div>
         <div id="fx-rack-grid" class="fx-rack-grid"></div>
       </section>
@@ -557,6 +611,6 @@
 
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="src/main.js?v=20261226b"></script>
+  <script type="module" src="src/main.js?v=20261226e"></script>
 </body>
 </html>

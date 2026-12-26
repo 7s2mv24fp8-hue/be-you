@@ -157,6 +157,21 @@ export function triggerRealisticDrum(ctx, dest, instName, t, vel, opts = {}) {
   const v = safeVel(vel);
   const n = String(instName || '').toLowerCase();
 
+  if (n.includes('tabla')) return _playTabla(ctx, dest, t, v, opts.freq || 220);
+  if (n.includes('kick_club')) return _playKick(ctx, dest, t, v, { startF: 148, bodyF: 47, tail: 0.34, clickF: 3100, clickG: 0.28, sat: 14 });
+  if (n.includes('snare_piccolo')) return _playSnareVariant(ctx, dest, t, v, 315, 3600, 0.14);
+  if (n.includes('snare_brush')) return _playBrushSnare(ctx, dest, t, v);
+  if (n.includes('bongo')) return _playBongo(ctx, dest, t, v, opts.freq || 390);
+  if (n.includes('djembe')) return _playDjembe(ctx, dest, t, v, opts.freq || 148);
+  if (n.includes('timbale')) return _playTimbale(ctx, dest, t, v, opts.freq || 310);
+  if (n.includes('tambourine')) return _playTambourine(ctx, dest, t, v);
+  if (n.includes('triangle_perc') || n.includes('triangle')) return _playTrianglePerc(ctx, dest, t, v);
+  if (n.includes('kick_909')) return _playKick(ctx, dest, t, v, { startF: 185, bodyF: 52, tail: 0.36, clickF: 3600, clickG: 0.34, sat: 15 });
+  if (n.includes('snare_808')) return _playSnareVariant(ctx, dest, t, v, 195, 2900, 0.16);
+  if (n.includes('clap_909')) return _playClap(ctx, dest, t, v * 1.12);
+  if (n.includes('ride_cymbal') || n.includes('ride')) return _playRideCymbal(ctx, dest, t, v);
+  if (n.includes('guiro')) return _playGuiro(ctx, dest, t, v);
+  if (n.includes('woodblock')) return _playWoodblock(ctx, dest, t, v, opts.freq || 780);
   if (n.includes('sub_drop')) return _playSubDrop(ctx, dest, t, v);
   if (n.includes('riser')) return _playRiser(ctx, dest, t, v);
   if (n.includes('crash')) return _playCrash(ctx, dest, t, v);
@@ -640,16 +655,80 @@ export function triggerRealisticSynth(ctx, dest, t, vel, freq, duration, voiceRa
     case 'pad':         return _playLushPad(ctx, dest, t, v, freq, safeDur);
     case 'retro_lead':  return _playRetroLead(ctx, dest, t, v, freq, safeDur);
     case 'supersaw':    return _playSuperSaw(ctx, dest, t, v, freq, safeDur);
-    default:            return _playRhodes(ctx, dest, t, v, freq, safeDur);
+    case 'wurlitzer':   return _playWurlitzer(ctx, dest, t, v, freq, safeDur);
+    case 'clavinet':    return _playClavinet(ctx, dest, t, v, freq, safeDur);
+    case 'cello':       return _playCello(ctx, dest, t, v, freq, safeDur);
+    case 'violin':      return _playViolin(ctx, dest, t, v, freq, safeDur);
+    case 'french_horn': return _playFrenchHorn(ctx, dest, t, v, freq, safeDur);
+    case 'harp':        return _playHarp(ctx, dest, t, v, freq, safeDur);
+    case 'kalimba':     return _playKalimba(ctx, dest, t, v, freq, safeDur);
+    case 'bagpipe':     return _playBagpipe(ctx, dest, t, v, freq, safeDur);
+    case 'steel_drum':  return _playSteelDrum(ctx, dest, t, v, freq, safeDur);
+    case 'sub_sine':         return _playSubSine(ctx, dest, t, v, freq, safeDur);
+    case 'fm_pluck':         return _playFMPluck(ctx, dest, t, v, freq, safeDur);
+    case 'fretless_bass':    return _playFretlessBass(ctx, dest, t, v, freq, safeDur);
+    case 'moog_bass':        return _playMoogBass(ctx, dest, t, v, freq, safeDur);
+    case 'synth_bass_pluck': return _playSynthBassPluck(ctx, dest, t, v, freq, safeDur);
+    case 'sub_growl':        return _playSubGrowl(ctx, dest, t, v, freq, safeDur);
+    case 'pick_bass':        return _playPickBass(ctx, dest, t, v, freq, safeDur);
+    case 'celesta':          return _playCelesta(ctx, dest, t, v, freq, safeDur);
+    case 'vibraphone':       return _playVibraphone(ctx, dest, t, v, freq, safeDur);
+    case 'glockenspiel':     return _playGlockenspiel(ctx, dest, t, v, freq, safeDur);
+    case 'pipe_organ':       return _playPipeOrgan(ctx, dest, t, v, freq, safeDur);
+    case 'accordion':        return _playAccordion(ctx, dest, t, v, freq, safeDur);
+    case 'honky_tonk':       return _playHonkyTonk(ctx, dest, t, v, freq, safeDur);
+    case 'viola':            return _playViola(ctx, dest, t, v, freq, safeDur);
+    case 'contrabass':       return _playContrabass(ctx, dest, t, v, freq, safeDur);
+    case 'clarinet':         return _playClarinet(ctx, dest, t, v, freq, safeDur);
+    case 'oboe':             return _playOboe(ctx, dest, t, v, freq, safeDur);
+    case 'saxophone':        return _playSaxophone(ctx, dest, t, v, freq, safeDur);
+    case 'trombone':         return _playTrombone(ctx, dest, t, v, freq, safeDur);
+    case 'oud':              return _playOud(ctx, dest, t, v, freq, safeDur);
+    case 'banjo':            return _playBanjo(ctx, dest, t, v, freq, safeDur);
+    case 'mandolin':         return _playMandolin(ctx, dest, t, v, freq, safeDur);
+    case 'pan_flute':        return _playPanFlute(ctx, dest, t, v, freq, safeDur);
+    case 'dulcimer':         return _playDulcimer(ctx, dest, t, v, freq, safeDur);
+    case 'pluck_arp':        return _playPluckArp(ctx, dest, t, v, freq, safeDur);
+    case 'glass_pad':        return _playGlassPad(ctx, dest, t, v, freq, safeDur);
+    case 'vocal_formant':    return _playVocalFormant(ctx, dest, t, v, freq, safeDur);
+    case 'analog_brass':     return _playAnalogBrass(ctx, dest, t, v, freq, safeDur);
+    case 'chiptune_arp':       return _playChiptuneArp(ctx, dest, t, v, freq, safeDur);
+    case 'sync_lead':          return _playSyncLead(ctx, dest, t, v, freq, safeDur);
+    case 'bass_808_glide':     return _playSubGrowl(ctx, dest, t, v, freq, safeDur);
+    case 'acid_squelch':       return _playAcid303(ctx, dest, t, v * 1.05, freq, safeDur);
+    case 'organ_bass':         return _playOrganBass(ctx, dest, t, v, freq, safeDur);
+    case 'tuba_bass':          return _playTuba(ctx, dest, t, v, freq, safeDur);
+    case 'rhodes_mk2':         return _playRhodes(ctx, dest, t, v, freq, safeDur);
+    case 'harpsichord_bright': return _playHarpsichord(ctx, dest, t, v, freq * 1.0, safeDur);
+    case 'english_horn':       return _playEnglishHorn(ctx, dest, t, v, freq, safeDur);
+    case 'pizzicato':          return _playPizzicato(ctx, dest, t, v, freq, safeDur);
+    case 'bassoon':            return _playBassoon(ctx, dest, t, v, freq, safeDur);
+    case 'koto':               return _playKoto(ctx, dest, t, v, freq, safeDur);
+    case 'shakuhachi':         return _playShakuhachi(ctx, dest, t, v, freq, safeDur);
+    case 'mbira_bass':         return _playMbiraBass(ctx, dest, t, v, freq, safeDur);
+    case 'arp_bell':           return _playArpBell(ctx, dest, t, v, freq, safeDur);
+    case 'warm_chord_pad':     return _playWarmChordPad(ctx, dest, t, v, freq, safeDur);
+    default:                   return _playRhodes(ctx, dest, t, v, freq, safeDur);
   }
 }
 
 function _resolveVoice(raw) {
   const s = String(raw || '').toLowerCase();
   const known = [
-    'grand_piano', 'harpsichord', 'funk_bass', 'retro_lead', 'rhodes', 'piano',
-    'organ', 'strings', 'brass', 'choir', 'sitar', 'flute', 'guitar', 'marimba',
-    'upright', 'acid', 'reese', 'bass', 'bell', 'pluck', 'pad', 'supersaw',
+    'harpsichord_bright', 'synth_bass_pluck', 'bass_808_glide', 'warm_chord_pad',
+    'fretless_bass', 'vocal_formant', 'chiptune_arp', 'acid_squelch',
+    'analog_brass', 'glockenspiel', 'english_horn', 'grand_piano',
+    'harpsichord', 'french_horn', 'contrabass', 'vibraphone', 'pipe_organ',
+    'honky_tonk', 'steel_drum', 'rhodes_mk2', 'organ_bass', 'mbira_bass',
+    'shakuhachi', 'pan_flute', 'funk_bass', 'retro_lead', 'moog_bass',
+    'sub_growl', 'pick_bass', 'accordion', 'saxophone', 'pluck_arp',
+    'glass_pad', 'sync_lead', 'wurlitzer', 'clavinet', 'sub_sine',
+    'fm_pluck', 'clarinet', 'trombone', 'mandolin', 'dulcimer', 'tuba_bass',
+    'pizzicato', 'bassoon', 'arp_bell', 'celesta', 'kalimba', 'bagpipe',
+    'violin', 'cello', 'viola', 'oboe', 'harp', 'oud', 'banjo', 'koto',
+    'rhodes', 'piano', 'organ', 'strings', 'brass', 'choir', 'sitar', 'flute',
+    'guitar', 'marimba', 'upright', 'acid', 'reese', 'bass', 'bell', 'pluck',
+    'pad', 'supersaw',
   ];
   return known.find((k) => s.includes(k)) || 'supersaw';
 }
@@ -1413,5 +1492,756 @@ function _playSuperSaw(ctx, dest, t, v, freq, dur) {
     g.gain.value = 0.22;
     o.connect(g); g.connect(lpf);
     o.start(t); o.stop(stopAt + 0.02);
+  });
+}
+
+// ── EXPANDED ACOUSTIC, ORCHESTRAL, WORLD & SYNTH VOICES ──────────────────────
+
+function _playTabla(ctx, dest, t, v, baseFreq = 220) {
+  // Classic dayan/bayan pitch-bent membrane + sharp syahi center harmonic
+  const f0 = Math.max(95, Math.min(340, baseFreq));
+  const o = ctx.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(f0 * 1.48, t);
+  o.frequency.exponentialRampToValueAtTime(f0 * 1.0, t + 0.045);
+  o.frequency.exponentialRampToValueAtTime(f0 * 0.94, t + 0.28);
+  const o2 = ctx.createOscillator();
+  o2.type = 'triangle';
+  o2.frequency.setValueAtTime(f0 * 2.02, t);
+  const g2 = ctx.createGain();
+  g2.gain.setValueAtTime(v * 0.28, t);
+  g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0005, t);
+  g.gain.linearRampToValueAtTime(v * 0.84, t + 0.003);
+  g.gain.exponentialRampToValueAtTime(0.0006, t + 0.36);
+  o.connect(g); o2.connect(g2); g2.connect(dest); g.connect(dest);
+  o.start(t); o2.start(t); o.stop(t + 0.38); o2.stop(t + 0.16);
+  addTransientNoise(ctx, dest, t, { pink: false, freq: 1850, q: 2.8, dur: 0.015, gain: v * 0.32 });
+}
+
+function _playWurlitzer(ctx, dest, t, v, freq, dur) {
+  // Reedy electric piano with velocity bark + gentle 5.4Hz tremolo
+  const stopAt = t + dur + 0.38;
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.linearRampToValueAtTime(v * 0.42, t + 0.004);
+  out.gain.exponentialRampToValueAtTime(v * 0.18, t + 0.24);
+  out.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  const trem = ctx.createOscillator(); trem.frequency.value = 5.4;
+  const tAmt = ctx.createGain(); tAmt.gain.value = 0.06;
+  trem.connect(tAmt); tAmt.connect(out.gain);
+  const sat = ctx.createWaveShaper(); sat.curve = getAsymSatCurve(10 + v * 12, 0.18);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(1600 + v * 3200, t);
+  lpf.frequency.exponentialRampToValueAtTime(980, stopAt);
+  const body = addBodyFilter(ctx, lpf, [680, 2200], [2.4, 2.2], [1.8, 1.5]);
+  body.connect(sat); sat.connect(out); out.connect(dest);
+  const c = ctx.createOscillator(); c.type = 'triangle'; c.frequency.value = freq;
+  const m = ctx.createOscillator(); m.type = 'sine'; m.frequency.value = freq * 2.0;
+  const mg = ctx.createGain();
+  mg.gain.setValueAtTime(freq * (0.35 + v * 1.4), t);
+  mg.gain.exponentialRampToValueAtTime(freq * 0.08, t + 0.16);
+  m.connect(mg); mg.connect(c.frequency); c.connect(lpf);
+  trem.start(t); c.start(t); m.start(t);
+  trem.stop(stopAt + 0.02); c.stop(stopAt + 0.02); m.stop(stopAt + 0.02);
+  addTransientNoise(ctx, dest, t, { pink: true, freq: 1900, q: 1.5, dur: 0.011, gain: v * 0.14 });
+}
+
+function _playClavinet(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.min(0.45, dur + 0.14);
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.linearRampToValueAtTime(v * 0.36, t + 0.002);
+  out.gain.exponentialRampToValueAtTime(v * 0.15, t + 0.10);
+  out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 260;
+  const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 2400; pk.gain.value = 5.5; pk.Q.value = 2.6;
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(6400, t); lpf.frequency.exponentialRampToValueAtTime(1400, stopAt);
+  hp.connect(pk); pk.connect(lpf); lpf.connect(out); out.connect(dest);
+  const o1 = ctx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = freq;
+  const o2 = ctx.createOscillator(); o2.type = 'square'; o2.frequency.value = freq * 1.004;
+  const g2 = ctx.createGain(); g2.gain.value = 0.45;
+  o1.connect(hp); o2.connect(g2); g2.connect(hp);
+  o1.start(t); o2.start(t); o1.stop(stopAt + 0.02); o2.stop(stopAt + 0.02);
+  addTransientNoise(ctx, dest, t, { pink: false, freq: 3800, q: 2.2, dur: 0.007, gain: v * 0.22 });
+}
+
+function _playCello(ctx, dest, t, v, freq, dur) {
+  const atk = Math.min(0.16, dur * 0.36);
+  const stopAt = t + dur + 0.56;
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.linearRampToValueAtTime(v * 0.40, t + atk);
+  out.gain.setValueAtTime(v * 0.36, t + dur);
+  out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(980, t); lpf.frequency.linearRampToValueAtTime(1750 + v * 650, t + atk * 1.2);
+  const body = addBodyFilter(ctx, lpf, [185, 420, 1280], [4.0, 2.5, 1.5], [2.0, 1.6, 1.8]);
+  body.connect(out); out.connect(dest);
+  const vib = ctx.createOscillator(); vib.frequency.value = 4.6;
+  const vg = ctx.createGain(); vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(freq * 0.006, t + atk + 0.14);
+  vib.connect(vg); vib.start(t); vib.stop(stopAt + 0.02);
+  [-5, 5].forEach((c) => {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = c;
+    vg.connect(o.frequency);
+    const g = ctx.createGain(); g.gain.value = 0.42;
+    o.connect(g); g.connect(lpf); o.start(t); o.stop(stopAt + 0.03);
+  });
+  addTransientNoise(ctx, lpf, t, { pink: true, freq: 1400, q: 1.8, dur: Math.min(0.12, atk), gain: v * 0.11 });
+}
+
+function _playViolin(ctx, dest, t, v, freq, dur) {
+  const atk = Math.min(0.11, dur * 0.3);
+  const stopAt = t + dur + 0.44;
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.linearRampToValueAtTime(v * 0.36, t + atk);
+  out.gain.setValueAtTime(v * 0.32, t + dur);
+  out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(2400, t); lpf.frequency.linearRampToValueAtTime(4200 + v * 1200, t + atk * 1.1);
+  const body = addBodyFilter(ctx, lpf, [520, 2600], [2.2, 2.8], [1.8, 2.0]);
+  body.connect(out); out.connect(dest);
+  const vib = ctx.createOscillator(); vib.frequency.value = 5.6;
+  const vg = ctx.createGain(); vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(freq * 0.0075, t + atk + 0.12);
+  vib.connect(vg); vib.start(t); vib.stop(stopAt + 0.02);
+  [-6, 0, 6].forEach((c) => {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = c;
+    vg.connect(o.frequency);
+    const g = ctx.createGain(); g.gain.value = 0.28;
+    o.connect(g); g.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
+  });
+  addTransientNoise(ctx, lpf, t, { pink: true, freq: 3400, q: 2.0, dur: Math.min(0.09, atk), gain: v * 0.11 });
+}
+
+function _playFrenchHorn(ctx, dest, t, v, freq, dur) {
+  const atk = Math.min(0.09, dur * 0.28);
+  const stopAt = t + dur + 0.36;
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.linearRampToValueAtTime(v * 0.42, t + atk);
+  out.gain.exponentialRampToValueAtTime(v * 0.28, t + Math.min(0.28, dur));
+  out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(320, t);
+  lpf.frequency.exponentialRampToValueAtTime(1250 + v * 1400, t + atk + 0.04);
+  lpf.frequency.exponentialRampToValueAtTime(760, stopAt);
+  lpf.Q.value = 1.6;
+  lpf.connect(out); out.connect(dest);
+  [-4, 4].forEach((c) => {
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(freq * 0.99, t); o.frequency.exponentialRampToValueAtTime(freq, t + 0.035);
+    o.detune.value = c;
+    const g = ctx.createGain(); g.gain.value = 0.44;
+    o.connect(g); g.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
+  });
+  addTransientNoise(ctx, lpf, t, { pink: true, freq: 920, q: 1.4, dur: 0.04, gain: v * 0.12 });
+}
+
+function _playHarp(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.max(0.55, dur + 0.65);
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.linearRampToValueAtTime(v * 0.44, t + 0.004);
+  out.gain.exponentialRampToValueAtTime(v * 0.14, t + 0.28);
+  out.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(4200 + v * 2800, t);
+  lpf.frequency.exponentialRampToValueAtTime(920, stopAt);
+  lpf.connect(out); out.connect(dest);
+  [{ r: 1, w: 'triangle', g: 0.72 }, { r: 2, w: 'sine', g: 0.26 }, { r: 3, w: 'sine', g: 0.10 }].forEach((p) => {
+    const o = ctx.createOscillator(); o.type = p.w; o.frequency.value = freq * p.r; o.detune.value = drift(2);
+    const g = ctx.createGain(); g.gain.value = p.g;
+    o.connect(g); g.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
+  });
+  addTransientNoise(ctx, dest, t, { pink: true, freq: 2400, q: 2.0, dur: 0.010, gain: v * 0.14 });
+}
+
+function _playKalimba(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.max(0.45, dur + 0.34);
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.linearRampToValueAtTime(v * 0.48, t + 0.002);
+  out.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  const body = addBodyFilter(ctx, out, [360], [3.5], [2.4]);
+  body.connect(dest);
+  const o1 = ctx.createOscillator(); o1.type = 'sine'; o1.frequency.value = freq;
+  const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = freq * 5.4;
+  const g2 = ctx.createGain(); g2.gain.setValueAtTime(v * 0.22, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+  o1.connect(out); o2.connect(g2); g2.connect(out);
+  o1.start(t); o2.start(t); o1.stop(stopAt + 0.02); o2.stop(t + 0.06);
+  addTransientNoise(ctx, dest, t, { pink: true, freq: 1650, q: 2.2, dur: 0.009, gain: v * 0.16 });
+}
+
+function _playBagpipe(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.22;
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.linearRampToValueAtTime(v * 0.30, t + 0.022);
+  out.gain.setValueAtTime(v * 0.28, t + dur);
+  out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const bp = addBodyFilter(ctx, out, [1050, 2600], [3.2, 2.2], [2.0, 2.0]);
+  bp.connect(dest);
+  // Chanter + fifth drone shimmer
+  [{ r: 1, w: 'sawtooth', g: 0.45 }, { r: 0.5, w: 'sawtooth', g: 0.26 }, { r: 0.75, w: 'square', g: 0.14 }].forEach((p) => {
+    const o = ctx.createOscillator(); o.type = p.w; o.frequency.value = freq * p.r; o.detune.value = drift(3);
+    const g = ctx.createGain(); g.gain.value = p.g;
+    o.connect(g); g.connect(out); o.start(t); o.stop(stopAt + 0.02);
+  });
+}
+
+function _playSteelDrum(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.max(0.42, dur + 0.36);
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.linearRampToValueAtTime(v * 0.42, t + 0.003);
+  out.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  out.connect(dest);
+  // Classic Caribbean tuned-steel partials (1x, 2x, 3.01x slight upward pitch drop)
+  [{ r: 1.0, g: 0.65, d: 1.0 }, { r: 2.0, g: 0.30, d: 0.68 }, { r: 3.01, g: 0.14, d: 0.42 }].forEach((p) => {
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(freq * p.r * 1.015, t);
+    o.frequency.exponentialRampToValueAtTime(freq * p.r, t + 0.032);
+    const g = ctx.createGain(); g.gain.setValueAtTime(p.g, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (stopAt - t) * p.d);
+    o.connect(g); g.connect(out); o.start(t); o.stop(stopAt + 0.02);
+  });
+  addTransientNoise(ctx, dest, t, { pink: false, freq: 3400, q: 2.0, dur: 0.009, gain: v * 0.18 });
+}
+
+function _playSubSine(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.max(0.28, dur + 0.22);
+  const o = ctx.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(freq, t);
+  const sat = ctx.createWaveShaper(); sat.curve = getSatCurve(6);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = 240;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(v * 0.72, t + 0.008);
+  g.gain.setValueAtTime(v * 0.62, t + dur);
+  g.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  o.connect(sat); sat.connect(lpf); lpf.connect(g); g.connect(dest);
+  o.start(t); o.stop(stopAt + 0.02);
+}
+
+function _playFMPluck(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.max(0.32, dur + 0.26);
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.linearRampToValueAtTime(v * 0.42, t + 0.003);
+  out.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  out.connect(dest);
+  const car = ctx.createOscillator(); car.type = 'sine'; car.frequency.value = freq;
+  const mod = ctx.createOscillator(); mod.type = 'sine'; mod.frequency.value = freq * 3.0;
+  const mg = ctx.createGain();
+  mg.gain.setValueAtTime(freq * (1.2 + v * 2.2), t);
+  mg.gain.exponentialRampToValueAtTime(freq * 0.1, t + 0.15);
+  mod.connect(mg); mg.connect(car.frequency); car.connect(out);
+  car.start(t); mod.start(t); car.stop(stopAt + 0.02); mod.stop(stopAt + 0.02);
+}
+
+// ── 36 STUDIO EXPANSION VOICES (Total: 90 Presets) ──────────────────────────
+
+function _playSnareVariant(ctx, dest, t, v, toneF = 315, snapF = 3600, tail = 0.14) {
+  const o = ctx.createOscillator(); o.type = 'triangle';
+  o.frequency.setValueAtTime(toneF * 1.5, t); o.frequency.exponentialRampToValueAtTime(toneF, t + 0.025);
+  const g = ctx.createGain(); g.gain.setValueAtTime(v * 0.52, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.09);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.11);
+  addTransientNoise(ctx, dest, t, { pink: false, freq: snapF, q: 1.4, dur: tail, gain: v * 0.55 });
+  addTransientNoise(ctx, dest, t, { pink: false, freq: 5200, q: 1.8, dur: 0.03, gain: v * 0.24 });
+}
+
+function _playBrushSnare(ctx, dest, t, v) {
+  addTransientNoise(ctx, dest, t, { pink: true, freq: 2400, q: 0.9, dur: 0.22, gain: v * 0.48 });
+  addTransientNoise(ctx, dest, t + 0.015, { pink: false, freq: 4400, q: 1.1, dur: 0.12, gain: v * 0.22 });
+}
+
+function _playBongo(ctx, dest, t, v, baseF = 390) {
+  const f = Math.max(220, Math.min(620, baseF));
+  const o = ctx.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(f * 1.42, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.024);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0005, t); g.gain.linearRampToValueAtTime(v * 0.72, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.19);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.21);
+  addTransientNoise(ctx, dest, t, { pink: false, freq: 2600, q: 2.2, dur: 0.012, gain: v * 0.24 });
+}
+
+function _playDjembe(ctx, dest, t, v, baseF = 148) {
+  const f = Math.max(75, Math.min(240, baseF));
+  const o = ctx.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(f * 2.1, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.048); o.frequency.exponentialRampToValueAtTime(f * 0.88, t + 0.26);
+  const sat = ctx.createWaveShaper(); sat.curve = getSatCurve(8);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0005, t); g.gain.linearRampToValueAtTime(v * 0.82, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0006, t + 0.34);
+  o.connect(sat); sat.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.36);
+  addTransientNoise(ctx, dest, t, { pink: true, freq: 1450, q: 1.8, dur: 0.02, gain: v * 0.26 });
+}
+
+function _playTimbale(ctx, dest, t, v, baseF = 310) {
+  const f = Math.max(190, Math.min(480, baseF));
+  [1, 1.54, 2.2].forEach((r, idx) => {
+    const o = ctx.createOscillator(); o.type = idx === 0 ? 'triangle' : 'sine';
+    o.frequency.setValueAtTime(f * r * 1.06, t); o.frequency.exponentialRampToValueAtTime(f * r, t + 0.03);
+    const g = ctx.createGain(); g.gain.setValueAtTime(v * (0.48 / (idx + 1)), t); g.gain.exponentialRampToValueAtTime(0.0004, t + (0.28 / (idx + 0.8)));
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.32);
+  });
+  addTransientNoise(ctx, dest, t, { pink: false, freq: 3900, q: 2.4, dur: 0.015, gain: v * 0.22 });
+}
+
+function _playTambourine(ctx, dest, t, v) {
+  [0, 0.018, 0.042].forEach((off, idx) => {
+    addTransientNoise(ctx, dest, t + off, { pink: false, freq: 6200 + idx * 800, q: 2.6, dur: 0.09, gain: v * (0.34 - idx * 0.06) });
+  });
+  [4850, 6120, 7420].forEach((rf) => {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = Math.min(rf, (ctx.sampleRate || 44100) * 0.42);
+    const g = ctx.createGain(); g.gain.setValueAtTime(v * 0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.18);
+  });
+}
+
+function _playTrianglePerc(ctx, dest, t, v) {
+  const srMax = (ctx.sampleRate || 44100) * 0.42;
+  [1720, 3180, 4890, 6720].forEach((rf, i) => {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = Math.min(srMax, rf);
+    const g = ctx.createGain(); g.gain.setValueAtTime(v * (0.24 / (i + 1)), t); g.gain.exponentialRampToValueAtTime(0.0002, t + (0.68 / (i * 0.45 + 1)));
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.72);
+  });
+}
+
+function _playFretlessBass(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.25;
+  const o = ctx.createOscillator(); o.type = 'sawtooth';
+  o.frequency.setValueAtTime(freq * 0.94, t); o.frequency.exponentialRampToValueAtTime(freq, t + 0.045);
+  const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = freq;
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.Q.value = 3.2;
+  lpf.frequency.setValueAtTime(280, t); lpf.frequency.exponentialRampToValueAtTime(980, t + 0.07); lpf.frequency.exponentialRampToValueAtTime(340, stopAt);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.54, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  o.connect(lpf); o2.connect(lpf); lpf.connect(g); g.connect(dest);
+  o.start(t); o2.start(t); o.stop(stopAt + 0.02); o2.stop(stopAt + 0.02);
+}
+
+function _playMoogBass(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.20;
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.Q.value = 4.2;
+  lpf.frequency.setValueAtTime(2100 + v * 1400, t); lpf.frequency.exponentialRampToValueAtTime(160, t + Math.min(0.28, dur + 0.08));
+  const sat = ctx.createWaveShaper(); sat.curve = getSatCurve(14);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.52, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  lpf.connect(sat); sat.connect(g); g.connect(dest);
+  [-5, 5].forEach((d) => {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = d;
+    o.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
+  });
+}
+
+function _playSynthBassPluck(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.min(0.45, dur + 0.16);
+  const c = ctx.createOscillator(); c.type = 'triangle'; c.frequency.value = freq;
+  const m = ctx.createOscillator(); m.type = 'sine'; m.frequency.value = freq * 2.0;
+  const mg = ctx.createGain(); mg.gain.setValueAtTime(freq * 2.8, t); mg.gain.exponentialRampToValueAtTime(freq * 0.1, t + 0.12);
+  m.connect(mg); mg.connect(c.frequency);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.62, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  c.connect(g); g.connect(dest); c.start(t); m.start(t); c.stop(stopAt + 0.02); m.stop(stopAt + 0.02);
+}
+
+function _playSubGrowl(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.25;
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq;
+  const lfo = ctx.createOscillator(); lfo.frequency.value = 6.5;
+  const lg = ctx.createGain(); lg.gain.value = 340;
+  const bp = ctx.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 520; bp.Q.value = 5.0;
+  lfo.connect(lg); lg.connect(bp.frequency);
+  const sat = ctx.createWaveShaper(); sat.curve = getSatCurve(22);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.56, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  o.connect(bp); bp.connect(sat); sat.connect(g); g.connect(dest);
+  o.start(t); lfo.start(t); o.stop(stopAt + 0.02); lfo.stop(stopAt + 0.02);
+}
+
+function _playPickBass(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.20;
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq;
+  const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 1850; pk.gain.value = 5.0; pk.Q.value = 2.0;
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(2800, t); lpf.frequency.exponentialRampToValueAtTime(620, stopAt);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.52, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  o.connect(pk); pk.connect(lpf); lpf.connect(g); g.connect(dest); o.start(t); o.stop(stopAt + 0.02);
+  addTransientNoise(ctx, dest, t, { pink: false, freq: 2900, q: 2.0, dur: 0.008, gain: v * 0.2 });
+}
+
+function _playCelesta(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.max(0.55, dur + 0.5);
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.42, t + 0.003); out.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  out.connect(dest);
+  [{ r: 1, g: 0.7 }, { r: 2, g: 0.25 }, { r: 4.02, g: 0.1 }].forEach((p) => {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = Math.min((ctx.sampleRate || 44100) * 0.44, freq * p.r);
+    const g = ctx.createGain(); g.gain.value = p.g; o.connect(g); g.connect(out); o.start(t); o.stop(stopAt + 0.02);
+  });
+}
+
+function _playVibraphone(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.max(0.6, dur + 0.55);
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.40, t + 0.004); out.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  const trem = ctx.createOscillator(); trem.frequency.value = 4.8;
+  const tg = ctx.createGain(); tg.gain.value = 0.08; trem.connect(tg); tg.connect(out.gain);
+  out.connect(dest);
+  [{ r: 1, g: 0.72 }, { r: 4, g: 0.18 }].forEach((p) => {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = Math.min((ctx.sampleRate || 44100) * 0.44, freq * p.r);
+    const g = ctx.createGain(); g.gain.value = p.g; o.connect(g); g.connect(out); o.start(t); o.stop(stopAt + 0.02);
+  });
+  trem.start(t); trem.stop(stopAt + 0.02);
+}
+
+function _playGlockenspiel(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.max(0.45, dur + 0.45);
+  const srMax = (ctx.sampleRate || 44100) * 0.44;
+  [{ r: 1, g: 0.55 }, { r: 2.756, g: 0.25 }].forEach((p, idx) => {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = Math.min(srMax, freq * p.r);
+    const g = ctx.createGain(); g.gain.setValueAtTime(v * p.g, t); g.gain.exponentialRampToValueAtTime(0.0002, t + (idx === 0 ? stopAt - t : 0.18));
+    o.connect(g); g.connect(dest); o.start(t); o.stop(stopAt + 0.02);
+  });
+}
+
+function _playPipeOrgan(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.34;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.36, t + 0.045); out.gain.setValueAtTime(v * 0.32, t + dur); out.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = 3400; lpf.connect(out); out.connect(dest);
+  [{ r: 0.5, w: 'sine', g: 0.35 }, { r: 1, w: 'triangle', g: 0.45 }, { r: 2, w: 'sine', g: 0.25 }, { r: 3, w: 'sine', g: 0.15 }].forEach((p) => {
+    const o = ctx.createOscillator(); o.type = p.w; o.frequency.value = freq * p.r; o.detune.value = drift(2.5);
+    const g = ctx.createGain(); g.gain.value = p.g; o.connect(g); g.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
+  });
+}
+
+function _playAccordion(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.18;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.34, t + 0.028); out.gain.setValueAtTime(v * 0.30, t + dur); out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const bp = addBodyFilter(ctx, out, [780, 2100], [3.0, 2.2], [1.8, 1.8]); bp.connect(dest);
+  [-11, 0, 11].forEach((d) => {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = d;
+    const g = ctx.createGain(); g.gain.value = 0.26; o.connect(g); g.connect(out); o.start(t); o.stop(stopAt + 0.02);
+  });
+}
+
+function _playHonkyTonk(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.38;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.36, t + 0.003); out.gain.exponentialRampToValueAtTime(v * 0.15, t + 0.22); out.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.setValueAtTime(5200, t); lpf.frequency.exponentialRampToValueAtTime(1600, stopAt);
+  lpf.connect(out); out.connect(dest);
+  [-14, 14].forEach((d) => {
+    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = freq; o.detune.value = d;
+    o.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
+  });
+  addTransientNoise(ctx, dest, t, { pink: false, freq: 3100, q: 1.8, dur: 0.01, gain: v * 0.18 });
+}
+
+function _playViola(ctx, dest, t, v, freq, dur) {
+  const atk = Math.min(0.14, dur * 0.32);
+  const stopAt = t + dur + 0.48;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.38, t + atk); out.gain.setValueAtTime(v * 0.34, t + dur); out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = 2350;
+  const body = addBodyFilter(ctx, lpf, [260, 720, 1850], [3.5, 2.2, 1.4], [1.9, 1.8, 1.8]); body.connect(out); out.connect(dest);
+  [-4, 4].forEach((d) => {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = d;
+    const g = ctx.createGain(); g.gain.value = 0.38; o.connect(g); g.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
+  });
+}
+
+function _playContrabass(ctx, dest, t, v, freq, dur) {
+  const atk = Math.min(0.15, dur * 0.34);
+  const stopAt = t + dur + 0.55;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.50, t + atk); out.gain.setValueAtTime(v * 0.42, t + dur); out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = 620; lpf.connect(out); out.connect(dest);
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq;
+  const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = freq;
+  o.connect(lpf); o2.connect(lpf); o.start(t); o2.start(t); o.stop(stopAt + 0.02); o2.stop(stopAt + 0.02);
+}
+
+function _playClarinet(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.24;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.38, t + 0.032); out.gain.setValueAtTime(v * 0.34, t + dur); out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = 2100; lpf.connect(out); out.connect(dest);
+  const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = freq;
+  o.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
+  addTransientNoise(ctx, lpf, t, { pink: true, freq: 1400, q: 1.5, dur: 0.035, gain: v * 0.14 });
+}
+
+function _playOboe(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.22;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.32, t + 0.035); out.gain.setValueAtTime(v * 0.28, t + dur); out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const bp = addBodyFilter(ctx, out, [1100, 2900], [5.0, 3.2], [2.8, 2.4]); bp.connect(dest);
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq;
+  o.connect(out); o.start(t); o.stop(stopAt + 0.02);
+}
+
+function _playSaxophone(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.28;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.40, t + 0.042); out.gain.setValueAtTime(v * 0.34, t + dur); out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const vib = ctx.createOscillator(); vib.frequency.value = 5.2;
+  const vg = ctx.createGain(); vg.gain.value = freq * 0.007; vib.connect(vg);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.Q.value = 2.0;
+  lpf.frequency.setValueAtTime(900, t); lpf.frequency.exponentialRampToValueAtTime(2400 + v * 900, t + 0.08); lpf.frequency.exponentialRampToValueAtTime(1250, stopAt);
+  const sat = ctx.createWaveShaper(); sat.curve = getAsymSatCurve(8, 0.14);
+  lpf.connect(sat); sat.connect(out); out.connect(dest);
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; vg.connect(o.frequency);
+  o.connect(lpf); o.start(t); vib.start(t); o.stop(stopAt + 0.02); vib.stop(stopAt + 0.02);
+  addTransientNoise(ctx, lpf, t, { pink: true, freq: 1800, q: 1.4, dur: 0.045, gain: v * 0.16 });
+}
+
+function _playTrombone(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.32;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.44, t + 0.048); out.gain.exponentialRampToValueAtTime(v * 0.30, t + Math.min(0.24, dur)); out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(340, t); lpf.frequency.exponentialRampToValueAtTime(1650 + v * 1200, t + 0.075); lpf.frequency.exponentialRampToValueAtTime(720, stopAt);
+  lpf.connect(out); out.connect(dest);
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(freq * 0.96, t); o.frequency.exponentialRampToValueAtTime(freq, t + 0.055);
+  o.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
+}
+
+function _playOud(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.max(0.45, dur + 0.38);
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.42, t + 0.003); out.gain.exponentialRampToValueAtTime(v * 0.16, t + 0.22); out.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  const body = addBodyFilter(ctx, out, [240, 880, 2400], [4.0, 2.2, 1.8], [2.4, 2.0, 2.2]); body.connect(dest);
+  [-3, 3].forEach((d) => {
+    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = freq; o.detune.value = d;
+    o.connect(out); o.start(t); o.stop(stopAt + 0.02);
+  });
+  addTransientNoise(ctx, dest, t, { pink: true, freq: 2200, q: 2.0, dur: 0.012, gain: v * 0.18 });
+}
+
+function _playBanjo(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.min(0.42, dur + 0.22);
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.40, t + 0.002); out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 1850; pk.gain.value = 6.0; pk.Q.value = 2.6;
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 220;
+  hp.connect(pk); pk.connect(out); out.connect(dest);
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq;
+  o.connect(hp); o.start(t); o.stop(stopAt + 0.02);
+  addTransientNoise(ctx, dest, t, { pink: false, freq: 4100, q: 2.2, dur: 0.007, gain: v * 0.22 });
+}
+
+function _playMandolin(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.max(0.36, dur + 0.24);
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.36, t + 0.003); out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const trem = ctx.createOscillator(); trem.type = 'triangle'; trem.frequency.value = 13.5;
+  const tg = ctx.createGain(); tg.gain.value = 0.09; trem.connect(tg); tg.connect(out.gain);
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 310; hp.connect(out); out.connect(dest);
+  [-4, 4].forEach((d) => {
+    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = freq; o.detune.value = d;
+    o.connect(hp); o.start(t); o.stop(stopAt + 0.02);
+  });
+  trem.start(t); trem.stop(stopAt + 0.02);
+}
+
+function _playPanFlute(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.30;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.42, t + 0.055); out.gain.setValueAtTime(v * 0.36, t + dur); out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  out.connect(dest);
+  const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = freq;
+  const o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = freq * 2;
+  const g2 = ctx.createGain(); g2.gain.value = 0.14;
+  o.connect(out); o2.connect(g2); g2.connect(out); o.start(t); o2.start(t); o.stop(stopAt + 0.02); o2.stop(stopAt + 0.02);
+  addTransientNoise(ctx, dest, t, { pink: true, freq: Math.min(4800, freq * 2.2), q: 1.8, dur: Math.min(0.24, dur), gain: v * 0.16 });
+}
+
+function _playDulcimer(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.max(0.55, dur + 0.48);
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.38, t + 0.002); out.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 240; hp.connect(out); out.connect(dest);
+  [{ r: 1, d: -3 }, { r: 1, d: 3 }, { r: 2, d: 0 }].forEach((p, idx) => {
+    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = freq * p.r; o.detune.value = p.d;
+    const g = ctx.createGain(); g.gain.value = idx === 2 ? 0.22 : 0.38; o.connect(g); g.connect(hp); o.start(t); o.stop(stopAt + 0.02);
+  });
+  addTransientNoise(ctx, dest, t, { pink: false, freq: 3800, q: 2.0, dur: 0.008, gain: v * 0.16 });
+}
+
+function _playPluckArp(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.min(0.45, dur + 0.22);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.Q.value = 2.6;
+  lpf.frequency.setValueAtTime(5200, t); lpf.frequency.exponentialRampToValueAtTime(420, stopAt);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.42, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  lpf.connect(g); g.connect(dest);
+  [-7, 7].forEach((d) => {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = d;
+    o.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
+  });
+}
+
+function _playGlassPad(ctx, dest, t, v, freq, dur) {
+  const atk = Math.min(0.18, dur * 0.42);
+  const stopAt = t + dur + 0.65;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.34, t + atk); out.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  out.connect(dest);
+  const srMax = (ctx.sampleRate || 44100) * 0.44;
+  [{ r: 1, g: 0.45 }, { r: 2, g: 0.28 }, { r: 3.01, g: 0.14 }].forEach((p) => {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = Math.min(srMax, freq * p.r); o.detune.value = drift(3);
+    const g = ctx.createGain(); g.gain.value = p.g; o.connect(g); g.connect(out); o.start(t); o.stop(stopAt + 0.02);
+  });
+}
+
+function _playVocalFormant(ctx, dest, t, v, freq, dur) {
+  const atk = Math.min(0.14, dur * 0.36);
+  const stopAt = t + dur + 0.48;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.36, t + atk); out.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  out.connect(dest);
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq;
+  [650, 1180].forEach((ff) => {
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = 5.5;
+    o.connect(bp); bp.connect(out);
+  });
+  o.start(t); o.stop(stopAt + 0.02);
+}
+
+function _playAnalogBrass(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.32;
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.Q.value = 1.8;
+  lpf.frequency.setValueAtTime(420, t); lpf.frequency.exponentialRampToValueAtTime(3400, t + 0.09); lpf.frequency.exponentialRampToValueAtTime(980, stopAt);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.40, t + 0.032); g.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  lpf.connect(g); g.connect(dest);
+  [-8, 0, 8].forEach((d) => {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = d;
+    o.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
+  });
+}
+
+function _playChiptuneArp(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.min(0.4, dur + 0.08);
+  const o = ctx.createOscillator(); o.type = 'square';
+  o.frequency.setValueAtTime(freq, t);
+  if (dur > 0.14) { o.frequency.setValueAtTime(freq * 1.25, t + 0.05); o.frequency.setValueAtTime(freq * 1.5, t + 0.1); }
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = 4800;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.28, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  o.connect(lpf); lpf.connect(g); g.connect(dest); o.start(t); o.stop(stopAt + 0.02);
+}
+
+function _playSyncLead(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.22;
+  const o1 = ctx.createOscillator(); o1.type = 'sawtooth';
+  o1.frequency.setValueAtTime(freq * 2.2, t); o1.frequency.exponentialRampToValueAtTime(freq * 1.0, t + 0.08);
+  const o2 = ctx.createOscillator(); o2.type = 'square'; o2.frequency.value = freq;
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.Q.value = 3.2; lpf.frequency.value = 3800;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.36, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  o1.connect(lpf); o2.connect(lpf); lpf.connect(g); g.connect(dest); o1.start(t); o2.start(t); o1.stop(stopAt + 0.02); o2.stop(stopAt + 0.02);
+}
+
+// ── 20 SIGNATURE PRO STUDIO VOICES (Total: 110) ──────────────────────────────
+
+function _playRideCymbal(ctx, dest, t, v) {
+  const srMax = (ctx.sampleRate || 44100) * 0.42;
+  addTransientNoise(ctx, dest, t, { pink: false, freq: Math.min(srMax, 7200), q: 1.5, dur: 0.42, gain: v * 0.28 });
+  [2150, 3420, 4880].forEach((rf, i) => {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = Math.min(srMax, rf);
+    const g = ctx.createGain(); g.gain.setValueAtTime(v * (0.09 / (i + 1)), t); g.gain.exponentialRampToValueAtTime(0.0002, t + 0.52);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.55);
+  });
+}
+
+function _playGuiro(ctx, dest, t, v) {
+  for (let i = 0; i < 6; i++) {
+    addTransientNoise(ctx, dest, t + i * 0.022, { pink: false, freq: 2600 + i * 240, q: 3.4, dur: 0.018, gain: v * 0.26 });
+  }
+}
+
+function _playWoodblock(ctx, dest, t, v, baseF = 780) {
+  const f = Math.max(480, Math.min(1250, baseF));
+  const o = ctx.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(f * 1.15, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.015);
+  const g = ctx.createGain(); g.gain.setValueAtTime(v * 0.58, t); g.gain.exponentialRampToValueAtTime(0.0004, t + 0.09);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.11);
+}
+
+function _playOrganBass(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.18;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.55, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  g.connect(dest);
+  [{ r: 1, g: 0.65 }, { r: 2, g: 0.35 }, { r: 3, g: 0.18 }].forEach((p) => {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = freq * p.r;
+    const og = ctx.createGain(); og.gain.value = p.g; o.connect(og); og.connect(g); o.start(t); o.stop(stopAt + 0.02);
+  });
+}
+
+function _playTuba(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.30;
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(180, t); lpf.frequency.exponentialRampToValueAtTime(620, t + 0.07); lpf.frequency.exponentialRampToValueAtTime(260, stopAt);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.58, t + 0.038); g.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  lpf.connect(g); g.connect(dest);
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq;
+  o.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
+}
+
+function _playEnglishHorn(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.28;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.36, t + 0.042); out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const bp = addBodyFilter(ctx, out, [740, 1720], [4.2, 2.8], [2.4, 2.0]); bp.connect(dest);
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq;
+  o.connect(out); o.start(t); o.stop(stopAt + 0.02);
+}
+
+function _playPizzicato(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.min(0.32, dur + 0.16);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(3200, t); lpf.frequency.exponentialRampToValueAtTime(520, stopAt);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.46, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  lpf.connect(g); g.connect(dest);
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq;
+  o.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
+  addTransientNoise(ctx, dest, t, { pink: true, freq: 2100, q: 2.0, dur: 0.008, gain: v * 0.2 });
+}
+
+function _playBassoon(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.26;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v * 0.40, t + 0.036); out.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  const bp = addBodyFilter(ctx, out, [480, 1220], [4.5, 2.2], [2.2, 2.0]); bp.connect(dest);
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq;
+  o.connect(out); o.start(t); o.stop(stopAt + 0.02);
+}
+
+function _playKoto(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.max(0.45, dur + 0.35);
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(5600, t); lpf.frequency.exponentialRampToValueAtTime(840, stopAt);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.44, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  lpf.connect(g); g.connect(dest);
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(freq * 1.018, t); o.frequency.exponentialRampToValueAtTime(freq, t + 0.028);
+  o.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
+  addTransientNoise(ctx, dest, t, { pink: false, freq: 4400, q: 2.2, dur: 0.009, gain: v * 0.18 });
+}
+
+function _playShakuhachi(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + dur + 0.36;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.42, t + 0.065); g.gain.exponentialRampToValueAtTime(0.0005, stopAt);
+  g.connect(dest);
+  const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(freq * 0.96, t); o.frequency.exponentialRampToValueAtTime(freq, t + 0.08);
+  o.connect(g); o.start(t); o.stop(stopAt + 0.02);
+  addTransientNoise(ctx, dest, t, { pink: true, freq: Math.min(4800, freq * 2.5), q: 1.6, dur: 0.14, gain: v * 0.24 });
+}
+
+function _playMbiraBass(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.max(0.50, dur + 0.40);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.50, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  g.connect(dest);
+  [{ r: 1, g: 0.72 }, { r: 2.98, g: 0.18 }].forEach((p) => {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = freq * p.r;
+    const og = ctx.createGain(); og.gain.value = p.g; o.connect(og); og.connect(g); o.start(t); o.stop(stopAt + 0.02);
+  });
+}
+
+function _playArpBell(ctx, dest, t, v, freq, dur) {
+  const stopAt = t + Math.max(0.40, dur + 0.36);
+  const c = ctx.createOscillator(); c.type = 'sine'; c.frequency.value = freq;
+  const m = ctx.createOscillator(); m.type = 'sine'; m.frequency.value = freq * 2.5;
+  const mg = ctx.createGain(); mg.gain.setValueAtTime(freq * 1.4, t); mg.gain.exponentialRampToValueAtTime(freq * 0.04, t + 0.22);
+  m.connect(mg); mg.connect(c.frequency);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.40, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  c.connect(g); g.connect(dest); c.start(t); m.start(t); c.stop(stopAt + 0.02); m.stop(stopAt + 0.02);
+}
+
+function _playWarmChordPad(ctx, dest, t, v, freq, dur) {
+  const atk = Math.min(0.16, dur * 0.38);
+  const stopAt = t + dur + 0.60;
+  const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = 1850;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.34, t + atk); g.gain.exponentialRampToValueAtTime(0.0004, stopAt);
+  lpf.connect(g); g.connect(dest);
+  [-7, 0, 7].forEach((d) => {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = d;
+    o.connect(lpf); o.start(t); o.stop(stopAt + 0.02);
   });
 }

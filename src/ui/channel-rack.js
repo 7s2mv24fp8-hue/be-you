@@ -8,6 +8,8 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
   const rowsContainer = document.getElementById('rack-rows');
   const patternBadge = document.getElementById('rack-pattern-badge');
   const btnClearPattern = document.getElementById('btn-clear-pattern');
+  const btnRackPlay = document.getElementById('rack-play-btn');
+  const btnRackStop = document.getElementById('rack-stop-btn');
   const menuAddChannel = document.getElementById('menu-add-channel');
 
   const chActionMenu = document.createElement('div');
@@ -17,8 +19,13 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
   chActionMenu.setAttribute('role', 'menu');
   chActionMenu.innerHTML = `
     <button type="button" role="menuitem" data-ch-action="piano-roll">Open in Piano Roll</button>
+    <hr class="menu-sep">
     <button type="button" role="menuitem" data-ch-action="fill-2">Fill Each 2 Steps</button>
     <button type="button" role="menuitem" data-ch-action="fill-4">Fill Each 4 Steps</button>
+    <button type="button" role="menuitem" data-ch-action="shift-left">Shift Left 1 Step</button>
+    <button type="button" role="menuitem" data-ch-action="shift-right">Shift Right 1 Step</button>
+    <button type="button" role="menuitem" data-ch-action="reverse">Reverse Pattern</button>
+    <button type="button" role="menuitem" data-ch-action="humanize">Humanize Velocities</button>
     <button type="button" role="menuitem" data-ch-action="random">Randomize Steps</button>
     <button type="button" role="menuitem" data-ch-action="clear">Clear Steps</button>
     <hr class="menu-sep">
@@ -40,6 +47,28 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
       store.selectedChannelIdx = targetChannelIdx;
       store.emit('channels-changed');
       onSelectTab('piano-roll');
+    } else if (action === 'shift-left') {
+      store.pushUndo(`Shift Left (${ch.name})`);
+      ch.steps.push(ch.steps.shift());
+      ch.velocity.push(ch.velocity.shift());
+      ch.notes = (ch.notes || []).map((n) => ({ ...n, step: (n.step - 1 + store.steps) % store.steps }));
+      store.emit('rack-changed');
+    } else if (action === 'shift-right') {
+      store.pushUndo(`Shift Right (${ch.name})`);
+      ch.steps.unshift(ch.steps.pop());
+      ch.velocity.unshift(ch.velocity.pop());
+      ch.notes = (ch.notes || []).map((n) => ({ ...n, step: (n.step + 1) % store.steps }));
+      store.emit('rack-changed');
+    } else if (action === 'reverse') {
+      store.pushUndo(`Reverse (${ch.name})`);
+      ch.steps.reverse();
+      ch.velocity.reverse();
+      ch.notes = (ch.notes || []).map((n) => ({ ...n, step: Math.max(0, store.steps - (n.step + (n.length || 1))) }));
+      store.emit('rack-changed');
+    } else if (action === 'humanize') {
+      store.pushUndo(`Humanize (${ch.name})`);
+      ch.velocity = ch.velocity.map((v, i) => Number(Math.max(0.35, Math.min(1, (i % 4 === 0 ? 0.9 : 0.72) + (Math.random() - 0.5) * 0.22)).toFixed(2)));
+      store.emit('rack-changed');
     } else if (action === 'fill-2') {
       store.pushUndo(`Fill 2 Steps (${ch.name})`);
       ch.steps = ch.steps.map((_, i) => i % 2 === 0);
@@ -101,6 +130,19 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
     });
   }
   renderAddMenu();
+
+  btnRackPlay?.addEventListener('click', async () => {
+    await engine.playPattern();
+    btnRackPlay.setAttribute('aria-pressed', 'true');
+  });
+  btnRackStop?.addEventListener('click', () => {
+    engine.stop();
+    if (btnRackPlay) btnRackPlay.setAttribute('aria-pressed', 'false');
+  });
+
+  store.on('transport', (st) => {
+    if (btnRackPlay) btnRackPlay.setAttribute('aria-pressed', String(!!st?.playing && store.playbackMode === 'pattern'));
+  });
 
   btnClearPattern.addEventListener('click', () => {
     store.pushUndo('Clear Active Pattern');
@@ -243,7 +285,7 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
           ch.steps[s] = next;
           if (ch.type !== 'drum') {
             if (next && !ch.notes.some((n) => Math.floor(n.step) === s)) {
-              const defaultMidi = ch.instrument === '808' ? 36 : (ch.instrument === 'rhodes' || ch.instrument === 'piano' ? 60 : 72);
+              const defaultMidi = ['808', 'sub_sine', 'funk_bass', 'reese', 'upright', 'acid'].includes(ch.instrument) ? 36 : (ch.instrument === 'rhodes' || ch.instrument === 'piano' || ch.instrument === 'wurlitzer' ? 60 : 72);
               ch.notes.push({ step: s, midi: defaultMidi, length: 2, velocity: ch.velocity[s] ?? 0.82 });
             } else if (!next) {
               ch.notes = ch.notes.filter((n) => Math.floor(n.step) !== s);
@@ -322,7 +364,7 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
       await engine.resume();
       engine.triggerChannel(ch, engine.ctx?.currentTime || 0, 0.9, {
         trackIdx: idx,
-        midi: ch.notes?.[0]?.midi || (ch.type === 'drum' ? 60 : (ch.instrument === '808' ? 36 : 60)),
+        midi: ch.notes?.[0]?.midi || (ch.type === 'drum' ? 60 : (['808', 'sub_sine', 'funk_bass', 'reese', 'upright', 'acid'].includes(ch.instrument) ? 36 : 60)),
         duration: 0.45,
       });
     });
@@ -360,15 +402,141 @@ export function initChannelRackUI({ store, engine, onSelectTab }) {
     };
 
     const fmtHz = (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`);
+    if (!ch.eq) ch.eq = { low: 0, mid: 0, high: 0 };
+
+    const SOUND_PRESETS = {
+      custom:  { label: 'Char: Flat',    hpFreq: 20,  filterFreq: 18000, filterQ: 0.7, eq: { low: 0, mid: 0, high: 0 },   drive: 0,    reverbSend: 0,    decayScale: 1.0 },
+      subby:   { label: 'Subby Weight',  hpFreq: 20,  filterFreq: 680,   filterQ: 1.4, eq: { low: 5, mid: -2, high: -3 }, drive: 0.18, reverbSend: 0,    decayScale: 1.35 },
+      bright:  { label: 'Bright Air',    hpFreq: 120, filterFreq: 18000, filterQ: 0.7, eq: { low: -1, mid: 1, high: 5 },  drive: 0.08, reverbSend: 0.18, decayScale: 1.0 },
+      punchy:  { label: 'Punchy Attack', hpFreq: 45,  filterFreq: 9500,  filterQ: 1.2, eq: { low: 3, mid: 2, high: 2 },   drive: 0.30, reverbSend: 0.06, decayScale: 0.72 },
+      lofi:    { label: 'Lo-Fi Dusty',   hpFreq: 180, filterFreq: 2600,  filterQ: 1.6, eq: { low: 1, mid: 2, high: -6 },  drive: 0.42, reverbSend: 0.24, decayScale: 0.90 },
+      vintage: { label: 'Warm Vintage',  hpFreq: 60,  filterFreq: 5400,  filterQ: 0.9, eq: { low: 2, mid: 0.5, high: -2 },drive: 0.26, reverbSend: 0.16, decayScale: 1.15 },
+      tight:   { label: 'Tight Perc',    hpFreq: 90,  filterFreq: 14000, filterQ: 0.8, eq: { low: 0, mid: 1.5, high: 2 }, drive: 0.15, reverbSend: 0.04, decayScale: 0.48 },
+      radio:   { label: 'Radio Band',    hpFreq: 380, filterFreq: 3100,  filterQ: 2.2, eq: { low: -6, mid: 4, high: -6 }, drive: 0.34, reverbSend: 0.10, decayScale: 0.85 },
+      lush:    { label: 'Lush Space',    hpFreq: 110, filterFreq: 11000, filterQ: 0.8, eq: { low: 0, mid: -1, high: 3 },  drive: 0.04, reverbSend: 0.58, decayScale: 1.65 },
+    };
+
+    const charSel = document.createElement('select');
+    charSel.id = 'insp-char-preset';
+    charSel.className = 'tb-select';
+    charSel.setAttribute('aria-label', 'Sound Character Preset');
+    Object.entries(SOUND_PRESETS).forEach(([k, p]) => {
+      const o = document.createElement('option');
+      o.value = k; o.textContent = p.label;
+      charSel.appendChild(o);
+    });
+    charSel.addEventListener('change', () => {
+      const p = SOUND_PRESETS[charSel.value];
+      if (!p) return;
+      store.pushUndo(`Character: ${p.label}`);
+      ch.hpFreq = p.hpFreq;
+      ch.filterFreq = p.filterFreq;
+      ch.filterQ = p.filterQ;
+      ch.eq = { ...p.eq };
+      ch.drive = p.drive;
+      ch.reverbSend = p.reverbSend;
+      ch.decayScale = p.decayScale;
+      engine.syncTracksFromStore();
+      store.emit('channels-changed');
+      showToast(`${ch.name}: ${p.label}`, 'ok');
+    });
+
+    const mutateBtn = document.createElement('button');
+    mutateBtn.type = 'button';
+    mutateBtn.id = 'insp-mutate-btn';
+    mutateBtn.className = 'pane-action-btn';
+    mutateBtn.textContent = 'Mutate';
+    mutateBtn.title = 'Randomize subtle timbre settings';
+    mutateBtn.addEventListener('click', () => {
+      store.pushUndo(`Mutate ${ch.name}`);
+      ch.pitchShift = Math.round((Math.random() - 0.5) * 8);
+      ch.filterFreq = Math.round(1400 + Math.random() * 14000);
+      ch.filterQ = Number((0.7 + Math.random() * 3.0).toFixed(1));
+      ch.drive = Number((Math.random() * 0.45).toFixed(2));
+      ch.reverbSend = Number((Math.random() * 0.35).toFixed(2));
+      ch.decayScale = Number((0.55 + Math.random() * 1.15).toFixed(2));
+      engine.syncTracksFromStore();
+      store.emit('channels-changed');
+    });
+
+    head.append(charSel, mutateBtn);
+
     grid.append(
       mkCtrl('PITCH', 'insp-pitch', -12, 12, 1, ch.pitchShift || 0, (v) => `${v > 0 ? '+' : ''}${Math.round(v)}st`, (v) => { ch.pitchShift = v; }),
-      mkCtrl('CUT', 'insp-cutoff', 200, 18000, 100, ch.filterFreq ?? 18000, fmtHz, (v) => { ch.filterFreq = v; engine.syncTracksFromStore(); }),
+      mkCtrl('HPF', 'insp-hpf', 20, 1200, 10, ch.hpFreq ?? 20, fmtHz, (v) => { ch.hpFreq = v; engine.syncTracksFromStore(); }),
+      mkCtrl('LPF', 'insp-cutoff', 200, 18000, 100, ch.filterFreq ?? 18000, fmtHz, (v) => { ch.filterFreq = v; engine.syncTracksFromStore(); }),
+      mkCtrl('RES', 'insp-res', 0.5, 8, 0.1, ch.filterQ ?? 0.7, (v) => v.toFixed(1), (v) => { ch.filterQ = v; engine.syncTracksFromStore(); }),
+      mkCtrl('MID', 'insp-mid', -10, 10, 0.5, ch.eq.mid || 0, (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}`, (v) => { ch.eq.mid = v; engine.syncTracksFromStore(); }),
+      mkCtrl('AIR', 'insp-high', -10, 10, 0.5, ch.eq.high || 0, (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}`, (v) => { ch.eq.high = v; engine.syncTracksFromStore(); }),
       mkCtrl('DECAY', 'insp-decay', 0.3, 2.5, 0.05, ch.decayScale ?? 1.0, (v) => `${v.toFixed(1)}x`, (v) => { ch.decayScale = v; }),
       mkCtrl('DRIVE', 'insp-drive', 0, 1, 0.02, ch.drive || 0, (v) => `${Math.round(v * 100)}%`, (v) => { ch.drive = v; engine.syncTracksFromStore(); }),
       mkCtrl('REV', 'insp-rev', 0, 1, 0.02, ch.reverbSend || 0, (v) => `${Math.round(v * 100)}%`, (v) => { ch.reverbSend = v; engine.syncTracksFromStore(); }),
       mkCtrl('DLY', 'insp-dly', 0, 1, 0.02, ch.delaySend || 0, (v) => `${Math.round(v * 100)}%`, (v) => { ch.delaySend = v; engine.syncTracksFromStore(); }),
     );
-    box.append(head, grid);
+
+    // Mini Live Audition Keyboard + Chord Preview Pills
+    const keysBar = document.createElement('div');
+    keysBar.id = 'insp-mini-keys';
+    keysBar.className = 'insp-mini-keys';
+    const baseOct = ['808', 'sub_sine', 'fretless_bass', 'moog_bass', 'synth_bass_pluck', 'sub_growl', 'pick_bass', 'contrabass', 'upright', 'reese', 'acid', 'funk_bass'].includes(ch.instrument) ? 36 : 60;
+    const notes = [
+      { l: 'C', o: 0 }, { l: 'D', o: 2 }, { l: 'Eb', o: 3 }, { l: 'E', o: 4 },
+      { l: 'F', o: 5 }, { l: 'G', o: 7 }, { l: 'A', o: 9 }, { l: 'Bb', o: 10 }, { l: 'C+', o: 12 },
+    ];
+    notes.forEach((n) => {
+      const kBtn = document.createElement('button');
+      kBtn.type = 'button';
+      kBtn.className = 'mini-key-btn';
+      kBtn.textContent = n.l;
+      kBtn.title = `Audition ${ch.name} (${n.l})`;
+      kBtn.addEventListener('click', async () => {
+        await engine.resume();
+        engine.triggerChannel(ch, engine.ctx?.currentTime || 0, 0.88, { trackIdx: idx, midi: baseOct + n.o, duration: 0.42 });
+      });
+      keysBar.appendChild(kBtn);
+    });
+    const chords = [
+      { l: 'Min', iv: [0, 3, 7] },
+      { l: 'Maj', iv: [0, 4, 7] },
+      { l: 'Min7', iv: [0, 3, 7, 10] },
+      { l: 'Maj7', iv: [0, 4, 7, 11] },
+    ];
+    chords.forEach((cd) => {
+      const cBtn = document.createElement('button');
+      cBtn.type = 'button';
+      cBtn.className = 'mini-key-btn chord-pill';
+      cBtn.textContent = cd.l;
+      cBtn.title = `Preview ${cd.l} chord`;
+      cBtn.addEventListener('click', async () => {
+        await engine.resume();
+        const t0 = engine.ctx?.currentTime || 0;
+        cd.iv.forEach((s, k) => {
+          engine.triggerChannel(ch, t0 + k * 0.018, 0.56, { trackIdx: idx, midi: baseOct + s, duration: 0.65 });
+        });
+      });
+      keysBar.appendChild(cBtn);
+    });
+    const arps = [
+      { l: 'Arp ↑', seq: [0, 3, 7, 12] },
+      { l: 'Arp ↓', seq: [12, 7, 3, 0] },
+    ];
+    arps.forEach((ap) => {
+      const aBtn = document.createElement('button');
+      aBtn.type = 'button';
+      aBtn.className = 'mini-key-btn chord-pill';
+      aBtn.textContent = ap.l;
+      aBtn.title = `Audition ${ap.l}`;
+      aBtn.addEventListener('click', async () => {
+        await engine.resume();
+        const t0 = engine.ctx?.currentTime || 0;
+        ap.seq.forEach((off, i) => {
+          engine.triggerChannel(ch, t0 + i * 0.11, 0.78, { trackIdx: idx, midi: baseOct + off, duration: 0.24 });
+        });
+      });
+      keysBar.appendChild(aBtn);
+    });
+
+    box.append(head, grid, keysBar);
   }
 
   function updatePlayhead(step) {

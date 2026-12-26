@@ -2,13 +2,13 @@
  * BeYou Studio — Service Worker (Network-first for app assets)
  */
 
-const CACHE_NAME = 'beyou-studio-v20261226b';
+const CACHE_NAME = 'beyou-studio-v20261226e';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/css/studio.css?v=20261226b',
-  '/src/main.js?v=20261226b',
+  '/css/studio.css?v=20261226e',
+  '/src/main.js?v=20261226e',
   '/src/state.js',
   '/src/audio/instruments.js',
   '/src/audio/fx-presets.js',
@@ -18,6 +18,7 @@ const APP_SHELL = [
   '/src/ai/max-knowledge.js',
   '/src/ui/floating-windows.js',
   '/src/ui/fx-rack.js',
+  '/src/ui/sound-pads.js',
   '/src/ui/max-floating.js'
 ];
 

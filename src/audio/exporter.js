@@ -136,10 +136,30 @@ export class AudioExporter {
     const outGain = ctx.createGain();
     outGain.gain.value = 1;
     let chainEnd = outGain;
+    if (ch.hpFreq && ch.hpFreq > 24) {
+      const hpf = ctx.createBiquadFilter();
+      hpf.type = 'highpass';
+      hpf.frequency.value = Math.max(20, Math.min(2000, ch.hpFreq));
+      chainEnd.connect(hpf);
+      chainEnd = hpf;
+    }
+    if (ch.eq?.low) {
+      const ls = ctx.createBiquadFilter(); ls.type = 'lowshelf'; ls.frequency.value = 160; ls.gain.value = ch.eq.low;
+      chainEnd.connect(ls); chainEnd = ls;
+    }
+    if (ch.eq?.mid) {
+      const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 1200; pk.Q.value = 1.0; pk.gain.value = ch.eq.mid;
+      chainEnd.connect(pk); chainEnd = pk;
+    }
+    if (ch.eq?.high) {
+      const hs = ctx.createBiquadFilter(); hs.type = 'highshelf'; hs.frequency.value = 6500; hs.gain.value = ch.eq.high;
+      chainEnd.connect(hs); chainEnd = hs;
+    }
     if (ch.filterFreq && ch.filterFreq < 17500) {
       const lpf = ctx.createBiquadFilter();
       lpf.type = 'lowpass';
       lpf.frequency.value = Math.max(180, ch.filterFreq);
+      lpf.Q.value = Math.max(0.5, Math.min(8, ch.filterQ ?? 0.7));
       chainEnd.connect(lpf);
       chainEnd = lpf;
     }
@@ -183,9 +203,9 @@ export class AudioExporter {
     }
 
     const inst = (ch.instrument || ch.name || '').toLowerCase();
-    const defaultMidi = inst === '808' || inst.includes('bass') || inst === 'acid' || inst === 'reese' || inst === 'upright'
+    const defaultMidi = inst === '808' || inst.includes('bass') || inst === 'acid' || inst === 'reese' || inst === 'upright' || inst === 'sub_sine' || inst === 'sub_growl'
       ? 36
-      : (inst.includes('rhodes') || inst.includes('piano') ? 60 : 72);
+      : (inst.includes('rhodes') || inst.includes('piano') || inst.includes('wurlitzer') ? 60 : 72);
     const notes = stepNotes.length
       ? stepNotes
       : [{ midi: defaultMidi, length: 2, velocity: 0.85 }];

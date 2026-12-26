@@ -10,6 +10,24 @@ export function initMixerUI({ store, engine }) {
   const warmthModeSelect = document.getElementById('mx-warmth-mode');
   const warmthAmountInput = document.getElementById('mx-warmth-amount');
   const warmthReadout = document.getElementById('mx-warmth-readout');
+  const scopeCanvas = document.getElementById('mx-scope-canvas');
+  const specCanvas = document.getElementById('mx-spec-canvas');
+  const rmsReadout = document.getElementById('mx-rms-readout');
+  const monoBtn = document.getElementById('mx-mono-btn');
+  const ref440Btn = document.getElementById('mx-ref440-btn');
+  const refSubBtn = document.getElementById('mx-refsub-btn');
+  const clipLed = document.getElementById('mx-clip-led');
+  let specPeaks = null;
+  let monoOn = false;
+
+  monoBtn?.addEventListener('click', () => {
+    monoOn = !monoOn;
+    engine.setMonoCheck(monoOn);
+    monoBtn.setAttribute('aria-pressed', String(monoOn));
+    monoBtn.textContent = monoOn ? 'MONO ON' : 'Mono';
+  });
+  ref440Btn?.addEventListener('click', () => engine.playReferenceTone(440, 0.9));
+  refSubBtn?.addEventListener('click', () => engine.playReferenceTone(55, 1.1));
 
   const meterElements = new Map();
 
@@ -186,10 +204,12 @@ export function initMixerUI({ store, engine }) {
 
       controls.append(
         mkMiniSlider('PAN', -1, 1, 0.02, ch.pan || 0, (v) => { ch.pan = v; engine.syncTracksFromStore(); }),
+        mkMiniSlider('HPF', 20, 1200, 10, ch.hpFreq ?? 20, (v) => { ch.hpFreq = v; engine.syncTracksFromStore(); }),
         mkMiniSlider('LOW', -12, 12, 0.5, ch.eq.low || 0, (v) => { ch.eq.low = v; engine.syncTracksFromStore(); }),
         mkMiniSlider('MID', -12, 12, 0.5, ch.eq.mid || 0, (v) => { ch.eq.mid = v; engine.syncTracksFromStore(); }),
         mkMiniSlider('HI',  -12, 12, 0.5, ch.eq.high || 0, (v) => { ch.eq.high = v; engine.syncTracksFromStore(); }),
         mkMiniSlider('CUT', 200, 18000, 100, ch.filterFreq ?? 18000, (v) => { ch.filterFreq = v; engine.syncTracksFromStore(); }),
+        mkMiniSlider('RES', 0.5, 8, 0.1, ch.filterQ ?? 0.7, (v) => { ch.filterQ = v; engine.syncTracksFromStore(); }),
         mkMiniSlider('DRV', 0, 1, 0.02, ch.drive || 0, (v) => { ch.drive = v; engine.syncTracksFromStore(); }),
         mkMiniSlider('REV', 0, 1, 0.02, ch.reverbSend || 0, (v) => { ch.reverbSend = v; engine.syncTracksFromStore(); }),
         mkMiniSlider('DLY', 0, 1, 0.02, ch.delaySend || 0, (v) => { ch.delaySend = v; engine.syncTracksFromStore(); })
@@ -224,11 +244,67 @@ export function initMixerUI({ store, engine }) {
     });
   }
 
+  function drawVisualizers() {
+    if (scopeCanvas) {
+      const ctx = scopeCanvas.getContext('2d');
+      const w = scopeCanvas.width; const h = scopeCanvas.height;
+      ctx.fillStyle = '#0d1015';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#202631';
+      ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+      const scope = engine.initialized ? engine.getScopeData() : null;
+      ctx.strokeStyle = '#22d37a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      if (scope && scope.length) {
+        const step = w / scope.length;
+        for (let i = 0; i < scope.length; i++) {
+          const y = h / 2 - Math.max(-1, Math.min(1, scope[i])) * (h * 0.46);
+          if (i === 0) ctx.moveTo(0, y); else ctx.lineTo(i * step, y);
+        }
+      } else {
+        ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
+      }
+      ctx.stroke();
+    }
+
+    if (specCanvas) {
+      const ctx = specCanvas.getContext('2d');
+      const w = specCanvas.width; const h = specCanvas.height;
+      ctx.fillStyle = '#0d1015';
+      ctx.fillRect(0, 0, w, h);
+      const spec = engine.initialized ? engine.getSpectrumData() : null;
+      const bars = 32;
+      if (!specPeaks || specPeaks.length !== bars) specPeaks = new Float32Array(bars);
+      const bw = w / bars;
+      for (let i = 0; i < bars; i++) {
+        const val = spec ? (spec[Math.min(spec.length - 1, i * 2)] || 0) / 255 : 0;
+        specPeaks[i] = Math.max(val, specPeaks[i] * 0.94);
+        const bh = val * (h - 2);
+        const ph = specPeaks[i] * (h - 2);
+        ctx.fillStyle = val > 0.8 ? '#ff5252' : (val > 0.5 ? '#ff9f43' : '#38bdf8');
+        ctx.fillRect(i * bw + 1, h - bh, Math.max(2, bw - 2), bh);
+        ctx.fillStyle = '#dce3ee';
+        ctx.fillRect(i * bw + 1, Math.max(0, h - ph - 2), Math.max(2, bw - 2), 1.5);
+      }
+    }
+
+    if (rmsReadout || clipLed) {
+      const st = engine.initialized ? engine.getMasterStats() : { db: -60, clipped: false };
+      if (rmsReadout) rmsReadout.textContent = st.db <= -59 ? 'RMS -inf' : `RMS ${st.db.toFixed(1)}dB`;
+      if (clipLed) {
+        clipLed.textContent = st.clipped ? 'CLIP' : 'OK';
+        clipLed.classList.toggle('is-clip', !!st.clipped);
+      }
+    }
+  }
+
   function meterTick() {
     meterElements.forEach((barEl, id) => {
       const peak = engine.isPlaying || engine.initialized ? engine.getTrackPeak(id) : 0;
       barEl.style.setProperty('--level', String((peak / 100).toFixed(3)));
     });
+    drawVisualizers();
     requestAnimationFrame(meterTick);
   }
   requestAnimationFrame(meterTick);

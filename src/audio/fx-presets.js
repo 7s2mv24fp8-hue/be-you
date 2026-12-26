@@ -242,6 +242,178 @@ export const TRIM_PRESETS = {
   flip:    { name: 'Polarity Invert',  db: 0.0,  flip: true },
 };
 
+export const HAAS_PRESETS = {
+  off:     { name: 'Off (Centered)',   ms: 0.0005 },
+  natural: { name: 'Natural 4ms',      ms: 0.004 },
+  wide:    { name: 'Wide 9ms',         ms: 0.009 },
+  huge:    { name: 'Huge 16ms',        ms: 0.016 },
+};
+
+export const EXCITER_PRESETS = {
+  off:     { name: 'Off',              drive: 0.0,  mix: 0.0 },
+  silky:   { name: 'Silky Vocals',     drive: 0.25, mix: 0.30 },
+  drums:   { name: 'Crisp Drums',      drive: 0.48, mix: 0.42 },
+  sheen:   { name: 'Analog Sheen',     drive: 0.65, mix: 0.55 },
+};
+
+export const HPSWEEP_PRESETS = {
+  off:     { name: 'Off (20Hz)',       freq: 20,   q: 0.7 },
+  thin:    { name: 'Warm Thin 180Hz',  freq: 180,  q: 1.1 },
+  build:   { name: 'Club Build 420Hz', freq: 420,  q: 1.8 },
+  radio:   { name: 'Radio Rise 1.2k',  freq: 1200, q: 2.2 },
+  drop:    { name: 'Drop Wash 2.4k',   freq: 2400, q: 2.6 },
+};
+
+export const NOTCH_PRESETS = {
+  off:     { name: 'Off',              freq: 60,   q: 10 },
+  hum50:   { name: 'Kill 50Hz Hum',    freq: 50,   q: 12 },
+  hum60:   { name: 'Kill 60Hz Hum',    freq: 60,   q: 12 },
+  box320:  { name: 'De-Box 320Hz',     freq: 320,  q: 6 },
+  ring3k4: { name: 'De-Ring 3.4kHz',   freq: 3400, q: 8 },
+};
+
+export const TUBE_PRESETS = {
+  off:     { name: 'Off',              drive: 0.0,  mix: 0.0 },
+  gentle:  { name: 'Console Gentle',   drive: 0.22, mix: 0.35 },
+  triode:  { name: 'Vintage Triode',   drive: 0.48, mix: 0.52 },
+  driven:  { name: 'Driven Preamp',    drive: 0.76, mix: 0.68 },
+};
+
+export const COMB_PRESETS = {
+  off:     { name: 'Off',              ms: 0.008, feedback: 0.0,  mix: 0.0 },
+  room:    { name: 'Tight Room',       ms: 0.006, feedback: 0.35, mix: 0.25 },
+  pipe:    { name: 'Metal Pipe',       ms: 0.011, feedback: 0.58, mix: 0.38 },
+  robot:   { name: 'Robot Box',        ms: 0.015, feedback: 0.65, mix: 0.42 },
+  ring:    { name: 'Dreamy Ring',      ms: 0.022, feedback: 0.52, mix: 0.36 },
+};
+
+export const GLUE2_PRESETS = {
+  off:     { name: 'Off',              punch: 0.0, scoop: 0.0 },
+  modern:  { name: 'Tight Modern',     punch: 2.5, scoop: -2.0 },
+  classic: { name: 'Deep Classic',     punch: 3.5, scoop: -1.5 },
+  club:    { name: 'Clean Club',       punch: 4.5, scoop: -3.0 },
+};
+
+export const CONTOUR_PRESETS = {
+  off:     { name: 'Off (Flat)',       amount: 0.0 },
+  subtle:  { name: 'Subtle Loudness',  amount: 2.0 },
+  night:   { name: 'Late Night',       amount: 3.5 },
+  boombox: { name: 'Boom Box Smile',   amount: 5.0 },
+};
+
+// ── 16 Additional Pro Studio Plugins (Total: 52) ─────────────────────────────
+export const ER_ROOM_PRESETS = {
+  off:    { name: 'Off',           ms: 0.014, mix: 0.0 },
+  booth:  { name: 'Vocal Booth',   ms: 0.011, mix: 0.24 },
+  studio: { name: 'Live Room',     ms: 0.024, mix: 0.34 },
+  wood:   { name: 'Wood Chamber',  ms: 0.036, mix: 0.42 },
+};
+
+export const PINGPONG_TAP_PRESETS = {
+  off:    { name: 'Off',           ms: 0.18, feedback: 0.0,  mix: 0.0 },
+  tight:  { name: 'Tight 1/8',     ms: 0.16, feedback: 0.30, mix: 0.26 },
+  bounce: { name: 'Stereo Bounce', ms: 0.26, feedback: 0.44, mix: 0.34 },
+  dub:    { name: 'Dub Echo',      ms: 0.36, feedback: 0.58, mix: 0.40 },
+};
+
+export const SHIMMER_AIR_PRESETS = {
+  off:    { name: 'Off',           freq: 5200, gain: 0.0, ms: 0.019, mix: 0.0 },
+  halo:   { name: 'Soft Halo',     freq: 5800, gain: 2.5, ms: 0.017, mix: 0.25 },
+  crystal:{ name: 'Crystal Air',   freq: 4600, gain: 4.5, ms: 0.024, mix: 0.38 },
+  dream:  { name: 'Dreamy Wash',   freq: 3800, gain: 5.5, ms: 0.033, mix: 0.48 },
+};
+
+export const PLATE_VERB_PRESETS = {
+  off:    { name: 'Off',           ms: 0.029, feedback: 0.0,  tone: 4800, mix: 0.0 },
+  snare:  { name: 'Snare Plate',   ms: 0.024, feedback: 0.42, tone: 5400, mix: 0.30 },
+  vocal:  { name: 'Vocal Plate',   ms: 0.031, feedback: 0.50, tone: 4200, mix: 0.36 },
+  vintage:{ name: 'Dark Plate',    ms: 0.038, feedback: 0.56, tone: 2800, mix: 0.42 },
+};
+
+export const OPTO_PRESETS = {
+  off:    { name: 'Off',           threshold: 0,   ratio: 1.0 },
+  smooth: { name: 'LA Gentle',     threshold: -14, ratio: 2.5 },
+  warm:   { name: 'Warm Leveler',  threshold: -18, ratio: 3.5 },
+  heavy:  { name: 'Vocal Hug',     threshold: -24, ratio: 4.5 },
+};
+
+export const BUSGLUE_PRESETS = {
+  off:    { name: 'Off',           threshold: 0,   ratio: 1.0, attack: 0.01 },
+  gentle: { name: '2dB Mix Glue',  threshold: -12, ratio: 2.0, attack: 0.03 },
+  ssl:    { name: 'Classic Punch', threshold: -16, ratio: 4.0, attack: 0.01 },
+  smash:  { name: 'Bus Slam',      threshold: -22, ratio: 8.0, attack: 0.005 },
+};
+
+export const MAXIMIZER_PRESETS = {
+  off:    { name: 'Off',           db: 0.0 },
+  gentle: { name: 'Gentle +1.5dB', db: 1.5 },
+  loud:   { name: 'Loud +3dB',     db: 3.0 },
+  hot:    { name: 'Club +4.5dB',   db: 4.5 },
+};
+
+export const GATE_CHOP_PRESETS = {
+  off:    { name: 'Off',           rate: 4.0, depth: 0.0 },
+  pulse:  { name: '1/8 Pulse',     rate: 4.5, depth: 0.45 },
+  trance: { name: 'Trance Gate',   rate: 8.0, depth: 0.72 },
+  chop:   { name: 'Hard Chop',     rate: 12.0,depth: 0.85 },
+};
+
+export const ROTARY_PRESETS = {
+  off:    { name: 'Off',           rate: 1.0, depth: 0.0 },
+  slow:   { name: 'Chorale Slow',  rate: 0.85,depth: 0.45 },
+  fast:   { name: 'Tremolo Fast',  rate: 5.8, depth: 0.70 },
+  wild:   { name: 'Leslie Spin',   rate: 8.2, depth: 0.90 },
+};
+
+export const ENSEMBLE_PRESETS = {
+  off:    { name: 'Off',           rate: 0.7, depth: 0.001, mix: 0.0 },
+  string: { name: 'String Ens',    rate: 0.55,depth: 0.003, mix: 0.34 },
+  synth:  { name: 'Analog Ens',    rate: 0.85,depth: 0.004, mix: 0.45 },
+  wide:   { name: 'Lush Choir',    rate: 1.25,depth: 0.005, mix: 0.55 },
+};
+
+export const VIBRATO_PRESETS = {
+  off:    { name: 'Off',           rate: 4.5, depth: 0.0,    mix: 0.0 },
+  subtle: { name: 'Tape Drift',    rate: 1.6, depth: 0.0012, mix: 0.40 },
+  singer: { name: 'Singer Vib',    rate: 5.2, depth: 0.0022, mix: 0.55 },
+  warp:   { name: 'Psychedelic',   rate: 6.8, depth: 0.0042, mix: 0.75 },
+};
+
+export const STEPFILT_PRESETS = {
+  off:    { name: 'Off',           rate: 1.5, depth: 0.0,  freq: 20000 },
+  motion: { name: 'Slow Motion',   rate: 0.6, depth: 1800, freq: 2400 },
+  groove: { name: 'House Pump',    rate: 2.4, depth: 2600, freq: 3200 },
+  wobble: { name: 'Bass Wobble',   rate: 4.2, depth: 3200, freq: 3600 },
+};
+
+export const CASSETTE_PRESETS = {
+  off:    { name: 'Off',           cutoff: 20000, bump: 0.0 },
+  type1:  { name: 'Type I Warm',   cutoff: 7800,  bump: 2.0 },
+  chrome: { name: 'Chrome CrO2',   cutoff: 10500, bump: 1.2 },
+  worn:   { name: 'Worn Boombox',  cutoff: 4600,  bump: 3.4 },
+};
+
+export const TELEPHONE_PRESETS = {
+  off:    { name: 'Off',           freq: 1400, q: 0.7, mix: 0.0 },
+  am:     { name: 'AM Radio',      freq: 1200, q: 1.6, mix: 0.75 },
+  phone:  { name: 'Handset Call',  freq: 1650, q: 2.8, mix: 0.88 },
+  mega:   { name: 'Megaphone',     freq: 2100, q: 3.6, mix: 0.92 },
+};
+
+export const LOFI_SUB_PRESETS = {
+  off:    { name: 'Off',           freq: 82,  gain: 0.0 },
+  warm:   { name: 'Warm Thump',    freq: 85,  gain: 3.0 },
+  vinyl:  { name: 'Vinyl Weight',  freq: 98,  gain: 4.0 },
+  heavy:  { name: 'Sub Weight',    freq: 64,  gain: 5.5 },
+};
+
+export const PRESENCE_PRESETS = {
+  off:    { name: 'Off',           freq: 3600, gain: 0.0 },
+  vocal:  { name: 'Vocal Focus',   freq: 3400, gain: 2.5 },
+  lead:   { name: 'Lead Cut',      freq: 4200, gain: 3.5 },
+  bite:   { name: 'Upper Bite',    freq: 5000, gain: 4.5 },
+};
+
 export const EQ_PRESETS = {
   flat:      { name: 'Flat',              gains: [0, 0, 0, 0, 0, 0, 0] },
   bass808:   { name: 'Bass Boost (808)',  gains: [0, 4.5, -1.5, 0, 1.0, 2.0, 0] },
@@ -255,12 +427,21 @@ export const EQ_PRESETS = {
 };
 
 export const MASTER_CHAIN_PRESETS = {
-  balanced:  { name: 'Balanced Studio',        reverb: 'chamber',   delay: 'pingpong',  comp: 'glue',      warmth: 'tape',     chorus: 'subtle',    filter: 'open',  eq: 'flat',      bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'natural', sub: 'off',     air: 'analog', limiter: 'stream' },
-  trap:      { name: 'Trap / Drill Loud',      reverb: 'plate',     delay: 'dotted8',   comp: 'smash',     warmth: 'clip',     chorus: 'off',       filter: 'open',  eq: 'trap',      bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'wide',    sub: 'boom808', air: 'hats',   limiter: 'club' },
-  lofi:      { name: 'Lo-Fi Tape Chill',       reverb: 'lofi',      delay: 'lofi_wash', comp: 'opto',      warmth: 'cassette', chorus: 'dimension', filter: 'vinyl', eq: 'lofi',      bit: 'sp1200', flanger: 'off',   phaser: 'warm70s', trem: 'breath',  width: 'natural', sub: 'vinyl',   air: 'off',    limiter: 'headroom' },
-  classical: { name: 'Classical Concert Hall', reverb: 'hall',      delay: 'off',       comp: 'classical', warmth: 'clean',    chorus: 'subtle',    filter: 'open',  eq: 'classical', bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'wide',    sub: 'off',     air: 'analog', limiter: 'classic' },
-  funk:      { name: '70s Funk Analog',        reverb: 'spring',    delay: 'slapback',  comp: 'punch',     warmth: 'tube',     chorus: 'subtle',    filter: 'open',  eq: 'warm_vint', bit: 'off',    flanger: 'off',   phaser: 'funk',    trem: 'amp',     width: 'wide',    sub: 'tight',   air: 'vocal',  limiter: 'stream' },
-  club:      { name: 'Club / EDM Wide',        reverb: 'shimmer',   delay: 'pingpong',  comp: 'tight',     warmth: 'clip',     chorus: 'lush',      filter: 'open',  eq: 'club',      bit: 'off',    flanger: 'jet',   phaser: 'off',     trem: 'off',     width: 'super',   sub: 'club',    air: 'radio',  limiter: 'max' },
-  jazz:      { name: 'Jazz Warm Club',         reverb: 'room',      delay: 'off',       comp: 'opto',      warmth: 'tape',     chorus: 'off',       filter: 'open',  eq: 'warm_vint', bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'natural', sub: 'off',     air: 'analog', limiter: 'classic' },
-  indian:    { name: 'Indian Acoustic Space',  reverb: 'cathedral', delay: 'tape',      comp: 'glue',      warmth: 'tape',     chorus: 'subtle',    filter: 'open',  eq: 'vocal',     bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'wide',    sub: 'tight',   air: 'vocal',  limiter: 'stream' },
+  balanced:       { name: 'Balanced Studio',        reverb: 'chamber',   delay: 'pingpong',  comp: 'glue',      warmth: 'tape',     chorus: 'subtle',    filter: 'open',  eq: 'flat',      bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'natural', sub: 'off',     air: 'analog', limiter: 'stream' },
+  trap:           { name: 'Trap / Drill Loud',      reverb: 'plate',     delay: 'dotted8',   comp: 'smash',     warmth: 'clip',     chorus: 'off',       filter: 'open',  eq: 'trap',      bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'wide',    sub: 'boom808', air: 'hats',   limiter: 'club' },
+  lofi:           { name: 'Lo-Fi Tape Chill',       reverb: 'lofi',      delay: 'lofi_wash', comp: 'opto',      warmth: 'cassette', chorus: 'dimension', filter: 'vinyl', eq: 'lofi',      bit: 'sp1200', flanger: 'off',   phaser: 'warm70s', trem: 'breath',  width: 'natural', sub: 'vinyl',   air: 'off',    limiter: 'headroom' },
+  classical:      { name: 'Classical Concert Hall', reverb: 'hall',      delay: 'off',       comp: 'classical', warmth: 'clean',    chorus: 'subtle',    filter: 'open',  eq: 'classical', bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'wide',    sub: 'off',     air: 'analog', limiter: 'classic' },
+  funk:           { name: '70s Funk Analog',        reverb: 'spring',    delay: 'slapback',  comp: 'punch',     warmth: 'tube',     chorus: 'subtle',    filter: 'open',  eq: 'warm_vint', bit: 'off',    flanger: 'off',   phaser: 'funk',    trem: 'amp',     width: 'wide',    sub: 'tight',   air: 'vocal',  limiter: 'stream' },
+  club:           { name: 'Club / EDM Wide',        reverb: 'shimmer',   delay: 'pingpong',  comp: 'tight',     warmth: 'clip',     chorus: 'lush',      filter: 'open',  eq: 'club',      bit: 'off',    flanger: 'jet',   phaser: 'off',     trem: 'off',     width: 'super',   sub: 'club',    air: 'radio',  limiter: 'max' },
+  jazz:           { name: 'Jazz Warm Club',         reverb: 'room',      delay: 'off',       comp: 'opto',      warmth: 'tape',     chorus: 'off',       filter: 'open',  eq: 'warm_vint', bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'natural', sub: 'off',     air: 'analog', limiter: 'classic' },
+  indian:         { name: 'Indian Acoustic Space',  reverb: 'cathedral', delay: 'tape',      comp: 'glue',      warmth: 'tape',     chorus: 'subtle',    filter: 'open',  eq: 'vocal',     bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'wide',    sub: 'tight',   air: 'vocal',  limiter: 'stream' },
+  cinematic:      { name: 'Cinematic Film Score',   reverb: 'cathedral', delay: 'tape',      comp: 'classical', warmth: 'tube',     chorus: 'dimension', filter: 'open',  eq: 'classical', bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'super',   sub: 'tight',   air: 'analog', limiter: 'headroom' },
+  analog_warm:    { name: 'Analog Console Warm',    reverb: 'room',      delay: 'slapback',  comp: 'opto',      warmth: 'tube',     chorus: 'subtle',    filter: 'open',  eq: 'warm_vint', bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'natural', sub: 'vinyl',   air: 'vocal',  limiter: 'classic' },
+  radio_hit:      { name: 'Radio Ready Pop',        reverb: 'plate',     delay: 'dotted8',   comp: 'tight',     warmth: 'tape',     chorus: 'subtle',    filter: 'open',  eq: 'bright',    bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'wide',    sub: 'tight',   air: 'radio',  limiter: 'club' },
+  ambient_dream:  { name: 'Ambient Dream Space',    reverb: 'shimmer',   delay: 'lofi_wash', comp: 'opto',      warmth: 'cassette', chorus: 'lush',      filter: 'open',  eq: 'warm_vint', bit: 'off',    flanger: 'off',   phaser: 'warm70s', trem: 'breath',  width: 'super',   sub: 'off',     air: 'hats',   limiter: 'headroom' },
+  drum_bus_punch: { name: 'Punchy Drum Bus',        reverb: 'room',      delay: 'off',       comp: 'punch',     warmth: 'clip',     chorus: 'off',       filter: 'open',  eq: 'trap',      bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'natural', sub: 'boom808', air: 'hats',   limiter: 'club' },
+  drill_uk:       { name: 'UK Drill Dark Sub',      reverb: 'plate',     delay: 'dotted8',   comp: 'smash',     warmth: 'clip',     chorus: 'off',       filter: 'open',  eq: 'trap',      bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'wide',    sub: 'boom808', air: 'hats',   limiter: 'club' },
+  afrobeats_warm: { name: 'Afrobeats Warm Groove',  reverb: 'chamber',   delay: 'slapback',  comp: 'glue',      warmth: 'tape',     chorus: 'subtle',    filter: 'open',  eq: 'warm_vint', bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'wide',    sub: 'tight',   air: 'vocal',  limiter: 'stream' },
+  house_club:     { name: 'House Warehouse Club',   reverb: 'hall',      delay: 'pingpong',  comp: 'tight',     warmth: 'tube',     chorus: 'lush',      filter: 'open',  eq: 'club',      bit: 'off',    flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'super',   sub: 'club',    air: 'radio',  limiter: 'max' },
+  boombap_90s:    { name: '90s Boom Bap Vinyl',     reverb: 'lofi',      delay: 'tape',      comp: 'punch',     warmth: 'cassette', chorus: 'off',       filter: 'vinyl', eq: 'lofi',      bit: 'sp1200', flanger: 'off',   phaser: 'off',     trem: 'off',     width: 'natural', sub: 'vinyl',   air: 'off',    limiter: 'classic' },
 };

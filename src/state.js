@@ -69,6 +69,91 @@ export const INSTRUMENT_PRESETS = [
   { id: 'laser',       name: 'Laser Zap',       type: 'drum',  category: 'sfx',   era: 'Vintage',  color: '#4cd137', steps: [0, 12] },
   { id: 'impact',      name: 'Impact Boom',     type: 'drum',  category: 'sfx',   era: 'Classic',  color: '#e84118', steps: [0] },
   { id: 'whoosh',      name: 'Air Whoosh',      type: 'drum',  category: 'sfx',   era: 'Modern',   color: '#0097e6', steps: [0] },
+
+  // Expanded Acoustic, Orchestral, World & Retro Instruments (Total: 54)
+  { id: 'wurlitzer',   name: 'Wurlitzer EP',    type: 'synth', category: 'keys',  era: 'Vintage',  color: '#f8c291', steps: [0, 8], baseMidi: 60 },
+  { id: 'clavinet',    name: 'Clavinet',        type: 'synth', category: 'keys',  era: 'Vintage',  color: '#e55039', steps: [0, 3, 6, 8, 11, 14], baseMidi: 57 },
+  { id: 'cello',       name: 'Solo Cello',      type: 'synth', category: 'orch',  era: 'Classic',  color: '#6a89cc', steps: [0, 8], baseMidi: 48 },
+  { id: 'violin',      name: 'Violin Lead',     type: 'synth', category: 'orch',  era: 'Classic',  color: '#82ccdd', steps: [0, 4, 7, 10, 12], baseMidi: 72 },
+  { id: 'french_horn', name: 'French Horn',     type: 'synth', category: 'orch',  era: 'Classic',  color: '#fa983a', steps: [0, 8], baseMidi: 55 },
+  { id: 'harp',        name: 'Concert Harp',    type: 'synth', category: 'orch',  era: 'Classic',  color: '#b8e994', steps: [0, 2, 4, 6, 8, 10, 12, 14], baseMidi: 67 },
+  { id: 'kalimba',     name: 'Kalimba',         type: 'synth', category: 'world', era: 'Global',   color: '#78e08f', steps: [0, 3, 6, 10, 12], baseMidi: 69 },
+  { id: 'bagpipe',     name: 'Reed Drone',      type: 'synth', category: 'world', era: 'Global',   color: '#e58e26', steps: [0, 8], baseMidi: 55 },
+  { id: 'steel_drum',  name: 'Steel Drum',      type: 'synth', category: 'world', era: 'Global',   color: '#079992', steps: [0, 3, 6, 9, 12], baseMidi: 67 },
+  { id: 'tabla',       name: 'Tabla Hit',       type: 'drum',  category: 'world', era: 'Global',   color: '#eb2f06', steps: [0, 3, 6, 8, 11, 14] },
+  { id: 'sub_sine',    name: 'Sub Sine Bass',   type: 'synth', category: 'bass',  era: 'Modern',   color: '#38ada9', steps: [0, 8], baseMidi: 36 },
+  { id: 'fm_pluck',    name: 'DX FM Pluck',     type: 'synth', category: 'synth', era: 'Vintage',  color: '#f6b93b', steps: [0, 2, 5, 8, 11, 14], baseMidi: 67 },
+
+  // 36 Studio Sound Expansion Presets (Total: 90)
+  // Drums & Acoustic Percussion (+8)
+  { id: 'kick_club',     name: 'Club House Kick',  type: 'drum',  category: 'drums', era: 'Modern',   color: '#ff4757', steps: [0, 4, 8, 12] },
+  { id: 'snare_piccolo', name: 'Piccolo Snare',    type: 'drum',  category: 'drums', era: 'Vintage',  color: '#ff7f50', steps: [4, 12] },
+  { id: 'snare_brush',   name: 'Jazz Brush Snare', type: 'drum',  category: 'drums', era: 'Classic',  color: '#f1c40f', steps: [2, 4, 10, 12] },
+  { id: 'bongo',         name: 'Hand Bongo',       type: 'drum',  category: 'drums', era: 'Global',   color: '#e67e22', steps: [1, 3, 6, 9, 11, 14] },
+  { id: 'djembe',        name: 'African Djembe',   type: 'drum',  category: 'drums', era: 'Global',   color: '#d35400', steps: [0, 3, 6, 8, 12, 14] },
+  { id: 'timbale',       name: 'Latin Timbale',    type: 'drum',  category: 'drums', era: 'Global',   color: '#f39c12', steps: [2, 5, 8, 11, 14] },
+  { id: 'tambourine',    name: 'Tambourine',       type: 'drum',  category: 'drums', era: 'Classic',  color: '#2ecc71', steps: [2, 6, 10, 14] },
+  { id: 'triangle_perc', name: 'Triangle Ring',    type: 'drum',  category: 'drums', era: 'Classic',  color: '#7bed9f', steps: [0, 6, 12] },
+
+  // Bass & Sub (+5)
+  { id: 'fretless_bass',    name: 'Fretless Bass',    type: 'synth', category: 'bass', era: 'Vintage', color: '#1abc9c', steps: [0, 5, 8, 13], baseMidi: 40 },
+  { id: 'moog_bass',        name: 'Analog Mono Bass', type: 'synth', category: 'bass', era: 'Vintage', color: '#16a085', steps: [0, 3, 6, 8, 11, 14], baseMidi: 36 },
+  { id: 'synth_bass_pluck', name: 'FM Bass Pluck',    type: 'synth', category: 'bass', era: 'Modern',  color: '#0984e3', steps: [0, 2, 6, 8, 10, 14], baseMidi: 36 },
+  { id: 'sub_growl',        name: 'Growl Sub Bass',   type: 'synth', category: 'bass', era: 'Modern',  color: '#6c5ce7', steps: [0, 8], baseMidi: 34 },
+  { id: 'pick_bass',        name: 'Picked Rock Bass', type: 'synth', category: 'bass', era: 'Vintage', color: '#00b894', steps: [0, 2, 4, 6, 8, 10, 12, 14], baseMidi: 40 },
+
+  // Keys & Mallets (+6)
+  { id: 'celesta',      name: 'Celesta',          type: 'synth', category: 'keys', era: 'Classic', color: '#74b9ff', steps: [0, 4, 8, 12], baseMidi: 72 },
+  { id: 'vibraphone',   name: 'Vibraphone',       type: 'synth', category: 'keys', era: 'Classic', color: '#81ecec', steps: [0, 6, 10, 14], baseMidi: 64 },
+  { id: 'glockenspiel', name: 'Glockenspiel',     type: 'synth', category: 'keys', era: 'Classic', color: '#a29bfe', steps: [0, 3, 8, 11], baseMidi: 79 },
+  { id: 'pipe_organ',   name: 'Cathedral Organ',  type: 'synth', category: 'keys', era: 'Classic', color: '#fab1a0', steps: [0, 8], baseMidi: 55 },
+  { id: 'accordion',    name: 'Musette Accordion',type: 'synth', category: 'keys', era: 'Global',  color: '#ff7675', steps: [0, 4, 8, 12], baseMidi: 62 },
+  { id: 'honky_tonk',   name: 'Honky-Tonk Piano', type: 'synth', category: 'keys', era: 'Vintage', color: '#fdcb6e', steps: [0, 3, 6, 8, 11, 14], baseMidi: 60 },
+
+  // Orchestral & Winds (+6)
+  { id: 'viola',      name: 'Solo Viola',     type: 'synth', category: 'orch', era: 'Classic', color: '#55efc4', steps: [0, 8], baseMidi: 57 },
+  { id: 'contrabass', name: 'Contrabass',     type: 'synth', category: 'orch', era: 'Classic', color: '#636e72', steps: [0, 8], baseMidi: 38 },
+  { id: 'clarinet',   name: 'Wood Clarinet',  type: 'synth', category: 'orch', era: 'Classic', color: '#dfe6e9', steps: [0, 4, 7, 10, 12], baseMidi: 67 },
+  { id: 'oboe',       name: 'Solo Oboe',      type: 'synth', category: 'orch', era: 'Classic', color: '#ffeaa7', steps: [0, 6, 12], baseMidi: 69 },
+  { id: 'saxophone',  name: 'Tenor Sax',      type: 'synth', category: 'orch', era: 'Vintage', color: '#e17055', steps: [0, 3, 6, 10, 14], baseMidi: 58 },
+  { id: 'trombone',   name: 'Low Trombone',   type: 'synth', category: 'orch', era: 'Classic', color: '#d63031', steps: [0, 8], baseMidi: 48 },
+
+  // World & Folk (+5)
+  { id: 'oud',       name: 'Middle-East Oud', type: 'synth', category: 'world', era: 'Global', color: '#e84393', steps: [0, 3, 5, 8, 10, 14], baseMidi: 57 },
+  { id: 'banjo',     name: 'Country Banjo',   type: 'synth', category: 'world', era: 'Global', color: '#fdcb6e', steps: [0, 2, 4, 6, 8, 10, 12, 14], baseMidi: 62 },
+  { id: 'mandolin',  name: 'Trem Mandolin',   type: 'synth', category: 'world', era: 'Global', color: '#00cec9', steps: [0, 3, 6, 9, 12], baseMidi: 67 },
+  { id: 'pan_flute', name: 'Andean Pan Flute',type: 'synth', category: 'world', era: 'Global', color: '#81ecec', steps: [0, 5, 9, 13], baseMidi: 72 },
+  { id: 'dulcimer',  name: 'Hammer Dulcimer', type: 'synth', category: 'world', era: 'Global', color: '#ffeaa7', steps: [0, 2, 5, 8, 11, 14], baseMidi: 69 },
+
+  // Synths & Leads (+6)
+  { id: 'pluck_arp',     name: 'Modern Arp Pluck', type: 'synth', category: 'synth', era: 'Modern',  color: '#00d2d3', steps: [0, 2, 4, 6, 8, 10, 12, 14], baseMidi: 67 },
+  { id: 'glass_pad',     name: 'Crystal Glass Pad',type: 'synth', category: 'synth', era: 'Modern',  color: '#74b9ff', steps: [0, 8], baseMidi: 67 },
+  { id: 'vocal_formant', name: 'Formant Vocal Pad',type: 'synth', category: 'synth', era: 'Modern',  color: '#fd79a8', steps: [0, 8], baseMidi: 60 },
+  { id: 'analog_brass',  name: 'Poly Analog Brass',type: 'synth', category: 'synth', era: 'Vintage', color: '#e17055', steps: [0, 6, 12], baseMidi: 55 },
+  { id: 'chiptune_arp',  name: '8-Bit Pulse Lead', type: 'synth', category: 'synth', era: 'Vintage', color: '#55efc4', steps: [0, 2, 3, 6, 8, 10, 12, 14], baseMidi: 72 },
+  { id: 'sync_lead',     name: 'Hard Sync Lead',   type: 'synth', category: 'synth', era: 'Vintage', color: '#ff9f43', steps: [0, 3, 6, 10, 12], baseMidi: 67 },
+
+  // 20 Signature Pro Studio Voices (Total: 110)
+  { id: 'kick_909',           name: '909 House Kick',   type: 'drum',  category: 'drums', era: 'Vintage', color: '#ff3838', steps: [0, 4, 8, 12] },
+  { id: 'snare_808',          name: '808 Snare',        type: 'drum',  category: 'drums', era: 'Vintage', color: '#ff6b6b', steps: [4, 12] },
+  { id: 'clap_909',           name: '909 Crisp Clap',   type: 'drum',  category: 'drums', era: 'Vintage', color: '#ffb142', steps: [4, 12] },
+  { id: 'ride_cymbal',        name: 'Ride Cymbal',      type: 'drum',  category: 'drums', era: 'Classic', color: '#d1ccc0', steps: [0, 2, 4, 6, 8, 10, 12, 14] },
+  { id: 'guiro',              name: 'Latin Guiro',      type: 'drum',  category: 'drums', era: 'Global',  color: '#33d9b2', steps: [1, 5, 9, 13] },
+  { id: 'woodblock',          name: 'Woodblock',        type: 'drum',  category: 'drums', era: 'Classic', color: '#ccae62', steps: [2, 6, 10, 14] },
+  { id: 'bass_808_glide',     name: 'Punchy 808 Glide', type: 'synth', category: 'bass',  era: 'Modern',  color: '#18dcff', steps: [0, 6, 8], baseMidi: 36 },
+  { id: 'acid_squelch',       name: 'Reso Acid Lead',   type: 'synth', category: 'bass',  era: 'Vintage', color: '#32ff7e', steps: [0, 2, 6, 8, 12, 14], baseMidi: 36 },
+  { id: 'organ_bass',         name: 'M1 Organ Bass',    type: 'synth', category: 'bass',  era: 'Vintage', color: '#ffaf40', steps: [0, 3, 6, 8, 11, 14], baseMidi: 36 },
+  { id: 'tuba_bass',          name: 'Orchestral Tuba',  type: 'synth', category: 'orch',  era: 'Classic', color: '#cd84f1', steps: [0, 8], baseMidi: 36 },
+  { id: 'rhodes_mk2',         name: 'Rhodes Mk II',     type: 'synth', category: 'keys',  era: 'Vintage', color: '#7efff5', steps: [0, 8], baseMidi: 60 },
+  { id: 'harpsichord_bright', name: 'Concert Harpsi',   type: 'synth', category: 'keys',  era: 'Classic', color: '#ffda79', steps: [0, 2, 4, 6, 8, 10, 12, 14], baseMidi: 64 },
+  { id: 'english_horn',       name: 'English Horn',     type: 'synth', category: 'orch',  era: 'Classic', color: '#ffb8b8', steps: [0, 6, 12], baseMidi: 60 },
+  { id: 'pizzicato',          name: 'Pizzicato String', type: 'synth', category: 'orch',  era: 'Classic', color: '#78e08f', steps: [0, 3, 6, 9, 12], baseMidi: 64 },
+  { id: 'bassoon',            name: 'Wood Bassoon',     type: 'synth', category: 'orch',  era: 'Classic', color: '#b33939', steps: [0, 8], baseMidi: 43 },
+  { id: 'koto',               name: 'Japanese Koto',    type: 'synth', category: 'world', era: 'Global',  color: '#f8a5c2', steps: [0, 3, 5, 8, 10, 14], baseMidi: 64 },
+  { id: 'shakuhachi',         name: 'Shakuhachi Flute', type: 'synth', category: 'world', era: 'Global',  color: '#82ccdd', steps: [0, 6, 12], baseMidi: 67 },
+  { id: 'mbira_bass',         name: 'Bass Mbira',       type: 'synth', category: 'world', era: 'Global',  color: '#3ae374', steps: [0, 4, 8, 12], baseMidi: 48 },
+  { id: 'arp_bell',           name: 'Crystal Arp Bell', type: 'synth', category: 'synth', era: 'Modern',  color: '#7158e2', steps: [0, 2, 4, 6, 8, 10, 12, 14], baseMidi: 72 },
+  { id: 'warm_chord_pad',     name: 'Warm Juno Pad',    type: 'synth', category: 'synth', era: 'Vintage', color: '#17c0eb', steps: [0, 8], baseMidi: 60 },
 ];
 
 export const DEFAULT_EQ_BANDS = [
@@ -98,9 +183,12 @@ function createChannel(cfg, stepsCount = 16) {
     delaySend: cfg.delaySend ?? (cfg.instrument === 'supersaw' ? 0.14 : (cfg.instrument === 'rhodes' ? 0.08 : 0)),
     eq: { low: 0, mid: 0, high: 0 },
     filterFreq: 18000,
+    filterQ: 0.7,
+    hpFreq: 20,
     pitchShift: 0,
     drive: 0,
     decayScale: 1.0,
+    attackScale: 1.0,
     muted: false,
     solo: false,
     notes: Array.isArray(cfg.notes) ? JSON.parse(JSON.stringify(cfg.notes)) : [],
@@ -261,6 +349,32 @@ export class StudioStore {
       transOn: false, transPreset: 'off', transSnap: 0.0, transBody: 0.0,
       clip2On: false, clip2Preset: 'off', clip2Drive: 0.0, clip2Mix: 0.0,
       trimOn: true, trimPreset: 'unity', trimDb: 0.0, phaseFlip: false,
+      // 8 Additional Pro Plugins (Total: 36)
+      haasOn: false, haasPreset: 'off', haasMs: 0.009,
+      exciterOn: false, exciterPreset: 'off', exciterDrive: 0.0, exciterMix: 0.0,
+      hpsweepOn: false, hpsweepPreset: 'off', hpsweepFreq: 20, hpsweepQ: 0.7,
+      notchOn: false, notchPreset: 'off', notchFreq: 60, notchQ: 10.0,
+      tubeOn: false, tubePreset: 'off', tubeDrive: 0.0, tubeMix: 0.0,
+      combOn: false, combPreset: 'off', combMs: 0.008, combFeedback: 0.0, combMix: 0.0,
+      glue2On: false, glue2Preset: 'off', glue2Punch: 0.0, glue2Scoop: 0.0,
+      contourOn: false, contourPreset: 'off', contourAmt: 0.0,
+      // 16 Additional Pro Plugins (Total: 52)
+      erOn: false, erPreset: 'off', erMs: 0.014, erMix: 0.0,
+      pptapOn: false, pptapPreset: 'off', pptapMs: 0.18, pptapFeedback: 0.0, pptapMix: 0.0,
+      shimOn: false, shimPreset: 'off', shimFreq: 5200, shimGain: 0.0, shimMs: 0.019, shimMix: 0.0,
+      pverbOn: false, pverbPreset: 'off', pverbMs: 0.029, pverbFeedback: 0.0, pverbTone: 4800, pverbMix: 0.0,
+      optoOn: false, optoPreset: 'off', optoThreshold: 0, optoRatio: 1.0,
+      bglueOn: false, bgluePreset: 'off', bglueThreshold: 0, bglueRatio: 1.0, bglueAttack: 0.01,
+      maxOn: false, maxPreset: 'off', maxDb: 0.0,
+      gateOn: false, gatePreset: 'off', gateRate: 4.0, gateDepth: 0.0,
+      rotOn: false, rotPreset: 'off', rotRate: 1.0, rotDepth: 0.0,
+      ensOn: false, ensPreset: 'off', ensRate: 0.7, ensDepth: 0.001, ensMix: 0.0,
+      vibOn: false, vibPreset: 'off', vibRate: 4.5, vibDepth: 0.0, vibMix: 0.0,
+      sfiltOn: false, sfiltPreset: 'off', sfiltRate: 1.5, sfiltDepth: 0.0, sfiltFreq: 20000,
+      cassOn: false, cassPreset: 'off', cassCutoff: 20000, cassBump: 0.0,
+      teleOn: false, telePreset: 'off', teleFreq: 1400, teleQ: 0.7, teleMix: 0.0,
+      lsubOn: false, lsubPreset: 'off', lsubFreq: 82, lsubGain: 0.0,
+      presOn: false, presPreset: 'off', presFreq: 3600, presGain: 0.0,
       eqPreset: 'flat',
     };
     this.recordedClips = [];

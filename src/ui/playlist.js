@@ -6,6 +6,7 @@ import { showToast } from './utils.js';
 export function initPlaylistUI({ store, engine, aiClient }) {
   const paintSelect = document.getElementById('pl-paint-select');
   const newPatBtn = document.getElementById('pl-new-pat-btn');
+  const addTrackBtn = document.getElementById('pl-add-track-btn');
   const arrangeBtn = document.getElementById('pl-arrange-btn');
   const clearBtn = document.getElementById('pl-clear-btn');
   const pickerList = document.getElementById('pl-picker-list');
@@ -90,20 +91,32 @@ export function initPlaylistUI({ store, engine, aiClient }) {
       }
     }
 
-    // 2. Track Rows + Placed Pattern Blocks
+    // 2. Track Rows + Placed Pattern Blocks (clean DAW Track 1..N labels + M/S indicators)
+    const channels = store.channels || [];
     tracks.forEach((tr, rowIdx) => {
+      const ch = channels[rowIdx];
       const y = HEADER_H + rowIdx * ROW_H;
       ctx.fillStyle = rowIdx % 2 === 0 ? '#14171d' : '#171b22';
       ctx.fillRect(TRACK_LABEL_W, y, totalBars * BAR_W, ROW_H);
 
-      // Left track lane header
-      ctx.fillStyle = '#1d222b';
+      // Left track lane header ("Track 1", "Track 2", ... instead of rack instrument names)
+      ctx.fillStyle = ch?.muted ? '#15181e' : '#1d222b';
       ctx.fillRect(0, y, TRACK_LABEL_W, ROW_H);
       ctx.fillStyle = tr.color || '#ff7a18';
       ctx.fillRect(0, y, 4, ROW_H);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.font = '600 11px ui-sans-serif, sans-serif';
-      ctx.fillText(tr.name || `Track ${rowIdx + 1}`, 10, y + 22);
+      ctx.fillStyle = ch?.muted ? '#6c7686' : '#e2e8f0';
+      ctx.font = '700 11px ui-sans-serif, sans-serif';
+      ctx.fillText(`Track ${rowIdx + 1}`, 10, y + 22);
+
+      // Compact inline M / S indicators inside lane header
+      ctx.fillStyle = ch?.muted ? '#d9534f' : '#2b323e';
+      ctx.fillRect(TRACK_LABEL_W - 38, y + 10, 15, 16);
+      ctx.fillStyle = ch?.solo ? '#22d37a' : '#2b323e';
+      ctx.fillRect(TRACK_LABEL_W - 20, y + 10, 15, 16);
+      ctx.fillStyle = ch?.muted || ch?.solo ? '#0c0e12' : '#9aa5b5';
+      ctx.font = '700 9px ui-monospace, monospace';
+      ctx.fillText('M', TRACK_LABEL_W - 34, y + 21);
+      ctx.fillText('S', TRACK_LABEL_W - 16, y + 21);
 
       ctx.strokeStyle = '#252b36';
       ctx.beginPath();
@@ -162,7 +175,28 @@ export function initPlaylistUI({ store, engine, aiClient }) {
     const rect = canvas.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
-    if (x < TRACK_LABEL_W) return;
+    if (x < TRACK_LABEL_W) {
+      if (y >= HEADER_H) {
+        const laneIdx = Math.floor((y - HEADER_H) / ROW_H);
+        const ch = store.channels[laneIdx];
+        if (ch) {
+          if (x >= TRACK_LABEL_W - 38 && x <= TRACK_LABEL_W - 22) {
+            ch.muted = !ch.muted;
+            engine.syncTracksFromStore();
+            store.emit('mixer-changed');
+          } else if (x >= TRACK_LABEL_W - 20 && x <= TRACK_LABEL_W - 4) {
+            ch.solo = !ch.solo;
+            engine.syncTracksFromStore();
+            store.emit('mixer-changed');
+          } else {
+            store.selectedChannelIdx = laneIdx;
+            store.emit('channels-changed');
+          }
+          render();
+        }
+      }
+      return;
+    }
 
     const bar = Math.max(0, Math.floor((x - TRACK_LABEL_W) / BAR_W));
 
@@ -246,6 +280,12 @@ export function initPlaylistUI({ store, engine, aiClient }) {
       paintPattern = created;
       showToast(`Created ${created}`, 'ok');
     }
+  });
+
+  addTrackBtn?.addEventListener('click', () => {
+    const n = store.channels.length + 1;
+    store.addChannel({ id: 'rhodes', name: `Track ${n}`, type: 'synth', instrument: 'rhodes', color: '#38bdf8', steps: [] });
+    showToast(`Added Track ${n}`, 'ok');
   });
 
   arrangeBtn.addEventListener('click', () => {
